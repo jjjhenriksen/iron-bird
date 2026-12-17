@@ -27,6 +27,7 @@ export function createRuntimeDispatch({ run, publicKey } = {}) {
     }
   }
 
+  const deliveries = new Map()
   return (spec, policy, signals, snapshot) =>
-    dispatchReview(spec, policy, signals, snapshot, authenticatedRun)
+    dispatchReview(spec, policy, signals, snapshot, authenticatedRun, deliveries)
 }
