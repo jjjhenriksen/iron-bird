@@ -12,7 +12,7 @@ export function registerProjectConversation(api) {
     requireAuth: true,
     handler({ args = '' }) {
       const turn = args.trim()
-      if (turn.startsWith('preview ')) {
+      if (/^preview(\s|$)/.test(turn)) {
         pending = undefined
         try {
           const manifest = normalizeConfiguration('conversation', turn.slice(8))
