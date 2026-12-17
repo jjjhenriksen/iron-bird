@@ -1,6 +1,6 @@
 # Iron Bird coverage and field guide
 
-Evidence snapshot: `d13ddb8`, 16 December 2026 Pacific. **The two local
+Baseline snapshot: `d13ddb8`; plugin and bench evidence: `3f3ab95`, 16 December 2026 Pacific. **The two local
 reviews use synthetic inputs. Neither demonstrates independent live sessions.**
 The tables describe acceptance, not installation instructions or permission to release.
 
@@ -36,7 +36,7 @@ Issue links identify work, not proof. Owners for new work are proposed leads.
 - **Pack author or provider developer:** adapt the external JSON example, not
   instructor settings. For storage implement ordered read and atomic commit;
   run the provider tests with a stale writer before claiming compatibility.
-- **Host, UI or plugin integrator:** compare structured conversation and UI input
+- **Host, UI or plugin integrator:** start with the [isolated checks](#plugin-first-use). Compare structured conversation and UI input
   to file JSON with `normalizeConfiguration`. Reject protected fields. Consult
   [host receipt requirements](demo.md) before treating a callback as independent.
 - **Contributor or release steward:** use [the contribution gates](../CONTRIBUTING.md)
@@ -93,18 +93,25 @@ CR-002.5 | Integration [#104](https://github.com/jjjhenriksen/iron-bird/issues/1
 
 ## Independent delivery and remaining work
 
-The proposal assigns formal orchestration to Review Board. The current
-Checkride library implements the protocol; the proposed plugin split is
-not proof of separate installations. These demo targets require independent
-evidence beyond Node imports.
+### Plugin first use
 
-Boundary | Lead and tracking | Outstanding check at snapshot
+From the checkout root, use Node 24 with SQLite. Run any one test below.
+Each stages its own plugin with a simulated host and, by default, an SDK
+fixture. No installation is needed. These checks do not establish Gateway
+discovery, authenticated access, session isolation or deployment readiness.
+
+The [composition contract](plugin-architecture.md) ([#77](https://github.com/jjjhenriksen/iron-bird/issues/77))
+defines package boundaries, not a fourth plugin. Review Board exposes
+planning and conditional challenge through **one** entry.
+
+Boundary | Lead and tracking | Local check and expected observation
 ---|---|---
-O1, Open packaging | Foundation [#77](https://github.com/jjjhenriksen/iron-bird/issues/77) | Specify SDK entries, optional integrations, versions, capabilities and failure on incompatibility.
-A Black Box | Black Box [#80](https://github.com/jjjhenriksen/iron-bird/issues/80) | Load alone and replay a history.
-A Proof | Proof [#81](https://github.com/jjjhenriksen/iron-bird/issues/81) | Load alone and verify a contract.
-A Review Board: challenge | Checkride [#82](https://github.com/jjjhenriksen/iron-bird/issues/82) | Load alone and submit a structured challenge without granting fix rights.
-A Review Board: planning | Integration [#83](https://github.com/jjjhenriksen/iron-bird/issues/83) | Load alone and produce a review plan without requiring the other plugins.
+A [Black Box](../plugins/black-box/README.md) | Black Box [#80](https://github.com/jjjhenriksen/iron-bird/issues/80) | `node --test plugins/black-box/replay.test.mjs` replays supplied events in order. Each call starts empty; no durable archive.
+A [Proof](../plugins/proof/README.md) | Proof [#81](https://github.com/jjjhenriksen/iron-bird/issues/81) | `node --test plugins/proof/plugin.test.mjs` checks a supplied inspection. Read the result status: 10.04 ± 0.03 mm is inconclusive, not a pass.
+A [Review Board](../plugins/review-board/README.md): planning | Integration [#83](https://github.com/jjjhenriksen/iron-bird/issues/83) | `node --test plugins/review-board/plan.test.mjs` returns assignments under a pinned policy. By default only planning registers. A plan starts no sessions and cannot authorize a challenge.
+A Review Board: challenge | Checkride [#82](https://github.com/jjjhenriksen/iron-bird/issues/82) | The same test exercises [PR #115](https://github.com/jjjhenriksen/iron-bird/pull/115). Both host authentication and authorized resolution of the original active board are required. During examination after reveal, expect a dispute event ID, not a disposition or fix rights. A wrong pin must fail.
+
+### Product and release backlog
 
 The following are **open acceptance checks**, not delivered features.
 Product work needs separate
