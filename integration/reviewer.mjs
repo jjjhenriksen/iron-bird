@@ -68,7 +68,7 @@ export async function reviewerCandidate(handle) {
         result.sourceReplyDelivered || result.missingScope || result.retryableTransportError ||
         (result.stopReason !== undefined && result.stopReason !== 'stop') ||
         reply?.disposition !== 'visible' || reply.modelRouteChange !== undefined ||
-        !present(reply.text)) throw Error()
+        !present(reply.text) || !reply.text.isWellFormed()) throw Error()
     // Detect missing tails, not omissions within the body or dishonest reports.
     const lines = reply.text.trimEnd().split(/\r?\n/)
     if (lines.pop() !== ending) throw Error()

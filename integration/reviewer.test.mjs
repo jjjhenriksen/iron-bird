@@ -212,3 +212,15 @@ for (const size of [4095, 4096, 4097]) {
     }
   })
 }
+
+test('a valid ending cannot make malformed reviewer text safe for UTF-8', async () => {
+  const collect = async text => {
+    const host = marked({ run, waitForRun: () => ({ ...ok, terminalReply: { ...visible, text } }) })
+    return reviewerCandidate(await reviewerLauncher(host, 'reviewer', pin)(task))
+  }
+  for (const text of ['a\ud800b', 'a\udc00b']) {
+    await assert.rejects(collect(text), /candidate unavailable/)
+  }
+  const text = 'a\u{1f6e9}b'
+  assert.equal((await collect(text)).text, text)
+})
