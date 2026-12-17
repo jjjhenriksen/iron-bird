@@ -23,3 +23,22 @@ test('reject untrusted or reused receipts', async () => {
     await assert.rejects(collect(board(), 'sample', req => ({ ...host(req), ...override })), /receipt/)
   }
 })
+
+test('require explicit host data before sealing any incomplete receipt', async () => {
+  for (const key of Object.keys(host({}))) {
+    for (const mode of ['missing', 'inherited', 'accessor']) {
+      const b = board()
+      let sealed = false
+      b.seal = () => { sealed = true }
+      await assert.rejects(collect(b, 'sample', req => {
+        const receipt = host(req)
+        const value = receipt[key]
+        delete receipt[key]
+        if (mode === 'inherited') Object.setPrototypeOf(receipt, { [key]: value })
+        if (mode === 'accessor') Object.defineProperty(receipt, key, { get: () => value })
+        return receipt
+      }), /receipt/, mode + ': ' + key)
+      assert.equal(sealed, false)
+    }
+  }
+})
