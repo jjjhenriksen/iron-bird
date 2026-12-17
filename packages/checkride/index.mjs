@@ -186,3 +186,13 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
     }
   })
 }
+
+// The coordinator loads the latest protected roster, never a student copy.
+export function createProjectCheckride(spec, protectedRoster, minimum = protectedRoster.minimum) {
+  const { projectId, required, minimum: floor } = protectedRoster
+  check(projectId === spec.projectId, 'wrong roster project')
+  check(Number.isSafeInteger(floor) && floor >= 2 && minimum >= floor, 'reduced or invalid minimum')
+  const board = createCheckride(spec, { ...protectedRoster, required, minimum })
+  const roster = { projectId, minimum, required: board.sessions.map(task => task.reviewerId) }
+  return { board, roster }
+}

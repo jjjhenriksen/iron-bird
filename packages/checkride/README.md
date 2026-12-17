@@ -64,3 +64,14 @@ sanitized audit evidence binding the actual denial to this task and session.
 The board checks references before collecting findings. "host-receipts" means
 structural validation only: the host must authenticate records, prevent reuse
 across boards and enforce isolation until reveal. Hashes do not prove a live run.
+
+## Reopening a project
+
+For additive rosters use createProjectCheckride(spec, protectedRoster, minimum).
+Start with the instructor's projectId, required IDs and explicit minimum.
+Store the returned roster in trusted project storage before dispatching the
+returned board. Load the latest roster for every subsequent board. The optional
+third argument can raise the floor, never lower it. Supply any current snapshot
+pin alongside the roster each time; session IDs and pins are not carried over.
+The caller protects storage and serializes updates. This local JSON handoff
+cannot authenticate a roster or detect rollback to an older copy.
