@@ -20,6 +20,10 @@ the current directory; keep local data outside source control) or
 * replay(projectId) returns snapshots in append order, not timestamp order.
   exportJSON(projectId) serializes this array. importJSON(json) validates a
   single-project batch and appends atomically; duplicate IDs reject the batch.
+  For retries use importOnceJSON(json). It returns the number of new events,
+  skipping identical parsed events (including duplicates in this batch).
+  Reusing an ID with changed content rejects the whole batch. Object key
+  order is immaterial; array order and provenance must match.
   trace(projectId, findingId) returns original, linked events, latest disposition,
   rationale and cited evidence. Only dispositions change counts in metrics(projectId);
   open genuine findings are unresolved. Injected findings never count.
