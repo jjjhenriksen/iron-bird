@@ -131,6 +131,8 @@ A Review Board: challenge | Checkride [#82](https://github.com/jjjhenriksen/iron
 
 [Deployment authorization](plugin-architecture.md#deployment-authorization) ([#105](https://github.com/jjjhenriksen/iron-bird/issues/105)) is documented. Deployment remains blocked.
 
+[Distribution rights inventory](rights-review.md) ([#106](https://github.com/jjjhenriksen/iron-bird/issues/106)) records unresolved permissions and notices. Apache-2.0 adoption remains blocked.
+
 ### Product and release backlog
 
 The following are **open acceptance checks**, not delivered features.
@@ -140,7 +142,6 @@ planning; release decisions confer no authority. See each issue for exclusions.
 Source | Horizon | Lead and issue | Outcome | Acceptance check
 ---|---|---|---|---
 O7 | Product | Black Box [#99](https://github.com/jjjhenriksen/iron-bird/issues/99) | Bind five-stage promotion to independent host evidence | Simulate a checklist candidate with authenticated stage references; deny self-approval, altered criteria and policy changes without applying anything.
-Open | Release | Coordinator [#106](https://github.com/jjjhenriksen/iron-bird/issues/106) | Review distribution rights before Apache adoption | Inventory component rights and unresolved notices; missing clearance blocks adoption. No license changes or publication.
 
 Before release, reconcile the live evidence in [#33](https://github.com/jjjhenriksen/iron-bird/issues/33), [#45](https://github.com/jjjhenriksen/iron-bird/issues/45), [#46](https://github.com/jjjhenriksen/iron-bird/issues/46) and [#49](https://github.com/jjjhenriksen/iron-bird/issues/49) with
 the audit in [#52](https://github.com/jjjhenriksen/iron-bird/issues/52). Even successful dogfooding cannot authorize deployment
