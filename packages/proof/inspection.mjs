@@ -1,0 +1,85 @@
+import { isDeepStrictEqual } from 'node:util'
+import { envelope, invalidate, nonblank, result } from './records.mjs'
+
+// Compare integer nanometres so inclusive decimal limits are exact. Never
+// round an unsupported observation into a pass.
+function nm(mm) {
+  if (!Number.isFinite(mm) || Math.abs(mm) > 1e6 || !/^-?\d+(\.\d{1,6})?$/.test(String(mm))) {
+    throw new TypeError('Expected millimetres within ±1e6 at nanometre resolution')
+  }
+  return Math.round(mm * 1e6)
+}
+
+const identity = ['specimenId', 'designRevision', 'asBuilt', 'conditions', 'dimension']
+
+export function inspectionContract(projectId, revision, scope) {
+  const { specimenId, designRevision, asBuilt, conditions, dimension, nominal, tolerance } = scope
+  if (!identity.every(key => nonblank(scope[key])) || nm(tolerance) < 0 ||
+      nm(nominal) < 0 || (scope.unit !== undefined && scope.unit !== 'mm')) {
+    throw new TypeError('Invalid CR-002 scope or tolerance')
+  }
+  return {
+    ...envelope(projectId, 'CR-002', revision),
+    dependencies: [{ id: 'drawing', revision: designRevision }, { id: specimenId, revision }],
+    specimenId, designRevision, asBuilt, conditions, dimension, nominal, tolerance, unit: 'mm',
+    rule: 'Accept complete containment including endpoints; reject only disjoint intervals; otherwise inconclusive.',
+    limits: 'This specimen and dimension only. One observation cannot establish batch conformity or fitness for use.'
+  }
+}
+
+export function inspect(input, observation) {
+  const contract = inspectionContract(input.projectId, input.revision, input)
+  if (!isDeepStrictEqual(contract, input)) throw new TypeError('Unexpected CR-002 criteria')
+  const request = why => result(contract, 'blocked', why + ' Supply a fresh inspection for ' +
+    contract.specimenId + ' under drawing ' + contract.designRevision + '.', { needsObservation: true })
+  if (!observation) return request('No observation.')
+  if (observation.schemaVersion !== 1 || !nonblank(observation.id) ||
+      observation.projectId !== contract.projectId || observation.revision !== contract.revision ||
+      !identity.every(key => observation[key] === contract[key]) || observation.unit !== 'mm') {
+    return request('Scope, revision or units do not match.')
+  }
+  const { source, author, recordedAt, value, expandedUncertainty } = observation
+  if (!nonblank(source) || !nonblank(author) || !nonblank(recordedAt) ||
+      !/^\d{4}-\d\d-\d\dT.+(Z|[+-]\d\d:\d\d)$/.test(recordedAt) || !Number.isFinite(Date.parse(recordedAt))) {
+    return request('Missing inspection provenance.')
+  }
+  const reading = nm(value)
+  const spread = nm(expandedUncertainty)
+  if (spread < 0) throw new TypeError('Negative expanded uncertainty')
+  const center = nm(contract.nominal)
+  const width = nm(contract.tolerance)
+  const low = reading - spread
+  const high = reading + spread
+  const min = center - width
+  const max = center + width
+  const status = low >= min && high <= max ? 'accepted'
+    : high < min || low > max ? 'rejected' : 'inconclusive'
+  const reason = {
+    accepted: 'Entire interval inside tolerance. ' + contract.limits,
+    rejected: 'Entire interval outside tolerance. ' + contract.limits,
+    inconclusive: 'Interval crosses or touches a limit from outside. Nominal reading alone cannot decide; supply a new observation with lower uncertainty.'
+  }[status]
+  return result(contract, status, reason, {
+    observation, unit: 'mm', interval: [low / 1e6, high / 1e6],
+    allowed: [min / 1e6, max / 1e6], needsObservation: status === 'inconclusive',
+    dependencies: [...contract.dependencies, { id: contract.id, revision: contract.revision },
+      { id: observation.id, revision: observation.revision }]
+  })
+}
+
+export function inspectionDemo(projectId = 'synthetic-bench') {
+  const scope = { specimenId: 'S1', designRevision: 'B', asBuilt: 'built to B',
+    conditions: '20 C', dimension: 'bore diameter' }
+  const drawingB = inspectionContract(projectId, 1, { ...scope, nominal: 10, tolerance: 0.05 })
+  const first = { ...envelope(projectId, 'inspection-1', 1), ...scope, unit: 'mm',
+    value: 10.04, expandedUncertainty: 0.03, source: 'synthetic bench', author: 'fixture',
+    recordedAt: '2026-12-16T12:00:00Z' }
+  const second = { ...first, id: 'inspection-2', recordedAt: '2026-12-16T13:00:00Z',
+    value: 10.03, expandedUncertainty: 0.01 }
+  const before = inspect(drawingB, first)
+  const after = inspect(drawingB, second)
+  const drawingC = inspectionContract(projectId, 2, { ...scope, specimenId: 'S2',
+    designRevision: 'C', asBuilt: 'built to C', nominal: 10, tolerance: 0.02 })
+  return { before, after, stale: invalidate([before, after], drawingC.dependencies),
+    transfer: inspect(drawingC, second), pending: inspect(drawingC) }
+}
