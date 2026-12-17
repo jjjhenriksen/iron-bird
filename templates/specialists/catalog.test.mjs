@@ -1,0 +1,46 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+
+const roles = [
+  'systems', 'requirements', 'safety', 'verification-validation',
+  'manufacturing', 'software', 'human-factors', 'standards-compliance',
+  'engineering-education'
+]
+const files = readdirSync(import.meta.dirname).filter(name => name.endsWith('.md'))
+const catalog = Object.fromEntries(files.map(name =>
+  [name, readFileSync(new URL(name, import.meta.url), 'utf8')]))
+
+function check(entries) {
+  assert.deepEqual(Object.keys(entries).sort(), roles.map(role => role + '.md').sort())
+  const seen = new Set()
+  for (const [name, text] of Object.entries(entries)) {
+    const questions = text.match(/^- .+\?$/gm) ?? []
+    assert.equal(questions.length, 2, name)
+    const example = text.match(/## Synthetic falsifier\n\n([^#]+)\n\n## Independent review/)?.[1]
+    assert.ok(example?.trim(), name)
+    for (const probe of [...questions, example]) {
+      assert.ok(!seen.has(probe), name + ': repeated probe')
+      seen.add(probe)
+    }
+    const normalized = text.replace(/\s+/g, ' ')
+    for (const required of [
+      '{scope}', '{criterion}', '{revision}', '{agentId}', 'pinned packet',
+      'host must enforce read-only access and isolation', 'label the review informal',
+      'Do not execute, write, contact peers', 'all reports are sealed and revealed',
+      'only to the coordinator for sealing', 'Not run is not a pass',
+      'Preserve dissent', 'Never implement, approve, merge, grade or certify',
+      'Students direct fixes and personally merge'
+    ]) assert.ok(normalized.includes(required), name + ': missing ' + required)
+  }
+}
+
+test('nine standalone specialist profiles with distinct probes', () => check(catalog))
+
+test('reject missing roles, copied probes and lost limits', () => {
+  const { 'systems.md': systems, ...rest } = catalog
+  assert.throws(() => check(rest), assert.AssertionError)
+  assert.throws(() => check({ ...rest, 'systems.md': rest['software.md'] }), /repeated probe/)
+  assert.throws(() => check({ ...rest, 'systems.md': systems.replace('or certify', '') }),
+    /missing Never implement/)
+})
