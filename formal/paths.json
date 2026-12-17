@@ -325,6 +325,7 @@
     "templates/projects/aerospace.json",
     "templates/projects/civil.json",
     "templates/projects/education.json",
+    "templates/projects/electrical.json",
     "templates/projects/index.mjs",
     "templates/projects/mechanical.json",
     "templates/projects/project.test.mjs",
