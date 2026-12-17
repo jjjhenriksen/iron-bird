@@ -16,8 +16,12 @@ are synthetic examples, not evidence of an external run or measurement.
   recordedAt (ISO with offset), unit 'mm', value and expandedUncertainty.
   Use JSON numbers at most six fractional places, magnitude ≤ 1,000,000 mm.
   Unsupported precision or malformed numeric data throws TypeError.
-  Supply a separately identified new observation; the caller maintains
-  identity, chronology and custody. Proof does not authenticate observations.
+  For remeasurement use inspect(contract, observation, previousResult).
+  Supply the last observation-bearing result for this contract. A repeated
+  ID or a time not strictly later at millisecond resolution blocks the check.
+  Two arguments evaluate one observation without history. The caller retains
+  trusted history, checks older IDs and manages custody. Proof cannot verify
+  that a physical measurement occurred.
 - invalidate(results, changes) creates a current view; retain original
   records separately. Each {projectId,id,revision} describes a direct
   dependency's new version (omit projectId only for single-project input).

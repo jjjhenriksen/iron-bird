@@ -46,3 +46,26 @@ test('#31 only a supplied fresh measurement changes the decision', () => {
   assert.equal('observation' in pending, false)
   assert.match(pending.reason, /S2.*C/)
 })
+
+test('#31 block impossible local dates even with a valid-looking offset', () => {
+  for (const recordedAt of ['2026-02-30T13:00:00Z', '2025-02-29T23:30-07:00',
+    '2026-04-31T01:00+02:00', '2026-12-16T24:00Z', '2026-12-16T12:00+24:00']) {
+    assert.equal(inspect(contract, { ...after.observation, recordedAt }).status, 'blocked', recordedAt)
+  }
+  assert.equal(inspect(contract, { ...after.observation, recordedAt: '2024-02-29T23:30-07:00' }).status, 'accepted')
+})
+
+test('#31 remeasurement needs a different ID and a strictly later instant', () => {
+  const previous = JSON.parse(JSON.stringify(before))
+  for (const patch of [{ id: observation.id }, { recordedAt: observation.recordedAt },
+    { recordedAt: '2026-12-16T04:00:00-08:00' }, { recordedAt: '2026-12-16T13:00+02:00' }]) {
+    const check = inspect(contract, { ...after.observation, ...patch }, previous)
+    assert.equal(check.status, 'blocked')
+    assert.equal(check.needsObservation, true)
+    assert.equal('observation' in check, false)
+  }
+  assert.equal(inspect(contract, after.observation, pending).status, 'blocked')
+  const later = { ...after.observation, recordedAt: '2026-12-16T04:00:00.001-08:00' }
+  assert.equal(inspect(contract, later, previous).status, 'accepted')
+  assert.deepEqual(previous, before)
+})
