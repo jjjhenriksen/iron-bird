@@ -7,7 +7,7 @@ paths.json. A new module, even alongside mapped siblings, fails the CLI
 until explicitly mapped. Review each addition; do not regenerate by glob.
 The negative test adds packages/core/new.mjs. All results remain open.
 
-Baseline b9ef738 plus these inventory files. This checks path membership,
+Baseline e392b07 plus these inventory files. This checks path membership,
 not changed content, ignored files, nested repository contents, semantic
 adequacy, proof completion or host enforcement. Each path has a primary
 obligation, not necessarily its only one. Check deployment, authentication,

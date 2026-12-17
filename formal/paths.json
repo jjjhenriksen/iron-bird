@@ -32,6 +32,10 @@
   "Keep replay and synthetic evidence distinguishable from live results": [
     "demo/bridge.mjs",
     "demo/bridge.test.mjs",
+    "demo/check-dependencies.mjs",
+    "demo/check-dissent.mjs",
+    "demo/dependencies.html",
+    "demo/dissent.mjs",
     "demo/handoff.mjs",
     "demo/handoff.test.mjs",
     "demo/playback.mjs",
@@ -50,6 +54,8 @@
     "formal/paths.json"
   ],
   "Preserve pins and role boundaries across interface and dispatch transitions": [
+    "formal/receipt-binding.md",
+    "formal/receipt-binding.smt2",
     "integration/bench-parity.test.mjs",
     "integration/bridge-limits.mjs",
     "integration/bridge-limits.test.mjs",
@@ -65,12 +71,26 @@
     "integration/handoff-fixture.mjs",
     "integration/handoff.mjs",
     "integration/handoff.test.mjs",
+    "integration/patch-base.mjs",
+    "integration/patch-base.test.mjs",
+    "integration/patch-preview.mjs",
+    "integration/patch-preview.test.mjs",
     "integration/runtime-dispatch.mjs",
     "integration/runtime-dispatch.test.mjs",
     "integration/scenarios.mjs",
-    "integration/scenarios.test.mjs"
+    "integration/scenarios.test.mjs",
+    "integration/work-orders.mjs",
+    "integration/work-orders.test.mjs"
   ],
   "Reject clipped or misbound replies without duplicate launches": [
+    "formal/Wait.cfg",
+    "formal/Wait.md",
+    "formal/Wait.tla",
+    "formal/WaitMutant.cfg",
+    "integration/observation-candidate.mjs",
+    "integration/observation-candidate.test.mjs",
+    "integration/reconcile.mjs",
+    "integration/reconcile.test.mjs",
     "integration/reviewer.mjs",
     "integration/reviewer.test.mjs"
   ],
@@ -85,13 +105,24 @@
     "integration/stage-plugins.test.mjs"
   ],
   "Preserve ordered history and scope across replay and recovery": [
+    "formal/Crash.cfg",
+    "formal/Crash.md",
+    "formal/Crash.tla",
+    "formal/CrashSplit.cfg",
+    "formal/Prefix.lean",
+    "formal/Prefix.md",
+    "formal/Replay.lean",
+    "formal/Replay.md",
     "packages/black-box/README.md",
     "packages/black-box/bridge-history.mjs",
     "packages/black-box/bridge-history.test.mjs",
     "packages/black-box/index.mjs",
+    "packages/black-box/prefix.test.mjs",
     "packages/black-box/providers.mjs",
+    "packages/black-box/recovery.test.mjs",
     "packages/black-box/review.test.mjs",
     "packages/black-box/smoke.mjs",
+    "packages/black-box/split.test.mjs",
     "packages/black-box/storage.test.mjs",
     "packages/black-box/trade.mjs",
     "packages/black-box/trade.test.mjs"
@@ -101,10 +132,27 @@
     "packages/black-box/evidence.test.mjs"
   ],
   "Never promote changes to protected policy": [
+    "formal/Promotion.lean",
+    "formal/Promotion.md",
+    "packages/black-box/critical.mjs",
+    "packages/black-box/critical.test.mjs",
     "packages/black-box/promotion.mjs",
     "packages/black-box/promotion.test.mjs"
   ],
   "Require all assigned seals before disclosure and preserve dissent": [
+    "formal/Reveal.md",
+    "formal/Reveal.tla",
+    "formal/Reveal1.cfg",
+    "formal/Reveal2.cfg",
+    "formal/Roster.lean",
+    "formal/Roster.md",
+    "formal/denial-window.md",
+    "formal/denial-window.smt2",
+    "formal/seal-traces.md",
+    "formal/seal-traces.test.mjs",
+    "integration/peer-controls.md",
+    "integration/peer-controls.mjs",
+    "integration/peer-controls.test.mjs",
     "packages/checkride/README.md",
     "packages/checkride/bridge-challenge.mjs",
     "packages/checkride/bridge-challenge.test.mjs",
@@ -117,10 +165,14 @@
     "packages/checkride/smoke.mjs"
   ],
   "Reject role aliases that resolve to one principal": [
+    "formal/release.md",
+    "formal/release.smt2",
     "packages/checkride/duties.mjs",
     "packages/checkride/duties.test.mjs"
   ],
   "Preserve instructor floors and restricted actions": [
+    "formal/minimum.md",
+    "formal/minimum.smt2",
     "packages/checkride/policy.mjs",
     "packages/checkride/policy.test.mjs"
   ],
@@ -132,10 +184,21 @@
     "packages/core/edition.test.mjs",
     "packages/core/index.mjs",
     "packages/core/index.test.mjs",
+    "packages/core/installations.mjs",
+    "packages/core/installations.test.mjs",
+    "packages/core/serial.test.mjs",
     "packages/core/smoke.mjs",
     "packages/core/use.test.mjs"
   ],
   "Reject stale or out-of-scope evidence and unsupported acceptance": [
+    "formal/Disposition.lean",
+    "formal/Disposition.md",
+    "integration/drawing.mjs",
+    "integration/drawing.test.mjs",
+    "packages/core/support.mjs",
+    "packages/core/support.test.mjs",
+    "packages/core/waiver.mjs",
+    "packages/core/waiver.test.mjs",
     "packages/proof/README.md",
     "packages/proof/adhesive.mjs",
     "packages/proof/adhesive.test.mjs",
@@ -147,12 +210,23 @@
     "packages/proof/bridge-hold.test.mjs",
     "packages/proof/browser.mjs",
     "packages/proof/browser.test.mjs",
+    "packages/proof/censored.mjs",
+    "packages/proof/censored.test.mjs",
+    "packages/proof/citations.mjs",
+    "packages/proof/citations.test.mjs",
     "packages/proof/flight.mjs",
     "packages/proof/flight.test.mjs",
     "packages/proof/index.mjs",
+    "packages/proof/mach-envelope.mjs",
+    "packages/proof/mach-envelope.test.mjs",
+    "packages/proof/observation-number.mjs",
+    "packages/proof/offline.mjs",
+    "packages/proof/offline.test.mjs",
     "packages/proof/receipt.mjs",
     "packages/proof/receipt.test.mjs",
     "packages/proof/records.mjs",
+    "packages/proof/recount.mjs",
+    "packages/proof/recount.test.mjs",
     "packages/proof/residual-risk.mjs",
     "packages/proof/residual-risk.test.mjs",
     "packages/proof/smoke.mjs",
@@ -161,6 +235,12 @@
     "packages/proof/visual.test.mjs"
   ],
   "Require specimen identity and full interval containment": [
+    "formal/Interval.lean",
+    "formal/Interval.md",
+    "formal/scale.md",
+    "formal/scale.smt2",
+    "formal/specimen.md",
+    "formal/specimen.smt2",
     "packages/proof/inspection.mjs",
     "packages/proof/inspection.test.mjs"
   ],
@@ -228,5 +308,27 @@
     "templates/specialists/standards-compliance.md",
     "templates/specialists/systems.md",
     "templates/specialists/verification-validation.md"
+  ],
+  "Keep evaluation cases separate and report missing outcomes explicitly": [
+    "packages/black-box/accuracy.mjs",
+    "packages/black-box/accuracy.test.mjs",
+    "packages/black-box/overlap.mjs",
+    "packages/black-box/overlap.test.mjs"
+  ],
+  "Export only audience-approved rationales": [
+    "packages/black-box/derivative.mjs",
+    "packages/black-box/derivative.test.mjs"
+  ],
+  "Respect reviewer capacity and release only the matching lease": [
+    "packages/checkride/slots.mjs",
+    "packages/checkride/slots.test.mjs"
+  ],
+  "Limit conclusions to the supplied orientation, trace or duty cycle": [
+    "packs/coupon.mjs",
+    "packs/coupon.test.mjs",
+    "packs/interruption.mjs",
+    "packs/interruption.test.mjs",
+    "packs/thermal.mjs",
+    "packs/thermal.test.mjs"
   ]
 }
