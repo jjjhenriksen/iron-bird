@@ -37,6 +37,14 @@ The payload is the exact receipt JSON string, including findings.
 The adapter verifies the lowercase hex signature over the UTF-8 bytes of
 `JSON.stringify(['iron-bird/isolation/v1', taskId, payload])` before parsing.
 
+Reuse the same dispatcher for repeat PR notifications. Keep the project,
+board ID and revision stable across deliveries. After validation, the first
+delivery reserves that combination. A duplicate returns only
+`{ skipped:true, duplicate:true }`, not proof of success. A different snapshot
+under the same key fails. Reconcile uncertain runs before explicitly starting
+a new board. Reservations last for the dispatcher lifetime only and do not
+coordinate multiple processes or survive restarts.
+
 An unsigned response fails. Even a correctly signed second receipt with
 invalid isolation evidence prevents collective reveal. The synthetic test
 checks authentication and receipt validation, not whether a live host
