@@ -25,3 +25,20 @@ export async function dispatchReview(spec, policy, signals, snapshot, run, deliv
   }
   return collect(board, snapshot, task => run({ ...task, depth, reasons: [...reasons] }))
 }
+
+import { checkCanary } from './sandbox.mjs'
+
+// Trusted coordinator supplies a provisioned reader, independent control and policy.
+// Filesystem preflight only: collect still requires separate reviewer receipts.
+export async function dispatchProtectedReview({ reader, canaryPin, control },
+  spec, policy, signals, snapshot, run, deliveries) {
+  const pinned = { ...policy }
+  if (typeof snapshot !== 'string' || !snapshot.trim() || !snapshot.isWellFormed() ||
+      createHash('sha256').update(snapshot).digest('hex') !== pinned.pin) {
+    throw Error('Snapshot mismatch')
+  }
+  if (!triggers(signals, pinned.threshold).reasons.length) return { skipped: true }
+  const filesystem = await checkCanary(reader, pinned.pin, canaryPin, control)
+  const review = await dispatchReview(spec, pinned, signals, snapshot, run, deliveries)
+  return { ...review, filesystem }
+}
