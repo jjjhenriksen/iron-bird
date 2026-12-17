@@ -1,19 +1,47 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 
-function stage(t, ...paths) {
+// Never enumerate package trees: other tests create and remove SQLite scratch
+// directories there. Missing runtime inputs must still fail the copy.
+const modules = {
+  'packages/black-box': ['index', 'providers', 'promotion'],
+  'packages/checkride': ['index', 'policy'],
+  'packages/core': ['index'],
+  'packages/proof': ['index', 'records', 'flight', 'inspection'],
+  integration: ['bridge', 'scenarios']
+}
+
+function stage(t, paths, source = join(import.meta.dirname, '..')) {
   const root = mkdtempSync(join(tmpdir(), 'bench-'))
   t.after(() => rmSync(root, { recursive: true }))
   for (const path of paths) {
-    cpSync(join(import.meta.dirname, '..', path), join(root, path), { recursive: true })
+    for (const name of modules[path]) {
+      const file = join(path, name + '.mjs')
+      cpSync(join(source, file), join(root, file))
+    }
   }
   return root
 }
+
+test('bench staging skips transient directories but requires runtime files', t => {
+  const path = 'packages/black-box'
+  const all = Object.keys(modules)
+  const source = stage(t, all)
+  mkdirSync(join(source, path, 'black-box-test-scratch'))
+  for (const paths of [[path], all]) {
+    const root = stage(t, paths, source)
+    assert.deepEqual(readdirSync(join(root, path)).sort(),
+      ['index.mjs', 'promotion.mjs', 'providers.mjs'])
+  }
+  const missing = join(source, path, 'providers.mjs')
+  unlinkSync(missing)
+  assert.throws(() => stage(t, all, source), { code: 'ENOENT', path: missing })
+})
 
 function load(root, path) {
   return import(pathToFileURL(join(root, path)))
@@ -21,7 +49,7 @@ function load(root, path) {
 
 function alone(t, name) {
   const path = 'packages/' + name
-  return load(stage(t, path), path + '/index.mjs')
+  return load(stage(t, [path]), path + '/index.mjs')
 }
 
 // Independent inputs, never extracted from the combined packet.
@@ -109,7 +137,7 @@ function comparable({ report, exported }) {
 
 test('CR-002: standalone exports agree with combined replay and detect a redirected reference', async t => {
   const expected = comparable(await standalone(t))
-  const root = stage(t, 'packages', 'integration')
+  const root = stage(t, Object.keys(modules))
   const { bench } = await load(root, 'integration/scenarios.mjs')
   const { history, mode, ...report } = bench(join(root, 'history.sqlite'))
   assert.equal(mode, 'synthetic fixture; no live sessions')
