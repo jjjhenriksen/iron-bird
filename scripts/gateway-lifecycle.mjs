@@ -4,6 +4,8 @@ const hash = value => createHash('sha256').update(value, 'utf8').digest('hex')
 const id = value => typeof value === 'string' && value.length > 0 &&
   value.trim() === value && value.isWellFormed()
 
+const absentOrFalse = (record, key) => !Object.hasOwn(record, key) || record[key] === false
+
 // Test-only sink for one already scoped lifecycle terminal stream. Arm before
 // launch; compare with the returned handle only after the stream is drained.
 // No wait input, transcript lookup, ambient subscriptions or raw output.
@@ -20,11 +22,15 @@ export function captureLifecycle() {
     }
     seen = true
     try {
-      const { stream, runId, sessionKey, sessionId, data } = structuredClone(event)
+      const snapshot = structuredClone(event)
+      const { stream, runId, sessionKey, sessionId, data } = snapshot
       const { terminalReply: reply, terminalReceipt: receipt } = data
       if (stream !== 'lifecycle' || data.phase !== 'end' || !id(runId) || !id(sessionKey) ||
           (data.status !== undefined && data.status !== 'ok') || data.error != null ||
-          data.aborted || data.yielded || data.pendingError || data.timeoutPhase ||
+          (Object.hasOwn(snapshot, 'sessionId') && !id(sessionId)) ||
+          !absentOrFalse(data, 'aborted') || !absentOrFalse(data, 'yielded') ||
+          !absentOrFalse(data, 'pendingError') || !absentOrFalse(data, 'sourceReplyDelivered') ||
+          Object.hasOwn(data, 'timeoutPhase') ||
           data.stopReason !== 'stop' || reply?.disposition !== 'visible' ||
           reply.modelRouteChange !== undefined || typeof reply.text !== 'string' ||
           !reply.text.trim() || !reply.text.isWellFormed()) return
@@ -35,7 +41,7 @@ export function captureLifecycle() {
         if (receipt.runId !== runId || !id(receipt.sessionId) || !id(receipt.turnId) ||
             (sessionId !== undefined && receipt.sessionId !== sessionId) ||
             receipt.terminalDisposition !== 'visible' || receipt.rerouted !== false ||
-            receipt.sourceReplyDelivered) return
+            !absentOrFalse(receipt, 'sourceReplyDelivered')) return
         result.turnSha256 = hash(receipt.turnId)
         result.sessionIdSha256 = hash(receipt.sessionId)
       }

@@ -68,3 +68,41 @@ test('reject absent, repeated, foreign, failed and contradictory terminals', () 
     assert.deepEqual(sink.finish(handle), { status: 'blocked', reason: 'No unique matching visible terminal' })
   }
 })
+
+function capture(event) {
+  const sink = captureLifecycle()
+  sink.observe(event)
+  return sink.finish(handle)
+}
+
+const flags = ['aborted', 'yielded', 'pendingError', 'sourceReplyDelivered']
+for (const field of [...flags, 'timeoutPhase', 'sessionId', 'receipt.sourceReplyDelivered']) {
+  test('no fingerprint for invalid ' + field, () => {
+    const invalid = [undefined, null, 0, '', true]
+    if (field === 'timeoutPhase') invalid.push(false, 'execution')
+    if (field === 'sessionId') invalid.push(false, ' padded ', '\ud800')
+    for (const value of invalid) {
+      const event = terminal()
+      if (field === 'receipt.sourceReplyDelivered') {
+        event.data.terminalReceipt.sourceReplyDelivered = value
+      } else {
+        delete event.data.terminalReceipt
+        if (field === 'sessionId') event.sessionId = value
+        else event.data[field] = value
+      }
+      const result = capture(event)
+      assert.equal(result.status, 'blocked')
+      assert.equal(Object.hasOwn(result, 'evidence'), false, field + ': ' + String(value))
+    }
+  })
+}
+
+test('explicit false flags and omitted sessionId preserve valid fingerprints', () => {
+  const event = terminal()
+  delete event.sessionId
+  for (const field of flags) event.data[field] = false
+  event.data.terminalReceipt.sourceReplyDelivered = false
+  assert.equal(capture(event).evidence.textSha256, hash(text))
+  delete event.data.terminalReceipt
+  assert.equal(capture(event).evidence.textSha256, hash(text))
+})
