@@ -57,3 +57,21 @@ test('invalid pin cannot downgrade to a fixture; unpinned reports explicitly lac
   board.beginVerification()
   assert.equal(board.report().isolationEvidence, 'unattested')
 })
+
+test('pinned denial window includes both endpoints but not adjacent milliseconds', t => {
+  let now
+  t.mock.method(Date, 'now', () => now)
+  for (const [seal, denial, accepted] of [
+    [102,99,false], [102,100,true], [102,101,true], [102,102,true],
+    [102,103,false], [100,100,true], [99,100,false]
+  ]) {
+    now = 100
+    const board = createCheckride(spec, { required, pin })
+    const [task] = board.sessions
+    const evidence = { ...receipt(task), deniedAt:new Date(denial).toISOString() }
+    now = seal
+    const submit = () => board.seal(task.sessionId, [], evidence)
+    if (accepted) assert.doesNotThrow(submit)
+    else assert.throws(submit, /denial outside collection window/)
+  }
+})

@@ -1,0 +1,23 @@
+(set-logic QF_LIA)
+(declare-const floor Int)
+(declare-const requested Int)
+(assert (and (>= floor 0) (>= requested 0)))
+(define-fun merged () Int (ite (>= floor requested) floor requested))
+; A maximum cannot weaken either requirement.
+(push)
+(assert (or (< merged floor) (< merged requested)))
+(check-sat)
+(pop)
+; On requests admitted by the floor guard, maximum equals request.
+(push)
+(assert (>= requested floor))
+(assert (distinct merged requested))
+(check-sat)
+(pop)
+; Negative control: replacing the protected value with the last request.
+(assert (= floor 4))
+(assert (= requested 3))
+(define-fun lastWriter () Int requested)
+(assert (< lastWriter floor))
+(check-sat)
+(get-value (floor requested merged lastWriter))
