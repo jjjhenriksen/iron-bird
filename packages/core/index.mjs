@@ -276,3 +276,53 @@ export function assessUse(scope, specification, study = null) {
   }
   return structuredClone({ scope, specification, study, verification, validation })
 }
+
+// Compare one declared criterion across editions. Applicability is supplied,
+// not inferred from citation text. Bounds are inclusive in a common unit.
+export function traceEdition(manifest, binding, replacement) {
+  validateManifest(manifest)
+  validateEnvelope(binding)
+  portable(replacement)
+  const { projectId, revision, claimId, claimRevision, clauses } = binding
+  strings(binding, 'criterion', 'unit')
+  requireThat(projectId === manifest.projectId && revision === manifest.revision &&
+    binding.snapshotId === manifest.id && manifest.claims.some(row =>
+      row.id === claimId && row.revision === claimRevision), 'applicability pin')
+  const sources = new Set()
+  function bounds(row) {
+    strings(row, 'authority', 'document', 'clause', 'edition')
+    requireThat(['project', 'institution', 'regulator'].includes(row.authority) &&
+      row.unit === binding.unit && row.criterion === binding.criterion &&
+      Number.isFinite(row.low) && Number.isFinite(row.high) && row.low <= row.high,
+    'clause bounds')
+  }
+  requireThat(Array.isArray(clauses), 'clauses')
+  for (const row of clauses) {
+    bounds(row)
+    requireThat(!sources.has(row.authority), 'ambiguous authority')
+    sources.add(row.authority)
+  }
+  bounds(replacement)
+  const prior = clauses.find(row => row.authority === replacement.authority)
+  requireThat(sources.has('project') && prior && prior.document === replacement.document &&
+    prior.clause === replacement.clause && prior.edition !== replacement.edition, 'edition change')
+  const current = clauses.map(row => row === prior ? replacement : row)
+  const conflicts = []
+  for (const [i, a] of current.entries()) {
+    for (const b of current.slice(i + 1)) {
+      if (a.high < b.low || b.high < a.low) conflicts.push([a.authority, b.authority])
+    }
+  }
+
+  const affected = new Set([claimId])
+  for (const id of affected) {
+    for (const edge of manifest.dependencies) if (edge.toId === id) affected.add(edge.fromId)
+    for (const item of manifest.evidence) if (item.claimId === id) affected.add(item.id)
+    for (const claim of manifest.claims) if (claim.configurationId === id) affected.add(claim.id)
+  }
+  const pin = ({ id, revision }) => ({ id, revision })
+  return structuredClone({ binding, current, conflicts,
+    status: conflicts.length ? 'unresolved conflict' : 'review required',
+    claims: manifest.claims.filter(row => affected.has(row.id)).map(pin),
+    decisions: (manifest.decisions ?? []).filter(row => affected.has(row.claimId)).map(pin) })
+}
