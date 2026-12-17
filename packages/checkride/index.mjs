@@ -80,6 +80,17 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       (history(key).some(e => e.type === 'challenge') ? 'disputed' : 'unknown')
   }
 
+  function conclusion(findingId) {
+    const summary = { findingId, status:status(findingId) }
+    const decision = result(findingId)?.payload
+    if (decision && !resolved.includes(decision.outcome)) {
+      summary.reason = decision.text
+      summary.nextEvidence = decision.nextEvidence
+      if (decision.conditions) summary.conditions = decision.conditions
+    }
+    return summary
+  }
+
   return Object.freeze({
     get sessions() { return structuredClone(sessions) },
     seal(sessionId, rows, reference = null) {
@@ -128,7 +139,7 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       }
       return linked('evidence', key, actor, text, { record })
     },
-    verify(key, actor, outcome, text, evidenceIds = []) {
+    verify(key, actor, outcome, text, evidenceIds = [], limits) {
       expect('verification')
       const prior = history(key)
       check(!roster.has(actor) && actor !== 'fixture' &&
@@ -138,7 +149,14 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       const ids = [...evidenceIds]
       check(ids.every(eid => prior.some(e => e.type === 'evidence' && e.id === eid)), 'invalid evidence')
       check(ids.length || !(resolved.includes(outcome) || outcome === 'conditionally accepted'), 'missing evidence')
-      return linked('disposition', key, actor, text, { outcome, evidenceIds:ids })
+      const decision = { outcome, evidenceIds:ids }
+      if (!resolved.includes(outcome)) {
+        decision.nextEvidence = nonblank(limits?.nextEvidence)
+        if (outcome === 'conditionally accepted' || limits.conditions !== undefined) {
+          decision.conditions = nonblank(limits.conditions)
+        }
+      }
+      return linked('disposition', key, actor, text, decision)
     },
     dissent(key, actor, text) {
       expect('verification')
@@ -155,14 +173,14 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       check(['verification','reported'].includes(phase), 'not revealed')
       return [...findings.keys()].filter(key => !resolved.includes(status(key)) &&
         history(key).some(e => e.payload.kind === 'escalation')).map(key => ({
-          ...base, id:key, checkrideId:id, scope, text:findings.get(key).payload.text, status:status(key),
+          ...base, id:key, checkrideId:id, scope, text:findings.get(key).payload.text, ...conclusion(key),
           timeline:history(key).map(({ id, type, timestamp, actor, payload }) =>
             ({ id, type:payload.kind ?? type, timestamp, actor, text:payload.text }))
         }))
     },
     report() {
       check(['verification','reported'].includes(phase), 'verification required')
-      const conclusions = [...findings.keys()].map(findingId => ({ findingId, status:status(findingId) }))
+      const conclusions = [...findings.keys()].map(conclusion)
       phase = 'reported'
       return structuredClone({ ...packet, seals:[...seals.values()], events, conclusions })
     }
