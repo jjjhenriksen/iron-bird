@@ -41,3 +41,15 @@ test('unknown, failed or misbound lookups cannot confirm completion', async () =
     assert.equal((await reconcilePending(saved, () => ({ ...saved, status }))).status, status)
   }
 })
+
+test('contradictory host observations stay unresolved without exposing diagnostics', async () => {
+  const saved = { taskId:'t', runId:'original', sessionKey:'private', status:'pending' }
+  for (const patch of [{ error:'private' }, { pendingError:true }, { yielded:true },
+    { missingScope:true }, { retryableTransportError:true }, { stopReason:'length' },
+    { status:'pending', endedAt:123 }, { status:'pending', terminalReply:{} }]) {
+    const result = await reconcilePending(saved, () => ({ ...saved, status:'ok', ...patch }))
+    assert.deepEqual(result, { taskId:'t', runId:'original', status:'unresolved' })
+  }
+  const failed = await reconcilePending(saved, () => ({ ...saved, status:'error', error:'private' }))
+  assert.deepEqual(failed, { taskId:'t', runId:'original', status:'error' })
+})

@@ -10,10 +10,15 @@ export async function reconcilePending(handle, lookup) {
   const result = { taskId, runId, status: 'unresolved' }
   try {
     const observed = await lookup({ runId })
-    if (observed.runId === runId && observed.sessionKey === sessionKey &&
-        observed.taskId === taskId && ['pending', 'ok', 'error'].includes(observed.status)) {
-      result.status = observed.status
-    }
+    const { status: state, stopReason } = observed
+    if (observed.runId !== runId || observed.sessionKey !== sessionKey ||
+        observed.taskId !== taskId || !['pending', 'ok', 'error'].includes(state)) return result
+    if (observed.pendingError || observed.yielded || observed.missingScope ||
+        observed.retryableTransportError || (state !== 'error' && observed.error)) return result
+    if (state === 'ok' && stopReason !== undefined && stopReason !== 'stop') return result
+    if (state === 'pending' && (observed.endedAt !== undefined ||
+        observed.terminalReply !== undefined || stopReason !== undefined)) return result
+    result.status = state
   } catch {
     // Missing host information is not evidence of failure or cancellation.
   }
