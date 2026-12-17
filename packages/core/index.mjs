@@ -95,11 +95,45 @@ function check(m) {
   for (const node of nodes) visit(node)
 }
 
+// A fractional token can round to a safe integer before validation. Use
+// Node 24's original token only for identity fields, not measurement data.
+function parseSnapshot(json) {
+  const rounded = new WeakMap()
+  const snapshot = JSON.parse(json, function (key, value, {source}) {
+    if (Number.isSafeInteger(value) && value > 0 && /[.eE]/.test(source)) {
+      const [mantissa, exponent = '0'] = source.split(/[eE]/)
+      const decimals = mantissa.split('.')[1]?.length ?? 0
+      const digits = mantissa.replace('.', '')
+      let zeros = 0
+      while (digits.at(-1 - zeros) === '0') zeros++
+      if (decimals > Number(exponent) + zeros) {
+        if (!rounded.has(this)) rounded.set(this, new Set())
+        rounded.get(this).add(key)
+      }
+    }
+    return value
+  })
+  function exact(row, ...pins) {
+    const fields = rounded.get(row)
+    if (fields) for (const key of ['schemaVersion', 'revision', ...pins])
+      requireThat(!fields.has(key), key)
+  }
+  exact(snapshot)
+  const groups = {
+    configurations: ['designRevision'], claims: ['configurationRevision'],
+    evidence: ['claimRevision', 'configurationRevision'],
+    dependencies: ['fromRevision', 'toRevision']
+  }
+  for (const [group, pins] of Object.entries(groups))
+    if (Array.isArray(snapshot?.[group])) for (const row of snapshot[group]) exact(row, ...pins)
+  return snapshot
+}
+
 // Accept project settings only. Never merge untrusted input into protected policy.
 export function normalizeConfiguration(channel, input) {
   requireThat(['file', 'conversation', 'ui'].includes(channel), 'channel')
   if (channel === 'file') requireThat(typeof input === 'string', 'file')
-  const row = typeof input === 'string' ? JSON.parse(input) : validateEnvelope(input)
+  const row = typeof input === 'string' ? parseSnapshot(input) : validateEnvelope(input)
   envelope(row)
   strings(row, 'name')
   const { schemaVersion, id, projectId, revision, name } = row
@@ -121,5 +155,5 @@ export function validateManifest(manifest) {
 }
 export function decodeManifest(json) {
   requireThat(typeof json === 'string', 'JSON input')
-  return validateManifest(JSON.parse(json))
+  return validateManifest(parseSnapshot(json))
 }
