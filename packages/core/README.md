@@ -1,0 +1,29 @@
+# Portable snapshots (v1)
+
+Node 24, no installation. Import from ./index.mjs. validateEnvelope(record)
+checks common fields only. validateManifest(snapshot) checks the complete
+graph. Both return their input or throw TypeError. encodeManifest and
+decodeManifest validate on both sides of JSON interchange (malformed JSON
+throws SyntaxError). Use plain JSON data; extra portable fields survive.
+
+Every record including the snapshot has schemaVersion: 1, nonblank string
+id and projectId, and revision (positive safe integer or nonblank string).
+Within a snapshot use one project and unique IDs. Add name and four arrays:
+
+- claims: statement, scope, assumptions and limits (last two are string lists).
+- configurations: specimenId, designRevision (revision syntax), asBuilt and
+  conditions. Use distinct configuration IDs for distinct specimens.
+- evidence: claimId, claimRevision, author, source, recordedAt (ISO timestamp
+  with Z or numeric offset), result (explicit text, not a truth value).
+- dependencies: fromId, fromRevision (dependent), toId, toRevision
+  (prerequisite); endpoints are distinct claims, configurations or evidence.
+
+Unless otherwise specified fields are nonblank strings. Physical claims and
+their evidence must both pin the same configurationId and configurationRevision;
+omit both fields for digital claims. Each reference matches the exact revision,
+including type. See index.test.mjs for a complete synthetic example.
+
+Store each snapshot separately. Never relabel old evidence to satisfy new
+pins. Retain history outside the active graph and request fresh evidence when
+scope changes. Validation checks structure, not truth, freshness across files,
+graph acyclicity, authority or approval. No plugin must install this module.
