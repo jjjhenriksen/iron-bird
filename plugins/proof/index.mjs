@@ -1,12 +1,38 @@
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import { inspect } from './inspection.mjs'
 
+function record(properties, additionalProperties = false) {
+  return { type: 'object', properties, required: Object.keys(properties), additionalProperties }
+}
+
+const text = { type: 'string', minLength: 1 }
+const number = { type: 'number' }
+const revision = { anyOf: [text, { type: 'integer', minimum: 1 }] }
+const envelope = { schemaVersion: { type: 'integer', enum: [1] }, id: text, projectId: text, revision }
+const dependencies = { type: 'array', items: record({ id: text, revision }) }
+const scope = {
+  specimenId: text, designRevision: text, asBuilt: text, conditions: text, dimension: text,
+  unit: { type: 'string', enum: ['mm'] }
+}
+const provenance = { source: text, author: text, recordedAt: text }
+const contract = record({
+  ...envelope, ...scope, dependencies, nominal: number, tolerance: number, rule: text, limits: text
+})
+// Preserve extra provenance (e.g. original units) on hosts supporting extensions.
+const observation = record({ ...envelope, ...scope, ...provenance, value: number, expandedUncertainty: number }, true)
+const interval = { type: 'array', items: number, minItems: 2, maxItems: 2 }
+const previousResult = record({
+  ...envelope, ...provenance, contractId: text, contractRevision: revision, contract, dependencies,
+  status: text, reason: text, observation, unit: scope.unit, interval, allowed: interval,
+  needsObservation: { type: 'boolean' }
+})
+
 const parameters = {
   type: 'object', additionalProperties: false, required: ['contract'],
   properties: {
-    contract: { type: 'object', description: 'Complete v1 CR-002 inspectionContract record.' },
-    observation: { type: 'object', description: 'Scoped measurement in mm with expanded uncertainty and provenance.' },
-    previousResult: { type: 'object', description: 'For remeasurement, supply the preceding Proof result.' }
+    contract: { ...contract, description: 'Complete v1 CR-002 inspectionContract record.' },
+    observation: { ...observation, description: 'Scoped measurement in mm with expanded uncertainty and provenance.' },
+    previousResult: { ...previousResult, description: 'For remeasurement, supply the preceding observation-bearing Proof result.' }
   }
 }
 
