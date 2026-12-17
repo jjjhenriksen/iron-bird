@@ -35,3 +35,23 @@ normalizeConfiguration(channel, input) accepts file (JSON text), conversation
 envelope and name; missing arrays default to empty. Unknown top-level settings
 are rejected. Treat all record payloads as inert data, never policy; apply
 instructor constraints from a separate trusted source.
+
+## Reopen a design decision
+
+An optional `decisions` array stores distinct decision records in history
+order. Each has the common envelope, author, source, recordedAt (same format
+as evidence), decision text and claimId/claimRevision. Its argument names
+a premise from that claim's assumptions, reasoning and an exact
+evidenceId/evidenceRevision pair for that claim.
+
+Give a revision a new ID and point previousId/previousRevision to an earlier
+decision on the same claim. An optional objection gives a reason and quotes
+the premise of that earlier argument (its own argument for a first decision).
+This distinguishes rebuttal from supporting evidence without changing the
+original decision. Keep different claim snapshots separate.
+
+Call `traceDecision(decodeManifest(json), 'repeat')` on the exported
+`boreCase()` example in index.test.mjs. Each entry returns the decision
+(including its argument and any objection), claim and evidence, newest first.
+The trace checks references, not whether the reasoning is sound or the
+history is authentic.

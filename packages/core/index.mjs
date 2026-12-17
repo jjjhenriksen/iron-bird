@@ -38,7 +38,9 @@ function check(m) {
   envelope(m)
   strings(m, 'name')
   const records = new Map([[m.id, m]])
-  for (const group of ['claims', 'configurations', 'evidence', 'dependencies']) {
+  const groups = ['claims', 'configurations', 'evidence', 'dependencies']
+  if ('decisions' in m) groups.push('decisions')
+  for (const group of groups) {
     requireThat(Array.isArray(m[group]), group)
     for (const row of m[group]) {
       envelope(row)
@@ -76,6 +78,30 @@ function check(m) {
     requireThat(timestamp(row.recordedAt), 'recordedAt')
     const claim = resolve(row.claimId, row.claimRevision, claims)
     requireThat(configuration(row) === configuration(claim), 'configuration mismatch')
+  }
+  // A decision cites evidence for its own claim. A rebuttal targets the
+  // original premise, not an arbitrary string or a different claim.
+  const evidence = new Set(m.evidence)
+  const earlier = new Set()
+  for (const row of m.decisions ?? []) {
+    strings(row, 'decision', 'author', 'source', 'recordedAt')
+    requireThat(timestamp(row.recordedAt), 'recordedAt')
+    const claim = resolve(row.claimId, row.claimRevision, claims)
+    const { argument, objection } = row
+    strings(argument, 'reasoning', 'premise')
+    requireThat(claim.assumptions.includes(argument.premise), 'argument premise')
+    const cited = resolve(argument.evidenceId, argument.evidenceRevision, evidence)
+    requireThat(cited.claimId === claim.id, 'evidence for different claim')
+    let target = row
+    if ('previousId' in row || 'previousRevision' in row) {
+      target = resolve(row.previousId, row.previousRevision, earlier)
+      requireThat(target.claimId === claim.id, 'previous decision for different claim')
+    }
+    if ('objection' in row) {
+      strings(objection, 'premise', 'reason')
+      requireThat(objection.premise === target.argument.premise, 'objection premise')
+    }
+    earlier.add(row)
   }
   const graph = new Map([...nodes].map(node => [node, []]))
   for (const edge of m.dependencies) {
@@ -122,10 +148,13 @@ function parseSnapshot(json) {
   const groups = {
     configurations: ['designRevision'], claims: ['configurationRevision'],
     evidence: ['claimRevision', 'configurationRevision'],
-    dependencies: ['fromRevision', 'toRevision']
+    dependencies: ['fromRevision', 'toRevision'],
+    decisions: ['claimRevision', 'previousRevision']
   }
   for (const [group, pins] of Object.entries(groups))
     if (Array.isArray(snapshot?.[group])) for (const row of snapshot[group]) exact(row, ...pins)
+  if (Array.isArray(snapshot?.decisions))
+    for (const row of snapshot.decisions) exact(row?.argument, 'evidenceRevision')
   return snapshot
 }
 
@@ -139,7 +168,7 @@ export function normalizeConfiguration(channel, input) {
   const { schemaVersion, id, projectId, revision, name } = row
   const settings = { schemaVersion, id, projectId, revision, name }
   for (const field of Object.keys(row)) {
-    requireThat(Object.hasOwn(settings, field) || ['claims','configurations','evidence','dependencies'].includes(field),
+    requireThat(Object.hasOwn(settings, field) || ['claims','configurations','evidence','dependencies','decisions'].includes(field),
       'project setting: ' + field)
   }
   return validateManifest({claims:[], configurations:[], evidence:[], dependencies:[], ...row})
@@ -156,4 +185,23 @@ export function validateManifest(manifest) {
 export function decodeManifest(json) {
   requireThat(typeof json === 'string', 'JSON input')
   return validateManifest(parseSnapshot(json))
+}
+
+// Newest first. Validation guarantees an acyclic, same-claim history.
+export function traceDecision(manifest, id) {
+  validateManifest(manifest)
+  const records = new Map([...manifest.claims, ...manifest.evidence, ...(manifest.decisions ?? [])]
+    .map(row => [row.id, row]))
+  let decision = manifest.decisions?.find(row => row.id === id)
+  requireThat(decision, 'decision id')
+  const history = []
+  while (decision) {
+    history.push({
+      decision,
+      claim: records.get(decision.claimId),
+      evidence: records.get(decision.argument.evidenceId)
+    })
+    decision = records.get(decision.previousId)
+  }
+  return history
 }
