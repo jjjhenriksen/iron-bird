@@ -1,7 +1,8 @@
+import { root, forkHistory, restore } from './fork.mjs'
 import { navigationHref, resolveNavigation, views } from './navigation.mjs'
 
 const records = [
-  { projectId: 'retry-bench', revision: 'A1', authoring: 'Draft: normal-path latency limit.',
+  { projectId: 'retry-bench', revision: 'A1', authoring: root.text,
     checkride: 'Collecting seals · 1 of 2 received.',
     replay: 'Transient replay · 19:04 +00:00 · synthetic runner · Normal path: 182 ms. Retry not run. No acceptance recorded.' },
   { projectId: 'retry-bench', revision: 'A2', authoring: 'Draft: separate retry latency limit.',
@@ -11,6 +12,15 @@ const records = [
     checkride: 'Collecting seals · 0 of 2 received.',
     replay: 'Transient replay · No supplied events for recovered A2.' },
 ]
+
+const key = 'iron-bird:retry-bench:A1-fork:v1'
+let saved
+try {
+  saved = sessionStorage.getItem(key)
+  if (saved !== null) records.push(restore(saved))
+} catch {
+  saved = undefined
+}
 
 const state = resolveNavigation(location.search, records)
 const byId = id => document.getElementById(id)
@@ -39,3 +49,24 @@ byId('context').textContent =
 byId('record').textContent = !state.record
   ? 'Revision unresolved. No record shown. Choose a revision explicitly; no fallback was applied.'
   : state.view ? state.record[state.view] : 'Choose Authoring, Checkride, or Black Box.'
+
+if (state.projectId === root.projectId && saved === undefined) {
+  byId('notice').textContent = 'Fork unavailable. Check tab storage or use a fresh tab.'
+}
+if (state.record === records[0] && state.view === 'authoring' && saved === null) {
+  byId('fork').hidden = false
+  byId('fork').onsubmit = event => {
+    event.preventDefault()
+    try {
+      if (sessionStorage.getItem(key) !== null) {
+        byId('notice').textContent = 'A fork already exists. Reload to open it.'
+        return
+      }
+      const history = forkHistory(byId('limit').value)
+      sessionStorage.setItem(key, history)
+      location.assign(navigationHref(restore(history), 'authoring'))
+    } catch {
+      byId('notice').textContent = 'Could not open B2. Check tab storage and reload.'
+    }
+  }
+}
