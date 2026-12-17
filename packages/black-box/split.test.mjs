@@ -27,6 +27,9 @@ for (const [name, create] of [['memory', memoryProvider], ['sqlite', () => sqlit
     assert.equal(full[1][0].upheld, 1)
     for (let i = 0; i <= history.length; i++) {
       assert.deepEqual(replay(history.slice(0, i), history.slice(i)), full)
+      for (let j = i; j <= history.length; j++) {
+        assert.deepEqual(replay(history.slice(0, i), history.slice(i, j), history.slice(j)), full)
+      }
     }
     assert.throws(() => replay(history.slice(2)), /Invalid finding link/)
   })
