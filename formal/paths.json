@@ -146,6 +146,8 @@
     "formal/Reveal2.cfg",
     "formal/Roster.lean",
     "formal/Roster.md",
+    "formal/count.md",
+    "formal/count.smt2",
     "formal/denial-window.md",
     "formal/denial-window.smt2",
     "formal/seal-traces.md",
