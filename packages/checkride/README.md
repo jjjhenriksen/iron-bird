@@ -75,3 +75,14 @@ third argument can raise the floor, never lower it. Supply any current snapshot
 pin alongside the roster each time; session IDs and pins are not carried over.
 The caller protects storage and serializes updates. This local JSON handoff
 cannot authenticate a roster or detect rollback to an older copy.
+
+## Instructor conversation references
+
+The trusted coordinator binds instructorReferences(board, readGrant) and
+supplies an authenticated recipient and finding ID to the returned lookup.
+The synchronous reader must return the current instructor grant on every call
+(see references.test.mjs). Only pending escalations qualify. The opaque
+conversation: token is not access authority. Recheck permission at the
+destination; revocation cannot retract an already displayed reference.
+This synthetic adapter neither authenticates people nor reads transcripts.
+Keep private text out of finding and event summaries, which are exported.
