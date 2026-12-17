@@ -22,3 +22,13 @@ test('reopen with the added specialist but without previous session IDs', () => 
   assert.throws(() => createProjectCheckride(next, saved, 2), /minimum/)
   assert.throws(() => createProjectCheckride({ ...next, projectId: 'other' }, saved), /project/)
 })
+
+test('a raised instructor minimum survives reopening even with enough reviewers', () => {
+  const raised = createProjectCheckride(spec, initial, 4)
+  const saved = JSON.parse(JSON.stringify(raised.roster))
+  assert.equal(saved.minimum, 4)
+  const next = { ...spec, id: 'recheck', revision: 2 }
+  assert.equal(createProjectCheckride(next, saved).roster.minimum, 4)
+  assert.throws(() => createProjectCheckride(next, saved, 3), /reduced or invalid minimum/)
+  assert.equal(createProjectCheckride(next, saved, 4).roster.minimum, 4)
+})
