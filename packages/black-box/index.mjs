@@ -1,0 +1,117 @@
+import { isDeepStrictEqual } from 'node:util'
+import { sqliteProvider } from './providers.mjs'
+export { memoryProvider, sqliteProvider } from './providers.mjs'
+
+function string(value) {
+  return typeof value === 'string' && value.trim() && value.isWellFormed() && !value.includes('\0')
+}
+
+function validate(event, prior) {
+  const { schemaVersion, id, projectId, revision, actor, source, timestamp, type, payload } = event
+  if (schemaVersion !== 1 || ![id, projectId, actor, source, type, timestamp].every(string)
+    || !(string(revision) || (Number.isSafeInteger(revision) && revision > 0))
+    || !/T.*(Z|[+-]\d\d:\d\d)$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp))
+    || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new TypeError('Invalid Black Box event')
+  }
+  if (!string(payload.text)) throw new TypeError('Missing text')
+  if (type === 'decision') {
+    if (!string(payload.rationale) || !Array.isArray(payload.alternatives)
+      || !payload.alternatives.every(string)) throw new TypeError('Invalid decision')
+    return
+  }
+  if (type === 'finding') {
+    if (typeof payload.injected !== 'boolean') throw new TypeError('Specify injection status')
+    return
+  }
+  const { findingId, outcome, evidenceIds } = payload
+  if (!['challenge', 'evidence', 'dissent', 'disposition'].includes(type)
+    || prior.get(findingId)?.type !== 'finding') throw new TypeError('Invalid finding link')
+  if (type === 'disposition') {
+    if (!['upheld', 'overturned', 'unknown', 'inconclusive', 'disputed', 'stale',
+      'blocked', 'conditionally accepted'].includes(outcome)
+      || !Array.isArray(evidenceIds)
+      || (!evidenceIds.length && ['upheld', 'overturned'].includes(outcome))
+      || !evidenceIds.every(key => prior.get(key)?.type === 'evidence'
+        && prior.get(key).payload.findingId === findingId)) {
+      throw new TypeError('Invalid disposition or evidence links')
+    }
+  }
+}
+
+function reconstruct(events, findingId) {
+  const finding = events.find(e => e.type === 'finding' && e.id === findingId)
+  if (!finding) throw new RangeError('Unknown finding')
+  const linked = events.filter(e => ['challenge', 'dissent', 'evidence', 'disposition'].includes(e.type)
+    && e.payload.findingId === findingId)
+  const disposition = linked.findLast(e => e.type === 'disposition') ?? null
+  return { finding, events: [finding, ...linked], disposition,
+    rationale: disposition?.payload.text ?? null,
+    evidence: linked.filter(e => e.type === 'evidence' && disposition?.payload.evidenceIds.includes(e.id)) }
+}
+
+function reviewerMetrics(events) {
+  const latest = new Map()
+  const reviewers = new Map()
+  for (const e of events) {
+    if (e.type === 'disposition') latest.set(e.payload.findingId, e.payload.outcome)
+  }
+  for (const { actor, type, payload, id } of events) {
+    if (type !== 'finding' || payload.injected) continue
+    const stats = reviewers.get(actor) ?? { reviewer: actor, findings: 0, upheld: 0, overturned: 0, unresolved: 0 }
+    stats.findings++
+    const result = latest.get(id)
+    if (result === 'upheld' || result === 'overturned') stats[result]++
+    else stats.unresolved++
+    reviewers.set(actor, stats)
+  }
+  return [...reviewers.values()]
+}
+
+export function openBlackBox({ path, provider = sqliteProvider(path) } = {}) {
+  const { capabilities } = provider
+  if (!capabilities?.appendOnly || !capabilities.atomicBatch || !capabilities.orderedReplay) {
+    throw new TypeError('Provider lacks history guarantees')
+  }
+  let closed = false
+  function replay(projectId) {
+    if (closed) throw new Error('Black Box is closed')
+    if (!string(projectId)) throw new TypeError('Expected projectId')
+    return provider.read(projectId).map(row => JSON.parse(row))
+  }
+
+  function appendBatch(events) {
+    if (!Array.isArray(events)) throw new TypeError('Expected event array')
+    if (!events.length) return 0
+    const { projectId } = events[0]
+    const history = replay(projectId)
+    const ids = new Map(history.map(event => [event.id, event]))
+    const rows = events.map(event => {
+      const row = JSON.stringify(event)
+      const copy = JSON.parse(row)
+      if (!isDeepStrictEqual(event, copy)) throw new TypeError('Expected lossless JSON')
+      validate(copy, ids)
+      if (copy.projectId !== projectId) throw new TypeError('Mixed projects')
+      if (ids.has(copy.id)) throw new Error('Duplicate event: ' + copy.id)
+      ids.set(copy.id, copy)
+      return row
+    })
+    provider.commit(projectId, history.length, rows)
+    return rows.length
+  }
+
+  return {
+    capabilities,
+    append: event => appendBatch([event]),
+    replay,
+    trace: (project, id) => reconstruct(replay(project), id),
+    metrics: project => reviewerMetrics(replay(project)),
+    exportJSON: projectId => JSON.stringify(replay(projectId)),
+    importJSON: json => appendBatch(JSON.parse(json)),
+    close() {
+      if (!closed) provider.close()
+      closed = true
+    },
+  }
+}
+export { eligibleForPromotion } from './promotion.mjs'

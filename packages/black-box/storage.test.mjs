@@ -1,0 +1,62 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { openBlackBox, memoryProvider, sqliteProvider } from './index.mjs'
+
+const decision = (id, projectId = 'bench') => ({
+  schemaVersion: 1, projectId, id, revision: 'B', type: 'decision',
+  actor: 'engineer', timestamp: '2026-12-16T12:00-08:00', source: 'drawing B',
+  payload: { text: 'Inspect S1', alternatives: ['Defer'], rationale: 'Changed drawing' },
+})
+
+for (const create of [memoryProvider, () => sqliteProvider(':memory:')]) {
+  test((create.name || 'sqlite') + ': atomic, isolated, ordered portable snapshots', t => {
+    const box = openBlackBox({ provider: create() })
+    t.after(() => box.close())
+    const a = decision('2')
+    box.append(a)
+    a.payload.text = 'edited'
+    box.replay('bench')[0].payload.text = 'edited again'
+    box.append(decision('1'))
+    box.append(decision('1', 'other'))
+    for (const bad of [decision('1'), decision('5', 'other'), { ...decision('3'), revision: 0 },
+      { ...decision('3'), schemaVersion: 2 }, decision('4')]) {
+      assert.throws(() => box.importJSON(JSON.stringify([decision('4'), bad])))
+    }
+    assert.throws(() => box.append({ ...decision('6'), extra: NaN }))
+    assert.deepEqual(box.replay('bench'), [decision('2'), decision('1')])
+    const copy = openBlackBox({ provider: memoryProvider() })
+    copy.importJSON(box.exportJSON('bench'))
+    assert.deepEqual(copy.replay('bench'), box.replay('bench'))
+    copy.close()
+    assert.throws(() => copy.replay('bench'))
+  })
+}
+
+test('file default provider survives restart and blocks destructive SQL', t => {
+  const dir = mkdtempSync(import.meta.dirname + '/black-box-test-')
+  t.after(() => rmSync(dir, { recursive: true }))
+  const path = dir + '/history.sqlite'
+  const first = openBlackBox({ path })
+  assert.equal(first.capabilities.durable, true)
+  first.append(decision('1'))
+  first.close()
+  const db = new DatabaseSync(path)
+  assert.throws(() => db.exec('DELETE FROM black_box'), /append only/)
+  assert.throws(() => db.exec("UPDATE black_box SET body='{}'"), /append only/)
+  db.close()
+  const next = openBlackBox({ path })
+  assert.deepEqual(next.replay('bench'), [decision('1')])
+  next.close()
+})
+
+test('reject insufficient providers; stale writers cannot append', () => {
+  assert.throws(() => openBlackBox({ provider: {} }))
+  for (const p of [memoryProvider(), sqliteProvider(':memory:')]) {
+    p.commit('bench', 0, [JSON.stringify(decision('1'))])
+    assert.throws(() => p.commit('bench', 0, [JSON.stringify(decision('2'))]), /Concurrent/)
+    assert.equal(p.read('bench').length, 1)
+    p.close()
+  }
+})
