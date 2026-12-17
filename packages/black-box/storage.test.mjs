@@ -73,3 +73,18 @@ test('reject insufficient providers; stale writers cannot append', () => {
     p.close()
   }
 })
+
+test('temporary SQLite connections never advertise restart replay', () => {
+  for (const path of ['', ':memory:', Buffer.from(':memory:'), 'file::memory:?cache=private',
+    'file:bench?mode=memory']) {
+    const first = openBlackBox({ path })
+    try {
+      first.append(decision('1'))
+      assert.equal(first.capabilities.durable, false, String(path))
+    } finally { first.close() }
+    const next = openBlackBox({ path })
+    try {
+      assert.deepEqual(next.replay('bench'), [])
+    } finally { next.close() }
+  }
+})

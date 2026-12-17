@@ -38,7 +38,7 @@ export function sqliteProvider(path = 'black-box.sqlite') {
   const count = db.prepare('SELECT count(*) AS n FROM black_box WHERE project=?')
   const insert = db.prepare('INSERT INTO black_box(project,event_id,body) VALUES (?,?,?)')
   return {
-    capabilities: capabilities(path !== ':memory:' && path !== ''),
+    capabilities: capabilities(Boolean(db.location())),
     read(project) { return select.all(project).map(row => row.body) },
     commit(project, expected, rows) {
       db.exec('BEGIN IMMEDIATE')
