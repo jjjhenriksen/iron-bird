@@ -4,6 +4,11 @@ Node 24, no install. Run `node smoke.mjs` or `node --test` here.
 Import from index.mjs. flightDemo(projectId) and inspectionDemo(projectId)
 are synthetic examples, not evidence of an external run or measurement.
 
+- Import checkMach from `./mach-envelope.mjs`. For a model validated
+  from Mach 0.2 through 0.8, `checkMach(0.81, { minimumMach:0.2, maximumMach:0.8 })`
+  flags extrapolation above the upper limit. Mach 0.8 is in range.
+  Compare finite JavaScript numbers without rounding. This checks only
+  one coordinate, not model accuracy or fitness for use.
 - verifyFlight(flightContract(projectId, revision), {authorized: true, runner})
   invokes the caller's trusted synchronous runner with {id, departure, arrival,
   revision}. Return {minutes, days} (integer local date delta). The caller
