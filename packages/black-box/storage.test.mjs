@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -143,3 +145,36 @@ for (const create of [memoryProvider, () => sqliteProvider(':memory:')]) {
     assert.deepEqual(box.replay('bench'), [a,b])
   })
 }
+
+test('SQLite retry after lost acknowledgement preserves linked events across reopen', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'black-box-retry-'))
+  t.after(() => rmSync(dir, { recursive:true, force:true }))
+  const path = join(dir, 'history.db')
+  const provider = sqliteProvider(path)
+  const writer = openBlackBox({ provider: {
+    ...provider,
+    commit(...args) {
+      provider.commit(...args)
+      throw new Error('lost acknowledgement')
+    },
+  } })
+  const finding = { ...decision('f'), type:'finding', payload:{ text:'Gap', injected:false } }
+  const evidence = { ...decision('e'), type:'evidence', payload:{ text:'Reading', findingId:'f' } }
+  const batch = JSON.stringify([finding, evidence])
+  try {
+    assert.throws(() => writer.importOnceJSON(batch), /lost acknowledgement/)
+  } finally { writer.close() }
+
+  const retry = openBlackBox({ path })
+  try {
+    assert.equal(retry.importOnceJSON(batch), 0)
+    const changed = { ...evidence, payload:{ ...evidence.payload, text:'Different' } }
+    assert.throws(() => retry.importOnceJSON(JSON.stringify([decision('new'), changed])), /Duplicate event/)
+  } finally { retry.close() }
+
+  const reopened = openBlackBox({ path })
+  try {
+    assert.equal(reopened.exportJSON('bench'), batch)
+    assert.deepEqual(reopened.trace('bench', 'f').events, [finding, evidence])
+  } finally { reopened.close() }
+})
