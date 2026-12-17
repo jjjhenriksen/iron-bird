@@ -105,3 +105,14 @@ Skip an already active job and retry a deferred job after capacity
 returns. Completion returns true only once. Finished IDs may be reused.
 This in-memory exercise provides no durable queue, cross-process quota,
 identity verification or host isolation.
+
+### Five-discipline synthetic plan
+
+Call `planFive({ id, projectId, revision, scope, pin }, profiles, principalByActor)`
+from board.mjs in the coordinator. Supply a trusted snapshot SHA-256 pin,
+one agent profile (`{ id, kind:'agent', discipline }`) each for aerospace,
+civil, electrical, mechanical and software, and a trusted Map from actor ID
+to canonical principal. Keep the board and roster private. Each assignment
+contains one session, question and pin. Planning does not dispatch, verify
+the snapshot bytes, authenticate principals, or demonstrate isolation.
+Run `node --test packages/checkride/board.test.mjs` from the repository root.
