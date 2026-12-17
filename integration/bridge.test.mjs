@@ -91,3 +91,38 @@ test('dispatch carries policy depth and independent reason lists to each reviewe
   await assert.rejects(attempt({ required: ['c'] }), /missing specialist/)
   await assert.rejects(attempt({ pin: hash('other') }), /Snapshot mismatch/)
 })
+
+for (const [when, offset, valid] of [
+  ['before dispatch', 1, false], ['at dispatch', 2, true],
+  ['at seal', 3, true], ['after seal', 4, false]
+]) {
+  test(`second reviewer denial ${when}: ${valid ? 'accept' : 'reject before reveal'}`, async t => {
+    const start = Date.UTC(2026, 11, 16)
+    t.mock.timers.enable({ apis:['Date'], now:start })
+    const b = pinned()
+    const calls = []
+    const pending = collect(b, 'sample', req => {
+      calls.push(Date.now() - start)
+      assert.throws(b.reveal, /missing seals/)
+      const reply = answer(req)
+      if (calls.length === 1) {
+        t.mock.timers.tick(2)
+      } else {
+        t.mock.timers.tick(1)
+        reply.deniedAt = new Date(start + offset).toISOString()
+      }
+      return reply
+    })
+    if (valid) {
+      assert.equal((await pending).receipts.length, 2)
+      b.beginVerification()
+      assert.equal(b.report().seals[1].sealedAt, new Date(start + 3).toISOString())
+    } else {
+      await assert.rejects(pending, /denial outside/)
+      assert.throws(b.reveal, /missing seals/)
+      assert.throws(b.report)
+      assert.throws(b.instructorInbox)
+    }
+    assert.deepEqual(calls, [0, 2])
+  })
+}
