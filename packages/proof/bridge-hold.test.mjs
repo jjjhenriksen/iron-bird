@@ -76,3 +76,17 @@ test('sampled holds require coverage with no gap over two seconds', () => {
   ticks[1] = 0
   assert.equal(full.observation.sampleTimesMs[1], 1000)
 })
+
+test('every interior sample omission distinguishes 2000 from 2001 ms', () => {
+  const ticks = Array.from({ length: 61 }, (_, i) => i * 1000)
+  for (let i = 1; i < ticks.length - 1; i++) {
+    const sampleTimesMs = ticks.toSpliced(i, 1)
+    assert.equal(check({ sampleTimesMs }).load.status, 'accepted')
+    // Keep the start and end fixed even for the last gap.
+    if (i === ticks.length - 2) sampleTimesMs[i - 1]--
+    else sampleTimesMs[i]++
+    const { load } = check({ sampleTimesMs })
+    assert.equal(load.status, 'blocked')
+    assert.match(load.reason, /gap/)
+  }
+})
