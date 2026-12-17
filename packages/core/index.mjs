@@ -61,9 +61,19 @@ function check(m) {
     if ('configurationId' in row || 'configurationRevision' in row)
       return resolve(row.configurationId, row.configurationRevision, configs)
   }
+  const installed = new Set()
   for (const row of configs) {
     strings(row, 'specimenId', 'asBuilt', 'conditions')
     revision(row.designRevision, 'designRevision')
+    if ('members' in row) {
+      requireThat(Array.isArray(row.members) && row.members.length, 'assembly members')
+      for (const pin of row.members) {
+        const part = resolve(pin.configurationId, pin.configurationRevision, configs)
+        requireThat(!('members' in part) && part.specimenId !== row.specimenId &&
+          !installed.has(part.specimenId), 'assembly member')
+        installed.add(part.specimenId)
+      }
+    }
   }
   for (const row of claims) {
     strings(row, 'statement', 'scope')
@@ -77,7 +87,9 @@ function check(m) {
     strings(row, 'source', 'author', 'recordedAt', 'result')
     requireThat(timestamp(row.recordedAt), 'recordedAt')
     const claim = resolve(row.claimId, row.claimRevision, claims)
-    requireThat(configuration(row) === configuration(claim), 'configuration mismatch')
+    const config = configuration(claim)
+    requireThat(configuration(row) === config, 'configuration mismatch')
+    requireThat(isDeepStrictEqual(row.members, config?.members), 'evidence membership')
   }
   // A decision cites evidence for its own claim. A rebuttal targets the
   // original premise, not an arbitrary string or a different claim.
@@ -153,6 +165,9 @@ function parseSnapshot(json) {
   }
   for (const [group, pins] of Object.entries(groups))
     if (Array.isArray(snapshot?.[group])) for (const row of snapshot[group]) exact(row, ...pins)
+  for (const rows of [snapshot?.configurations, snapshot?.evidence])
+    if (Array.isArray(rows)) for (const row of rows)
+      if (Array.isArray(row?.members)) for (const pin of row.members) exact(pin, 'configurationRevision')
   if (Array.isArray(snapshot?.decisions))
     for (const row of snapshot.decisions) exact(row?.argument, 'evidenceRevision')
   return snapshot
@@ -204,4 +219,37 @@ export function traceDecision(manifest, id) {
     decision = records.get(decision.previousId)
   }
   return history
+}
+
+// Keep the original snapshot as history. Only unaffected records survive
+// in the active graph; a replacement cannot inherit a prior inspection.
+export function replaceMember(snapshot, assemblyId, oldId, replacement, assemblyRevision, snapshotRevision) {
+  const next = structuredClone(validateManifest(snapshot))
+  const assembly = next.configurations.find(row => row.id === assemblyId)
+  const slot = assembly?.members?.findIndex(pin => pin.configurationId === oldId)
+  requireThat(slot >= 0 && replacement.configurationId !== oldId, 'replacement')
+  requireThat(assemblyRevision !== assembly.revision && snapshotRevision !== next.revision, 'new revisions')
+  next.revision = snapshotRevision
+  assembly.revision = assemblyRevision
+  assembly.members[slot] = structuredClone(replacement)
+
+  // Follow prerequisite -> dependent, including implicit physical pins.
+  const dependents = new Map()
+  function link(to, from) {
+    if (!dependents.has(to)) dependents.set(to, [])
+    dependents.get(to).push(from)
+  }
+  for (const edge of next.dependencies) link(edge.toId, edge.fromId)
+  for (const claim of next.claims) link(claim.configurationId, claim.id)
+  for (const item of next.evidence) link(item.claimId, item.id)
+  const affected = new Set([assemblyId])
+  for (const id of affected)
+    for (const dependent of dependents.get(id) ?? []) affected.add(dependent)
+
+  const staleClaims = next.claims.filter(row => affected.has(row.id))
+  next.claims = next.claims.filter(row => !affected.has(row.id))
+  next.evidence = next.evidence.filter(row => !affected.has(row.id))
+  next.dependencies = next.dependencies.filter(edge => !affected.has(edge.fromId) && !affected.has(edge.toId))
+  if (next.decisions) next.decisions = next.decisions.filter(row => !affected.has(row.claimId))
+  return {manifest:validateManifest(next), staleClaims}
 }
