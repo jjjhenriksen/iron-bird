@@ -61,3 +61,27 @@ test('reject lossy UTF-8 identities before the first probe', async () => {
     : { ...r, status: 'denied' })
   assert.deepEqual(result, { ownReads: 4, peerDenials: 2 })
 })
+
+test('all 729 response sequences stop at the first mismatch or complete in order', async () => {
+  const order = ['AA', 'BB', 'AB', 'BA', 'AA', 'BB']
+  const expected = '001100' // read, read, deny, deny, read, read
+  for (let i = 0; i < 3 ** order.length; i++) {
+    const trace = i.toString(3).padStart(order.length, '0')
+    const calls = []
+    const result = checkPeerControls(seats, request => {
+      const code = trace[calls.length]
+      calls.push(request.actor + request.target)
+      if (code === '2') return null
+      if (code === '1') return { ...request, status: 'denied' }
+      const marker = seats.find(s => s.taskId === request.target).marker
+      return { ...request, status: 'read', marker }
+    })
+    const mismatch = [...trace].findIndex((code, j) => code !== expected[j])
+    if (mismatch === -1) {
+      assert.deepEqual(await result, { ownReads: 4, peerDenials: 2 }, trace)
+    } else {
+      await assert.rejects(result, { message: 'Paired access controls not established' }, trace)
+    }
+    assert.deepEqual(calls, mismatch === -1 ? order : order.slice(0, mismatch + 1), trace)
+  }
+})

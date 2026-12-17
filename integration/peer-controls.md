@@ -34,3 +34,15 @@ the probe plus runId, agentSessionKey, sessionReadScopeKey and targetSessionKey.
 Revalidate the binding at access time, enforce the supplied actor scope,
 and return only the original three probe fields and outcome as above.
 Do not grant additional tools. This is not an automatic dispatch gate.
+
+## Finite response check
+
+Run `node --test integration/peer-controls.test.mjs` with Node 24.
+The matrix calls the implementation directly (baseline peer-controls.mjs
+at 5d45efed3c175f9f86f961f482dc16ffa3099921). For two fixed synthetic
+seats, each of six replies is a target-marker read (0), explicit denial (1)
+or null (2). Non-null replies echo the request. Only 001100 may succeed.
+For example, 001200 lacks the reverse denial and must stop after BA,
+without the final two reads. The checker compares the exact attempted
+prefix for each of 729 inputs; suffixes after failure are never observed.
+This does not prove adapter honesty, concurrency safety or live isolation.
