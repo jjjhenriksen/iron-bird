@@ -1,0 +1,140 @@
+import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { admit, requireThat as check, nonblank } from './policy.mjs'
+export { triggers, allowed } from './policy.mjs'
+
+const resolved = ['overturned', 'upheld']
+const outcomes = [...resolved, 'inconclusive', 'unknown', 'stale', 'blocked', 'disputed', 'conditionally accepted']
+
+// Only the trusted coordinator receives this object. Reviewers receive one task each.
+export function createCheckride({ schemaVersion, id, projectId, revision, scope, reviewers, injected = [] }, policy) {
+  const roster = admit(reviewers, policy)
+  check(schemaVersion === 1, 'expected schemaVersion 1')
+  if (!Number.isSafeInteger(revision) || revision <= 0) nonblank(revision)
+  const base = { schemaVersion, projectId: nonblank(projectId), revision }
+  const packet = { ...base, id: nonblank(id), scope: nonblank(scope) }
+  const sessions = [...roster].map(reviewerId => {
+    const sessionId = randomUUID()
+    return { ...base, id: sessionId, sessionId, reviewerId, checkrideId: id, scope }
+  })
+  const seals = new Map()
+  const events = []
+  const findings = new Map()
+  let phase = 'sealed collection'
+  const expect = stage => check(phase === stage, 'expected ' + stage)
+  function event(type, actor, payload, key = randomUUID()) {
+    return { ...base, id:key, type, actor:nonblank(actor), source:'checkride:' + id,
+      timestamp:new Date().toISOString(), payload }
+  }
+  function collect(rows, actor, sessionId) {
+    check(Array.isArray(rows), 'expected findings')
+    const pending = Array.from(rows, ({ id, text }) => event('finding', actor,
+      { text:nonblank(text), injected:!sessionId, sessionId }, nonblank(id)))
+    const keys = new Set(findings.keys())
+    for (const row of pending) {
+      check(!keys.has(row.id), 'duplicate finding')
+      keys.add(row.id)
+    }
+    for (const row of pending) findings.set(row.id, row)
+    return pending.map(row => row.id)
+  }
+  collect(injected, 'fixture', null)
+
+  function linked(type, findingId, actor, text, extra = {}) {
+    check(findings.has(findingId), 'unknown finding')
+    const row = event(type, actor, { findingId, text:nonblank(text), ...extra })
+    events.push(row)
+    return row.id
+  }
+  const history = key => events.filter(e => e.payload.findingId === key)
+  const result = key => history(key).findLast(e => e.type === 'disposition')
+  function status(key) {
+    return result(key)?.payload.outcome ??
+      (history(key).some(e => e.type === 'challenge') ? 'disputed' : 'unknown')
+  }
+
+  return Object.freeze({
+    get sessions() { return structuredClone(sessions) },
+    seal(sessionId, rows, runId = null) {
+      expect('sealed collection')
+      const task = sessions.find(s => s.sessionId === sessionId)
+      check(task && !seals.has(sessionId), 'unknown or already sealed session')
+      if (runId !== null) {
+        nonblank(runId)
+        check(![...seals.values()].some(s => s.runId === runId), 'duplicate run')
+      }
+      const findingIds = collect(rows, task.reviewerId, sessionId)
+      seals.set(sessionId, { ...task, runId, findingIds, sealedAt:new Date().toISOString() })
+    },
+    reveal() {
+      expect('sealed collection')
+      check(seals.size === sessions.length, 'missing seals')
+      events.push(...findings.values())
+      phase = 'examination'
+      return structuredClone(events)
+    },
+    challenge(key, actor, text) {
+      expect('examination')
+      return linked('challenge', key, actor, text)
+    },
+    rebut(key, actor, text) {
+      expect('examination')
+      check(roster.has(actor), 'reviewer required')
+      return linked('dissent', key, actor, text, { kind:'rebuttal' })
+    },
+    beginVerification() {
+      expect('examination')
+      phase = 'verification'
+    },
+    evidence(key, actor, text, record = null) {
+      expect('verification')
+      if (record !== null) {
+        check(record.schemaVersion === 1 && record.projectId === projectId &&
+          record.revision === revision, 'wrong evidence scope')
+        nonblank(record.id)
+        const copy = JSON.parse(JSON.stringify(record))
+        check(isDeepStrictEqual(copy, record), 'lossless JSON required')
+        record = copy
+      }
+      return linked('evidence', key, actor, text, { record })
+    },
+    verify(key, actor, outcome, text, evidenceIds = []) {
+      expect('verification')
+      const prior = history(key)
+      check(!roster.has(actor) && actor !== 'fixture' &&
+        !prior.some(e => e.type === 'challenge' && e.actor === actor), 'independent verifier required')
+      check(outcomes.includes(outcome) && !resolved.includes(status(key)), 'invalid or final outcome')
+      check(Array.isArray(evidenceIds), 'expected evidence IDs')
+      const ids = [...evidenceIds]
+      check(ids.every(eid => prior.some(e => e.type === 'evidence' && e.id === eid)), 'invalid evidence')
+      check(ids.length || !(resolved.includes(outcome) || outcome === 'conditionally accepted'), 'missing evidence')
+      return linked('disposition', key, actor, text, { outcome, evidenceIds:ids })
+    },
+    dissent(key, actor, text) {
+      expect('verification')
+      check(roster.has(actor) && result(key), 'reviewer and disposition required')
+      return linked('dissent', key, actor, text, { kind:'dissent' })
+    },
+    escalate(key, actor, text) {
+      expect('verification')
+      check(!resolved.includes(status(key)) && history(key).some(e => e.type === 'challenge'),
+        'unresolved challenge required')
+      return linked('challenge', key, actor, text, { kind:'escalation' })
+    },
+    instructorInbox() {
+      check(['verification','reported'].includes(phase), 'not revealed')
+      return [...findings.keys()].filter(key => !resolved.includes(status(key)) &&
+        history(key).some(e => e.payload.kind === 'escalation')).map(key => ({
+          ...base, id:key, checkrideId:id, scope, text:findings.get(key).payload.text, status:status(key),
+          timeline:history(key).map(({ id, type, timestamp, actor, payload }) =>
+            ({ id, type:payload.kind ?? type, timestamp, actor, text:payload.text }))
+        }))
+    },
+    report() {
+      check(['verification','reported'].includes(phase), 'verification required')
+      const conclusions = [...findings.keys()].map(findingId => ({ findingId, status:status(findingId) }))
+      phase = 'reported'
+      return structuredClone({ ...packet, seals:[...seals.values()], events, conclusions })
+    }
+  })
+}

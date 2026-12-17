@@ -3,7 +3,7 @@ export function requireThat(ok, reason) {
 }
 
 export function nonblank(value) {
-  requireThat(typeof value === 'string' && value.trim(), 'nonblank text required')
+  requireThat(typeof value === 'string' && value.trim() && value.isWellFormed() && !value.includes(String.fromCharCode(0)), 'nonblank text required')
   return value
 }
 
