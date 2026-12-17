@@ -87,23 +87,27 @@ export function openBlackBox({ path, provider = sqliteProvider(path) } = {}) {
     return provider.read(projectId).map(row => JSON.parse(row))
   }
 
-  function appendBatch(events) {
+  function appendBatch(events, retry = false) {
     if (!Array.isArray(events)) throw new TypeError('Expected event array')
     if (!events.length) return 0
     const { projectId } = events[0]
     const history = replay(projectId)
     const ids = new Map(history.map(event => [event.id, event]))
-    const rows = events.map(event => {
+    const rows = []
+    for (const event of events) {
       const row = JSON.stringify(event)
       const copy = JSON.parse(row)
       if (!isDeepStrictEqual(event, copy)) throw new TypeError('Expected lossless JSON')
       validate(copy, ids)
       if (copy.projectId !== projectId) throw new TypeError('Mixed projects')
-      if (ids.has(copy.id)) throw new Error('Duplicate event: ' + copy.id)
+      if (ids.has(copy.id)) {
+        if (retry && isDeepStrictEqual(ids.get(copy.id), copy)) continue
+        throw new Error('Duplicate event: ' + copy.id)
+      }
       ids.set(copy.id, copy)
-      return row
-    })
-    provider.commit(projectId, history.length, rows)
+      rows.push(row)
+    }
+    if (rows.length) provider.commit(projectId, history.length, rows)
     return rows.length
   }
 
@@ -115,6 +119,7 @@ export function openBlackBox({ path, provider = sqliteProvider(path) } = {}) {
     metrics: project => reviewerMetrics(replay(project)),
     exportJSON: projectId => JSON.stringify(replay(projectId)),
     importJSON: json => appendBatch(JSON.parse(json)),
+    importOnceJSON: json => appendBatch(JSON.parse(json), true),
     close() {
       if (!closed) provider.close()
       closed = true
