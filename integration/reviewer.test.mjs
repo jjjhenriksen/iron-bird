@@ -224,3 +224,48 @@ test('a valid ending cannot make malformed reviewer text safe for UTF-8', async 
   const text = 'a\u{1f6e9}b'
   assert.equal((await collect(text)).text, text)
 })
+
+import { checkReviewerHistory } from './reviewer.mjs'
+
+async function historyPair(fault) {
+  const seats = [], reads = []
+  const seat = id => seats.find(s => s.handle.taskId === id)
+  const host = {
+    run: ({ sessionKey }) => ({ sessionKey, runId:fault === 'reuse' ? 'same' : String(seats.length) }),
+    observeReviewer({ actor, challenge }) {
+      const { runId, sessionKey } = seat(actor).handle
+      return { runId, sessionKey, challenge, ...(reads.length === 2 ? fault : {}) }
+    },
+    readReviewerHistory(request) {
+      const { actor, target, challenge, agentSessionKey, sessionReadScopeKey, targetSessionKey } = request
+      reads.push(request)
+      assert.equal(agentSessionKey, seat(actor).handle.sessionKey)
+      assert.equal(sessionReadScopeKey, agentSessionKey)
+      assert.equal(targetSessionKey, seat(target).handle.sessionKey)
+      return { actor, target, challenge, ...(agentSessionKey === targetSessionKey
+        ? { status:'read', marker:seat(target).marker } : { status:'denied' }) }
+    }
+  }
+  const launch = reviewerLauncher(host, 'reviewer', pin)
+  for (const id of ['a','b']) {
+    const handle = await launch({ ...task, taskId:id, reviewerId:id })
+    seats.push({ handle, marker:'marker-' + id, sessionReadScopeKey:'ignore' })
+  }
+  return { seats, reads }
+}
+
+test('bind all six history requests to the original reviewer identities', async () => {
+  const { seats, reads } = await historyPair()
+  assert.deepEqual(await checkReviewerHistory(seats), { ownReads:4, peerDenials:2 })
+  assert.equal(new Set(reads.map(r => r.challenge)).size, 6)
+})
+
+test('reject copied or unrelated handles and identity drift before reading', async () => {
+  for (const fault of ['copy','reuse','foreign',{ runId:'wrong' },{ sessionKey:'wrong' },{ challenge:'old' }]) {
+    const { seats, reads } = await historyPair(fault)
+    if (fault === 'copy') seats[0].handle = { ...seats[0].handle }
+    if (fault === 'foreign') seats[1] = (await historyPair()).seats[1]
+    await assert.rejects(checkReviewerHistory(seats), /history controls/)
+    assert.equal(reads.length, typeof fault === 'string' ? 0 : 2)
+  }
+})
