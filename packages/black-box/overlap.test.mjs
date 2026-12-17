@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkHoldout } from './overlap.mjs'
+import { auditGroupSplit, checkHoldout } from './overlap.mjs'
 
 const tuning = [{ name: 'bench', topic: 'power', content: 'Café sensor: 5 mW' }]
 
@@ -33,4 +33,32 @@ test('normalization matches canonical text and spacing without folding engineeri
   }
   const distinct = ['Café: -5 m2', 'Café: +5 m²', 'Café: -5 M²']
   assert.deepEqual(checkHoldout(source, distinct.map(content => ({ content }))), { checked: 3 })
+})
+
+const samples = new Map([['a','X'],['b','X'],['c','Y'],['d','Y'],['e','Z'],['f','Z']])
+
+test('holding out a sample differs from holding out one observation per sample', () => {
+  assert.deepEqual(auditGroupSplit(samples, ['c','d','e','f'], ['a','b']),
+    { trainingRows:4, testRows:2, trainingGroups:2, testGroups:1, sharedGroups:0 })
+  assert.equal(auditGroupSplit(samples, ['a','c','e'], ['b','d','f']).sharedGroups, 3)
+})
+
+test('all 62 nonempty splits agree with a paired-row oracle', () => {
+  const ids = [...samples.keys()]
+  for (let mask = 1; mask < 63; mask++) {
+    const training = ids.filter((_,i) => mask & (1 << i))
+    const testRows = ids.filter(id => !training.includes(id))
+    const expected = ['ab','cd','ef'].filter(([a,b]) => training.includes(a) !== training.includes(b))
+    assert.equal(auditGroupSplit(samples, training, testRows).sharedGroups, expected.length)
+  }
+})
+
+test('reject empty, incomplete, repeated, unknown and malformed observations', () => {
+  const ids = [...samples.keys()]
+  for (const rows of [[], ['a'], ['a','a'], ['a','c'], ['a','unknown']])
+    assert.throws(() => auditGroupSplit(samples, rows, ids.slice(2)))
+  for (const bad of ['', ' X', null, 7, 'e\u0301', '\ud800', 'x\0']) {
+    assert.throws(() => auditGroupSplit(new Map(samples).set('a',bad), ['a'], ids.slice(1)))
+    assert.throws(() => auditGroupSplit(new Map([[bad,'X'],['b','Y']]), [bad], ['b']))
+  }
 })

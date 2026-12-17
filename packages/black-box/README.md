@@ -97,3 +97,13 @@ coverage alongside attempted accuracy. No pairs means null scores and an
 incomplete report. Regressions list previously correct cases now wrong or
 abstained. The digest binds the roster and exclusions, not run authenticity.
 No promotion. Run `node --test packages/black-box/paired.test.mjs`.
+
+### Check whether test samples also occur in training
+
+Call `auditGroupSplit(groupByRow, training, test)` from overlap.mjs with a
+trusted Map from row ID to sample ID and two nonempty arrays partitioning
+all row IDs exactly once. Use canonical, case-sensitive NFC strings.
+The result counts rows, groups and shared groups without returning labels.
+A nonzero sharedGroups contradicts an unseen-sample claim. Zero does not
+establish statistical independence, correct grouping or absence of copied
+content. This diagnostic does not run automatically or authorize promotion.

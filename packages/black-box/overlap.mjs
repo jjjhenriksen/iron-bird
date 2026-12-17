@@ -18,3 +18,30 @@ export function checkHoldout(tuning, heldOut) {
   }
   return { checked: heldOut.length }
 }
+
+// A trusted map defines the full population and the grouping unit.
+export function auditGroupSplit(groupByRow, training, test) {
+  if (!(groupByRow instanceof Map)) throw new TypeError('Expected row directory')
+  const seen = new Set()
+  function groups(rows) {
+    if (!Array.isArray(rows) || !rows.length) throw new TypeError('Expected nonempty partition')
+    const labels = new Set()
+    for (const row of rows) {
+      const group = groupByRow.get(row)
+      for (const id of [row, group]) {
+        if (typeof id !== 'string' || !id || id.trim() !== id || !id.isWellFormed() ||
+            id.normalize('NFC') !== id || id.includes('\0')) throw new TypeError('Invalid row or group')
+      }
+      if (seen.has(row)) throw new TypeError('Repeated row')
+      seen.add(row)
+      labels.add(group)
+    }
+    return labels
+  }
+  const trainGroups = groups(training)
+  const testGroups = groups(test)
+  if (seen.size !== groupByRow.size) throw new TypeError('Incomplete split')
+  const sharedGroups = trainGroups.intersection(testGroups).size
+  return { trainingRows:training.length, testRows:test.length,
+    trainingGroups:trainGroups.size, testGroups:testGroups.size, sharedGroups }
+}
