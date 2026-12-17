@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight duration · Iron Bird</title>
+<style>
+body { background:#1e252e; color:#f3f5f7; font:1.05rem/1.55 system-ui; margin:0 }
+main { max-width:38rem; margin:auto; padding:clamp(1rem,5vw,3rem) }
+header { color:#c8d2da; border-bottom:2px solid #d9b46d; padding-bottom:1rem }
+h1 { font-size:1.75rem; line-height:1.2 }
+button, #evidence p { box-sizing:border-box; display:block; width:100%; text-align:left; padding:.8rem; margin:.7rem 0;
+ background:#333b46; color:inherit; font:inherit; border:1px solid #c8d2da; border-radius:.3rem }
+:focus-visible { outline:3px solid #d9b46d; outline-offset:3px }
+[role=status] { color:#d9b46d }
+</style>
+<main>
+<header>Iron Bird · CR-001 · Revision A · Synthetic</header>
+<h1>Does the flight take 225 minutes?</h1>
+<p>Two examples agree. The original run log is missing.</p>
+<p>Press Enter to inspect evidence, Tab to move between items and Escape to return to the claim.</p>
+<button id="claim" aria-controls="evidence" aria-expanded="false">Inspect flight duration evidence</button>
+<section id="evidence" hidden aria-label="Supporting evidence">
+<p tabindex="0" id="offset">A · Local offsets<br>23:30 −07:00 to 06:15 −04:00 the next day. Elapsed: 225 minutes.</p>
+<p tabindex="0" id="utc">B · UTC<br>06:30 to 10:15 on the same day. Elapsed: 225 minutes.</p>
+<button id="log" data-target="run-log">Inspect original run log</button>
+<button id="back">Return to claim</button>
+</section>
+<p role="status" aria-atomic="true"></p>
+</main>
+<script>
+const claim = document.querySelector('#claim')
+const panel = document.querySelector('#evidence')
+const notice = document.querySelector('[role=status]')
+function show(open) {
+  notice.textContent = ''
+  panel.hidden = !open
+  claim.setAttribute('aria-expanded', String(open))
+  if (open) document.querySelector('#offset').focus()
+  else claim.focus()
+}
+claim.onclick = () => show(panel.hidden)
+document.querySelector('#back').onclick = () => show(false)
+panel.onkeydown = event => {
+  if (event.key === 'Escape') show(false)
+}
+document.querySelector('#log').onclick = event => {
+  const target = document.getElementById(event.currentTarget.dataset.target)
+  if (target) target.focus()
+  else notice.textContent = 'Missing evidence: original run log. Return to the claim with Escape.'
+}
+</script>
+</html>
