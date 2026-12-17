@@ -65,3 +65,25 @@ test('aerospace keeps simulation and measurement prompts distinct with or withou
   }
   assert.throws(() => composeProject(rules, { ...aerospace, flight: true }), /Unexpected template field/)
 })
+
+import mechanical from './mechanical.json' with { type: 'json' }
+
+test('mechanical retains the selected drawing and inspection questions with education', () => {
+  const selected = structuredClone(mechanical)
+  selected.artifacts.drawing = 'D1 revision B: bore 10.00 ± 0.05 mm'
+  assert.deepEqual(composeProject(policy, mechanical).defaults, mechanical)
+  for (const inputs of [[selected], [selected, education], [education, selected]]) {
+    const { defaults, protectedPolicy } = composeProject(policy, ...inputs)
+    assert.equal(defaults.artifacts.drawing, 'D1 revision B: bore 10.00 ± 0.05 mm')
+    assert.match(defaults.artifacts.material, /lot/)
+    assert.match(defaults.artifacts.fit, /tolerances/)
+    assert.equal(defaults.methods['inspection-plan'], mechanical.methods['inspection-plan'])
+    assert.match(defaults.methods['inspection-plan'], /uncertainty.*decision rule.*\?/)
+    assert.match(defaults.evidence.inspection, /does not declare conformity/)
+    assert.deepEqual(protectedPolicy, policy)
+    if (inputs.length > 1) assert.equal(defaults.artifacts.journal, education.artifacts.journal)
+  }
+  const conflict = structuredClone(education)
+  conflict.artifacts.drawing = 'D1 revision C'
+  assert.throws(() => composeProject(policy, selected, conflict), /Conflicting defaults: artifacts.drawing/)
+})
