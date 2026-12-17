@@ -49,7 +49,8 @@ export function reviewerLauncher(subagent, agentId, expectedPin, format = 'prose
       const runId = result?.runId
       if (result?.sessionKey !== sessionKey || !present(runId)) throw Error()
       const handle = Object.freeze({ taskId, sessionKey, runId, status: 'pending' })
-      launches.set(handle, { host: subagent, ending, reviewerId, revision, pin })
+      const promptDigest = createHash('sha256').update(message).digest('hex')
+      launches.set(handle, { host: subagent, ending, reviewerId, revision, pin, promptDigest })
       return handle
     } catch {
       // A transport failure does not imply cancellation. Do not retry blindly.
@@ -173,11 +174,12 @@ export async function checkObservedMarkerRequests(host, agentId) {
 // Trusted coordinator only. Counts supplied events, not distinct model calls.
 export function checkReviewerInputs(handle, events) {
   try {
-    const { ending } = launches.get(handle)
+    const { promptDigest } = launches.get(handle)
     if (!Array.isArray(events) || events.length === 0) throw Error()
     for (const event of events) {
       if (event.sessionKey !== handle.sessionKey || event.runId !== handle.runId ||
-          typeof event.prompt !== 'string' || !event.prompt.split(/\r?\n/).includes(ending) ||
+          typeof event.prompt !== 'string' || !event.prompt.isWellFormed() ||
+          createHash('sha256').update(event.prompt).digest('hex') !== promptDigest ||
           !Object.hasOwn(event, 'tools') || !Array.isArray(event.tools) || event.tools.length !== 0) {
         throw Error()
       }

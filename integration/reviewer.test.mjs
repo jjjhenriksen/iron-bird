@@ -360,7 +360,7 @@ import { checkObservedMarkerRequests } from './reviewer.mjs'
 test('both marker input streams must pass before any history access', async () => {
   await assert.rejects(checkObservedMarkerRequests({}, 'reviewer'), /Missing reviewer input source/)
   for (const side of [0, 1]) {
-    for (const fault of ['none', 'empty', 'missing', 'tools', 'identity', 'peer', 'error']) {
+    for (const fault of ['none', 'empty', 'missing', 'tools', 'identity', 'peer', 'tail', 'changed', 'extended', 'error']) {
       const seats = []
       let operations = 0
       const seat = id => seats.find(s => s.taskId === id)
@@ -382,6 +382,9 @@ test('both marker input streams must pass before any history access', async () =
           if (fault === 'empty') return []
           if (fault === 'error') throw Error('private diagnostic')
           const patch = { missing: { tools: undefined }, tools: { tools: ['private'] },
+            tail: { prompt: current.marker },
+            changed: { prompt: current.prompt.replace('SELF PEER SELF', 'SELF SELF SELF') },
+            extended: { prompt: current.prompt + '\nextra' },
             identity: { runId: 'wrong' }, peer: { prompt: current.prompt + '\n' + seats[1-side].marker } }
           return [event, { ...event, ...patch[fault] }]
         },
