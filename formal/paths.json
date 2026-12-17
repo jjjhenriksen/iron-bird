@@ -312,6 +312,8 @@
     "skills/iron-bird-challenge/SKILL.md",
     "skills/iron-bird-fmea/SKILL.md",
     "skills/iron-bird-fmea/fmea.test.mjs",
+    "skills/iron-bird-interview/SKILL.md",
+    "skills/iron-bird-interview/interview.test.mjs",
     "skills/iron-bird-trade/SKILL.md",
     "skills/iron-bird-trade/trade.test.mjs",
     "skills/iron-bird-verification/SKILL.md",
