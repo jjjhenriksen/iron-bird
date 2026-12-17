@@ -67,3 +67,13 @@ isolation, duplicate rejection without partial writes and reopened history.
 Durability here means a normal reopen, not crash recovery or tamper resistance.
 Other backends, including PostgreSQL, MySQL and DuckDB, are unsupported in
 this demo. These results make no production or distribution commitments.
+
+### Limited rationale export
+
+Import `exportRationales` from `./derivative.mjs`. Pass the box, project ID
+and a trusted, audience-specific Map of decision IDs to approved rationale
+strings. Missing decisions or changed text stop the export. An empty Map
+shares nothing. Review the text itself before approval: the helper does
+not detect secrets inside approved prose. This JSON derivative retains
+decision order but omits identifiers, other fields and unapproved events.
+It is not a replay archive and does not authorize distribution.
