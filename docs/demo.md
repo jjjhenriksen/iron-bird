@@ -25,6 +25,18 @@
 6. For each issue verify merged SHA, linked PR, checks and acceptance
    evidence on main. Keep unresolved items open. Audit #52 before #12.
 
+## Compare a reported pass with Proof (before switching revisions)
+
+On Node 24, from the root of the private checkout containing this command,
+run `node demo/handoff.mjs`. The historical playback pin below predates it.
+This is a fresh synthetic comparison, not part of the recording.
+
+All three variants report a pass for the same CR-001 revision 2 build.
+Proof rejects 405 minutes for A, then passes 225 minutes for both flights
+with local day offsets +1 and 0. Remove student direction and even those
+correct outputs are blocked before Proof runs. The command demonstrates
+the difference; its exit code is not a flight verdict or merge permission.
+
 ## Reproduce from a clean private checkout
 
 Use a clean, disposable private checkout. The original CLI revision from
