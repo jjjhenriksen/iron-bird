@@ -253,3 +253,26 @@ export function replaceMember(snapshot, assemblyId, oldId, replacement, assembly
   if (next.decisions) next.decisions = next.decisions.filter(row => !affected.has(row.claimId))
   return {manifest:validateManifest(next), staleClaims}
 }
+
+// Trusted fixture records, not authentication of a study or its participants.
+export function assessUse(scope, specification, study = null) {
+  validateEnvelope(scope)
+  strings(scope, 'intendedUse')
+  function observation(row, kind) {
+    validateEnvelope(row)
+    strings(row, 'sourceId')
+    requireThat(row.kind === kind && row.projectId === scope.projectId &&
+      row.revision === scope.revision && row.subjectId === scope.id, 'evidence scope')
+    requireThat(typeof row.passed === 'boolean', 'observation result')
+    return row.passed ? 'supported' : 'contradicted'
+  }
+  const verification = observation(specification, 'specification')
+  let validation = 'unknown'
+  if (study !== null) {
+    validation = observation(study, 'representative-use')
+    requireThat(study.intendedUse === scope.intendedUse, 'intended use')
+    requireThat(study.id !== specification.id && study.sourceId !== specification.sourceId,
+      'reused evidence')
+  }
+  return structuredClone({ scope, specification, study, verification, validation })
+}

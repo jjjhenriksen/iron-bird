@@ -69,3 +69,12 @@ revisions. Keep the input as history. The returned `manifest` omits the
 `staleClaims` (returned separately), their evidence and decisions, and links
 touching affected nodes. Re-establish dependencies and inspect again before
 making fresh claims. This checks pins, not the authenticity of rewritten data.
+
+## Verification and intended use
+
+Call assessUse(scope, specification, study) with trusted JSON records as in
+use.test.mjs. A correct duration does not show someone can read the arrival.
+Without a representative-use study, validation stays unknown. Save the result
+as JSON and recompute from scope, specification and study when reopening.
+The two observations must have distinct record and source IDs. The caller
+must establish provenance and representativeness; IDs alone cannot do that.
