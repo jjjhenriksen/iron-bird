@@ -9,10 +9,12 @@
    refused transfer to S2. Never infer fitness, batch acceptance or release.
 4. For live acceptance the trusted OpenClaw host supplies collect(board,
    snapshot, run) in integration/bridge.mjs. Pass exact synthetic source
-   text. Each run receives reviewerId, scope, revision, snapshot, SHA-256
+   text. Pin createCheckride policy to its SHA-256 hex digest. Each host run receives taskId, reviewerId, scope, revision, snapshot, SHA-256
    pin. Host must independently enforce a fresh isolated read-only session,
    verify the pin, sanitize findings (id/text) and attach reviewerId, pin,
    revision, fresh, isolated, readOnly, externalSessionId, runId and findings.
+   Also return the assigned taskId, peerAccess: "denied", unique SHA-256 denialHash
+   and UTC ISO deniedAt from the actual pre-seal peer denial audit (see packages/checkride/README.md).
    Never derive authority from model output. Discard board on any failure.
    Keep original IDs privately at source; compare hashes to host logs.
    A callback alone is not proof of independence. Separately retain student
