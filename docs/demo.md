@@ -7,8 +7,9 @@
    history, changed dependency, blocked runner and both revision outputs.
 3. Bench: inspect the interval, disputed pass, fresh S1 observation and
    refused transfer to S2. Never infer fitness, batch acceptance or release.
-4. For live acceptance the trusted OpenClaw host supplies collect(board,
-   snapshot, run) in integration/bridge.mjs. Pass exact synthetic source
+4. The local bridge in `integration/bridge.mjs` exports
+   `collect(board, snapshot, run)`. Its caller supplies a `run` callback
+   returning a raw receipt. Pass exact synthetic source
    text. Pin createCheckride policy to its SHA-256 hex digest. Each host run receives taskId, reviewerId, scope, revision, snapshot, SHA-256
    pin. Host must independently enforce a fresh isolated read-only session,
    verify the pin, sanitize findings (id/text) and attach reviewerId, pin,
@@ -24,6 +25,22 @@
    play it back and inspect before retaining privately. No publication.
 6. For each issue verify merged SHA, linked PR, checks and acceptance
    evidence on main. Keep unresolved items open. Audit #52 before #12.
+
+## Check the signed runner boundary (current source)
+
+Run `node --test integration/runtime-dispatch.test.mjs` with Node 24.
+The [runtime adapter](../integration/runtime-dispatch.mjs) sits above
+the raw callback in step 4. The trusted coordinator supplies the runner
+and pinned Ed25519 public key to `createRuntimeDispatch({ run, publicKey })`.
+Here the runner returns `{ payload, signature }`, not the raw receipt.
+The payload is the exact receipt JSON string, including findings.
+The adapter verifies the lowercase hex signature over the UTF-8 bytes of
+`JSON.stringify(['iron-bird/isolation/v1', taskId, payload])` before parsing.
+
+An unsigned response fails. Even a correctly signed second receipt with
+invalid isolation evidence prevents collective reveal. The synthetic test
+checks authentication and receipt validation, not whether a live host
+actually denied peer access. That requires independent host audit evidence.
 
 ## Compare a reported pass with Proof (before switching revisions)
 
