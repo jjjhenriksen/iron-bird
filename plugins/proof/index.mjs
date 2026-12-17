@@ -58,7 +58,10 @@ const tool = {
       throw new Error('Invalid Proof result')
     }
     const range = interval ? ' [' + interval.join(', ') + '] mm' : ''
-    return { content: [{ type: 'text', text: status + range + ': ' + reason }], details }
+    const message = status === 'blocked'
+      ? 'Proof check ran. Reliance blocked: ' + reason + ' No physical measurement was made.'
+      : status + range + ': ' + reason
+    return { content: [{ type: 'text', text: message }], details }
   }
 }
 
