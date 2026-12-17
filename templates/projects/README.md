@@ -28,3 +28,13 @@ Supply protected policy separately from a trusted source. Its copy takes
 precedence over all suggestions. Templates cannot set policy. The caller
 must enforce it; this example assigns no principals, runs no integrations
 and grants no authority.
+
+## Aerospace: review a simulation envelope
+
+Use aerospace.json alone or combine it with education.json using
+composeProject(policy, aerospace, education). For a synthetic cabin sensor
+model M1 covering 0–30 °C, draft card S1 at 30 °C. A simulated response
+of 2.1 s is a prediction. With no instrument record, observed response
+is unknown, not 2.1 s. At 31 °C the model is outside its stated scope.
+Ask the student to explain why a smoother plot cannot close either gap.
+These are checklist prompts, not runtime enforcement or flight clearance.

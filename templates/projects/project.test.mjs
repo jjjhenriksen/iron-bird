@@ -45,3 +45,23 @@ test('templates cannot supply policy, executable settings or incomplete sections
   assert.throws(() => composeProject(policy), /template/)
   assert.equal(policy.physicalRun, false)
 })
+
+import aerospace from './aerospace.json' with { type: 'json' }
+
+test('aerospace keeps simulation and measurement prompts distinct with or without education', () => {
+  const rules = { ...policy, flight: false }
+  const alone = composeProject(rules, aerospace)
+  assert.deepEqual(alone.defaults, aerospace)
+  const combined = composeProject(rules, aerospace, education)
+  assert.deepEqual(combined, composeProject(rules, education, aerospace))
+  assert.equal(combined.defaults.evidence.rationale, education.evidence.rationale)
+  for (const { defaults, protectedPolicy } of [alone, combined]) {
+    assert.deepEqual(protectedPolicy, rules)
+    assert.match(defaults.artifacts.envelope, /bounds/)
+    assert.match(defaults.artifacts['test-card'], /No flight authority/)
+    assert.match(defaults.evidence.simulated, /model revision/)
+    assert.match(defaults.evidence.observed, /independent measurement records/)
+    assert.match(defaults.evidence.observed, /unknown/)
+  }
+  assert.throws(() => composeProject(rules, { ...aerospace, flight: true }), /Unexpected template field/)
+})
