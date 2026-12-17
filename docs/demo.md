@@ -38,3 +38,12 @@ the runner-less attempt is blocked. S1 10.01–10.07 mm is inconclusive,
 10.02–10.04 mm is accepted for that bore only. Both become stale for
 drawing C; S2 requires fresh inspection. The controlled findings do not
 count in metrics. These paths have null run IDs and no merge authority.
+
+## Private CLI recording
+
+Run `node demo/playback.mjs` for paced terminal playback or add `--check`
+for immediate output. The recording contains only captured stdout from
+the synthetic CLI at the revision in demo/recording.json. Timing is for
+readability, not original latency. Playback compares a new execution with
+the capture before display. A mismatch requires review, not blind refresh.
+This is not a recording of live reviewer sessions.
