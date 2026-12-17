@@ -6,11 +6,18 @@ function string(value) {
   return typeof value === 'string' && value.trim() && value.isWellFormed() && !value.includes('\0')
 }
 
+function validTimestamp(value) {
+  // Date.parse normalizes February 30. Check the local date before applying the offset.
+  const match = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.exec(value)
+  if (!match || !Number.isFinite(Date.parse(value))) return false
+  return new Date(match[1] + 'T00:00:00Z').toISOString().slice(0, 10) === match[1]
+}
+
 function validate(event, prior) {
   const { schemaVersion, id, projectId, revision, actor, source, timestamp, type, payload } = event
   if (schemaVersion !== 1 || ![id, projectId, actor, source, type, timestamp].every(string)
     || !(string(revision) || (Number.isSafeInteger(revision) && revision > 0))
-    || !/T.*(Z|[+-]\d\d:\d\d)$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp))
+    || !validTimestamp(timestamp)
     || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new TypeError('Invalid Black Box event')
   }
