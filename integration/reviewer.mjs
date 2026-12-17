@@ -4,6 +4,7 @@ const present = value => typeof value === 'string' && value.trim().length > 0
 
 const markerMode = Symbol()
 const launches = new WeakMap()
+const collected = new WeakSet()
 
 // Trusted plugin coordinator only. Never expose handles to reviewers or
 // convert launch acknowledgments into isolation receipts. Host owns cleanup.
@@ -62,6 +63,9 @@ export function reviewerLauncher(subagent, agentId, expectedPin, format = 'prose
 export async function reviewerCandidate(handle) {
   try {
     const { host, ending } = launches.get(handle)
+    // Claim before entering host code. Failure never resets the wait budget.
+    if (collected.has(handle)) throw Error()
+    collected.add(handle)
     const wait = () => host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
     let result = await wait()
     // One more observation of this run, never another launch.

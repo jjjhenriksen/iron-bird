@@ -25,3 +25,9 @@ path of tla2tools.jar. From the repository root:
 Expect 13 distinct states and an empty queue. The mutant must exit 12
 with Bound violated after the first timeout (launches = 2). The Node
 tests check synthetic calls, not live host behavior or full equivalence.
+
+Implementation boundary: reviewerCandidate now admits a single collector
+per original in-process handle before invoking the host. Later or concurrent
+calls reject even after failure. Keep the first result if needed. This is
+tested in integration/reviewer.test.mjs, not proved by the one-call model.
+It does not deduplicate different handles or survive process restarts.
