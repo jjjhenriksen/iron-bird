@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { dryRunPatch } from './patch-base.mjs'
 import { previewPatch } from './patch-preview.mjs'
 
 const duration = 'flight/duration.mjs'
@@ -31,4 +32,16 @@ test('reject stale briefs, foreign projects and ambiguous paths', () => {
     assert.throws(() => previewPatch({ ...brief, ...patch }, base, fix), TypeError)
   }
   assert.throws(() => previewPatch(brief, base, { 'flight/../calendar.mjs': '' }), TypeError)
+})
+
+test('a valid dry run does not put unrelated edits in scope', () => {
+  const changes = [{ path: duration, before: base.files[duration], after: fix[duration] }]
+  const proposal = { projectId: base.projectId, baseRevision: base.revision, changes }
+  const preview = () => previewPatch(brief, base, dryRunPatch(base, proposal))
+  assert.equal(preview().outsideScope, false)
+  changes.push({ path: calendar, before: base.files[calendar], after: 'UTC labels' })
+  const mixed = preview()
+  assert.equal(mixed.outsideScope, true)
+  assert.deepEqual(mixed.changes.filter(change => !change.inScope),
+    [{ path: calendar, kind: 'edit', inScope: false }])
 })
