@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "api": "Identify the interface revision, inputs, outputs, units, failure behavior and compatibility expectations.",
+    "snapshot": "Identify a local file or archive by name, revision and digest. Record dependencies or mark source unavailable.",
+    "test-cases": "Pair each requirement with a normal case, boundary case and expected failure."
+  },
+  "roles": {
+    "software-reviewer": "Challenge assumptions at the API boundary and compare actual results with expected behavior."
+  },
+  "methods": {
+    "regression": "Compare pinned before and after outputs for the same inputs. Keep failures and missing runs visible."
+  },
+  "milestones": {
+    "deployment-review": "Review target environment, compatibility, rollback and remaining risks. This review does not authorize release."
+  },
+  "evidence": {
+    "test-record": "Link each result to the snapshot digest, test input, runner version and observed output. A planned test is not a pass."
+  },
+  "integrations": { "local-report": "Optional saved test report for offline inspection." }
+}
