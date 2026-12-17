@@ -39,3 +39,22 @@ test('ambiguous launch failure never automatically retries', async () => {
   assert.equal(await queue.dequeue(), null)
   assert.throws(() => queue.enqueue('uncertain'), /fresh/)
 })
+
+test('cancelling a middle order during launch preserves both neighbors', async () => {
+  const gate = Promise.withResolvers()
+  const calls = []
+  const queue = workOrders(id => {
+    calls.push(id)
+    if (id === 'active') return gate.promise
+  })
+  for (const id of ['active', 'first', 'withdrawn', 'last']) queue.enqueue(id)
+  const running = queue.dequeue()
+  assert.deepEqual(calls, ['active'])
+  assert.equal(queue.cancel('withdrawn'), true)
+  gate.resolve()
+  assert.equal(await running, 'active')
+  assert.equal(await queue.dequeue(), 'first')
+  assert.equal(await queue.dequeue(), 'last')
+  assert.equal(await queue.dequeue(), null)
+  assert.deepEqual(calls, ['active', 'first', 'last'])
+})
