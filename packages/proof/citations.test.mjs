@@ -24,3 +24,14 @@ test('reject stale snapshots and invalid evidence before comparing', () => {
     assert.throws(() => checkCitations(table, pin, 1, value))
   }
 })
+
+test('reject silent decimal changes to source coordinates, measurements and citations', () => {
+  const source = '[[1.00,0.10]]'
+  const verify = (s, c) => checkCitations(s, hash(s), 1, c)
+  assert.equal(verify(source, '[[10e-1,1e-1]]').matches, true)
+  for (const changed of ['[[1.00000000000000001,0.1]]', '[[1,0.10000000000000001]]']) {
+    assert.throws(() => verify(source, changed), /precision/)
+    assert.throws(() => verify(changed, source), /precision/)
+  }
+  assert.throws(() => verify('[[1,0]]', '[[1,1e-400]]'), /precision/)
+})
