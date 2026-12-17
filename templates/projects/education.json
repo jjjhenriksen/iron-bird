@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "assignment": "List the project brief, open questions and assessment criteria.",
+    "journal": "Keep a dated decision journal with alternatives, feedback and revisions.",
+    "project": "Assemble the student project portfolio and reflection."
+  },
+  "roles": {
+    "student": "Student: explain choices and direct revisions.",
+    "instructor": "Instructor: clarify criteria and review the reasoning.",
+    "peer": "Peer reviewer: challenge an assumption and record dissent."
+  },
+  "methods": {
+    "teach-back": "Explain a design decision and identify evidence that would change it.",
+    "reflection": "Compare expectations with observations and identify remaining gaps."
+  },
+  "milestones": {
+    "brief-review": "Clarify the assignment before planning the work.",
+    "critique": "Review feedback and record the student response before revision.",
+    "reflection-review": "Compare the revised portfolio against the rubric."
+  },
+  "evidence": {
+    "rationale": "Link a dated journal entry to a project revision and its author.",
+    "response": "Pair the critique with the student decision and supporting work."
+  },
+  "integrations": { "notebook": "Optional local journal file" }
+}

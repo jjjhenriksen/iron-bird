@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "plan": "Draw the span, supports, joints and load location.",
+    "calculations": "Compare predicted capacity, mass and cost for two truss designs.",
+    "site": "Record support conditions and differences from the plan."
+  },
+  "roles": {
+    "designer": "Civil designer: document the load path and joint assumptions.",
+    "safety": "Safety reviewer: challenge hazards, supervision and stop conditions.",
+    "verifier": "Independent verifier: check calculations against the agreed criteria."
+  },
+  "methods": {
+    "trade-study": "Compare alternatives and retain the rejected design and rationale.",
+    "fmea": "Trace joint separation to a control and a proposed verification check."
+  },
+  "milestones": {
+    "design-review": "Review assumptions and calculations before selecting a design.",
+    "readiness": "Review the supervised procedure before requesting authorization."
+  },
+  "evidence": {
+    "as-built": "Identify specimen, revision, adhesive, cure state and observed supports.",
+    "load": "Request supervised load and duration records with units and uncertainty; a photo alone is insufficient.",
+    "budget": "Request measured mass and an itemized cost record with its pricing basis."
+  },
+  "integrations": { "worksheet": "Optional local calculation spreadsheet" }
+}
