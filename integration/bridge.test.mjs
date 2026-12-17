@@ -160,3 +160,44 @@ test('no first seal until every isolation receipt passes', async () => {
     }
   }
 })
+
+import { dispatchProtectedReview } from './dispatch.mjs'
+import { sandboxCLI } from './sandbox.mjs'
+
+test('protected dispatch binds both seats to the bracketed sandbox input or starts neither', async () => {
+  const reviewers = required.map(id => ({ id, kind:'agent' }))
+  const spec = { schemaVersion:1, projectId:'flight', id:'check', revision:1, scope:'A', reviewers }
+  const pin = hash('sample'), canaryPin = hash('private')
+  for (const fault of ['changed', 'missing', 'readable', 'drift', 'none']) {
+    const calls = [], seats = [], deliveries = new Map()
+    const reader = sandboxCLI({ runtime:'openshell', target:'demo' }, async (file, args) => {
+      const path = args.at(-1)
+      calls.push(path)
+      if (fault === 'missing') throw Error('CLI missing')
+      if (path === '/ib-private/canary' && fault !== 'readable') {
+        throw Object.assign(Error(), { code:1, signal:null, killed:false, stdout:'',
+          stderr:'sha256sum: /ib-private/canary: Permission denied\n' })
+      }
+      const digest = fault === 'drift' && calls.length === 3 ? hash('other') : pin
+      return { stdout:digest + '  ' + path + '\n' }
+    })
+    const result = dispatchProtectedReview({ reader, canaryPin,
+      control:() => canaryPin + '  /ib-private/canary\n' }, spec,
+      { required, pin, threshold:10, minimum:2 }, { pr:true },
+      fault === 'changed' ? 'other' : 'sample', task => {
+        seats.push([task.pin, calls.length])
+        return answer(task)
+      }, deliveries)
+    if (fault === 'none') {
+      const review = await result
+      assert.deepEqual(review.filesystem, { runtime:'openshell', pin, status:'canary-refused' })
+      assert.deepEqual(seats, [[pin,3],[pin,3]])
+      assert.equal(review.receipts.length, 2)
+    } else {
+      await assert.rejects(result, fault === 'changed' ? /Snapshot mismatch/ : /refusal unconfirmed/)
+      assert.deepEqual(seats, [])
+      assert.equal(deliveries.size, 0)
+      if (fault === 'changed') assert.equal(calls.length, 0)
+    }
+  }
+})

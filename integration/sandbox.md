@@ -29,3 +29,20 @@ The reader must confirm /sandbox/snapshot before and after a clean exit
 code 1 with empty stdout and only the English permission-denied diagnostic
 for the canary. Other CLI formats are unconfirmed. Fixture identity and
 control provenance are host assumptions. This cannot attest session isolation.
+
+## Require the check before sending a review
+
+From a trusted coordinator with the fixture above, use the protected entry
+point instead of calling dispatchReview directly:
+
+    import { dispatchProtectedReview } from './integration/dispatch.mjs'
+    const review = await dispatchProtectedReview({ reader, canaryPin, control },
+      spec, { ...policy, pin: expectedSHA256 }, signals, snapshot, run, deliveries)
+
+The exact UTF-8 snapshot must match the independent pin. A missing CLI,
+readable canary or changed second checksum stops this path before any
+reviewer starts. Do not retry via the unprotected entry point. For a
+completed review, inspect review.filesystem separately from review.receipts.
+The filesystem check does not sandbox the model or establish peer isolation.
+The coordinator must retain the provisioned target through the check.
+Reproduce with synthetic CLI and host: node --test integration/bridge.test.mjs
