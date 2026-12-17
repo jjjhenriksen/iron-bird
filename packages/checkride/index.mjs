@@ -12,7 +12,7 @@ function digest(value) {
 }
 
 // Audit references come from the trusted host, never from a reviewer.
-function validateReceipt(input, task, pin, issuedAt, sealedAt, seals) {
+export function validateReceipt(input, task, pin, issuedAt, sealedAt, seals) {
   const { taskId, reviewerId, revision, fresh, isolated, readOnly, peerAccess,
     runHash, sessionHash, denialHash, deniedAt, pin:observed } = input ?? {}
   check(taskId === task.sessionId && reviewerId === task.reviewerId &&
