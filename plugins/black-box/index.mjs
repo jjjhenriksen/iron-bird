@@ -2,6 +2,28 @@ import { isDeepStrictEqual } from 'node:util'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import { memoryProvider, openBlackBox } from './history/index.mjs'
 
+// Keep each payload self-contained when adapters require every declared key.
+function record(properties) {
+  return { type: 'object', properties, required: Object.keys(properties), additionalProperties: true }
+}
+
+const text = { type: 'string', minLength: 1 }
+const strings = { type: 'array', items: text }
+const event = record({
+  schemaVersion: { type: 'integer', enum: [1] },
+  id: text, projectId: text, actor: text, source: text, timestamp: text,
+  revision: { anyOf: [text, { type: 'integer', minimum: 1 }] },
+  type: { type: 'string', enum: ['decision', 'finding', 'challenge', 'evidence', 'dissent', 'disposition'] },
+  payload: {
+    anyOf: [
+      record({ text, rationale: text, alternatives: strings }),
+      record({ text, injected: { type: 'boolean' } }),
+      record({ text, findingId: text }),
+      record({ text, findingId: text, outcome: text, evidenceIds: strings }),
+    ],
+  },
+})
+
 const tool = {
   name: 'iron_bird_history_replay',
   label: 'Replay Iron Bird history',
@@ -10,7 +32,7 @@ const tool = {
     type: 'object', additionalProperties: false, required: ['projectId', 'events'],
     properties: {
       projectId: { type: 'string', minLength: 1 },
-      events: { type: 'array', minItems: 1, items: { type: 'object' } },
+      events: { type: 'array', minItems: 1, items: event },
     },
   },
   async execute(_callId, args) {
