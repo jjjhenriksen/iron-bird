@@ -26,12 +26,13 @@ export function evaluateBridgeHold(input) {
   const report = (status, reason, observation) => ({
     synthetic: true, contract: holdContract, load: { status, reason }, observation
   })
+  const keys = input && Object.hasOwn(input, 'sampleTimesMs') ? [...fields, 'sampleTimesMs'] : fields
   if (!input || Object.getPrototypeOf(input) !== Object.prototype ||
-      Reflect.ownKeys(input).length !== fields.length ||
-      !fields.every(key => Object.hasOwn(Object.getOwnPropertyDescriptor(input, key) ?? {}, 'value'))) {
+      Reflect.ownKeys(input).length !== keys.length ||
+      !keys.every(key => Object.hasOwn(Object.getOwnPropertyDescriptor(input, key) ?? {}, 'value'))) {
     return report('blocked', 'Supply one complete hold record.')
   }
-  const record = Object.fromEntries(fields.map(key => [key, input[key]]))
+  const record = Object.fromEntries(keys.map(key => [key, input[key]]))
   if (!Object.entries(scope).every(([key, value]) => record[key] === value)) {
     return report('blocked', 'Observation does not match the pinned specimen and conditions.')
   }
@@ -43,6 +44,27 @@ export function evaluateBridgeHold(input) {
   const { minGrams, maxGrams, minMs, maxMs } = record
   if (!interval(minGrams, maxGrams) || !interval(minMs, maxMs)) {
     return report('blocked', 'Supply ordered nonnegative integer bounds in grams and milliseconds.')
+  }
+  if (Object.hasOwn(record, 'sampleTimesMs')) {
+    const times = record.sampleTimesMs
+    const copy = []
+    if (!Array.isArray(times) || times.length < 2) {
+      return report('blocked', 'Supply hold sample times in milliseconds.')
+    }
+    for (let i = 0; i < times.length; i++) {
+      const t = Object.getOwnPropertyDescriptor(times, i)?.value
+      if (!Number.isSafeInteger(t) || (i === 0 ? t !== 0 : t <= copy[i - 1])) {
+        return report('blocked', 'Require increasing sample times from zero.')
+      }
+      if (i && t - copy[i - 1] > 2000) {
+        return report('blocked', 'Sample gap exceeds 2000 ms.')
+      }
+      copy.push(t)
+    }
+    if (copy.at(-1) < minMs || copy.at(-1) > maxMs) {
+      return report('blocked', 'Last sample must fall within the reported end bounds.')
+    }
+    record.sampleTimesMs = copy
   }
   if (minGrams < holdContract.minimumGrams) {
     return report('inconclusive', 'The observed load may be below 20 kg.', record)
