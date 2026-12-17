@@ -7,6 +7,8 @@ be able to demonstrate why, challenge the finding and reconstruct the decision.
 
 **Private prototype. Synthetic demonstrations, not live reviewer evidence.**
 
+[First run: follow the synthetic review walkthrough](docs/quickstart.md).
+
 Use Node 24. No install or credentials needed for these commands:
 
     npm run check
