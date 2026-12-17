@@ -40,8 +40,8 @@ function show(open) {
 }
 claim.onclick = () => show(panel.hidden)
 document.querySelector('#back').onclick = () => show(false)
-panel.onkeydown = event => {
-  if (event.key === 'Escape') show(false)
+claim.onkeydown = panel.onkeydown = event => {
+  if (!panel.hidden && event.key === 'Escape') show(false)
 }
 document.querySelector('#log').onclick = event => {
   const target = document.getElementById(event.currentTarget.dataset.target)
