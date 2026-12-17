@@ -307,6 +307,8 @@
     "skills/iron-bird-assurance/case.test.mjs",
     "skills/iron-bird-calibration/SKILL.md",
     "skills/iron-bird-calibration/calibration.test.mjs",
+    "skills/iron-bird-causes/SKILL.md",
+    "skills/iron-bird-causes/causes.test.mjs",
     "skills/iron-bird-challenge/SKILL.md",
     "skills/iron-bird-fmea/SKILL.md",
     "skills/iron-bird-fmea/fmea.test.mjs",
