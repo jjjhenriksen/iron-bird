@@ -24,3 +24,13 @@ test('missing or unusable inputs cannot produce a clean result', () => {
     assert.throws(() => checkHoldout(tuning, [row]), TypeError)
   }
 })
+
+test('normalization matches canonical text and spacing without folding engineering notation', () => {
+  const source = [{ content: 'Café: -5 m²' }]
+  for (const content of ['Cafe\u0301: -5 m²', 'Café:\u00a0-5\t m²']) {
+    assert.throws(() => checkHoldout(source, [{ content }]), /overlaps tuning content/)
+    assert.throws(() => checkHoldout([{ content }], source), /overlaps tuning content/)
+  }
+  const distinct = ['Café: -5 m2', 'Café: +5 m²', 'Café: -5 M²']
+  assert.deepEqual(checkHoldout(source, distinct.map(content => ({ content }))), { checked: 3 })
+})
