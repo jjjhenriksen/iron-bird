@@ -3,25 +3,18 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import {issueStyle, prStyle} from './style.mjs'
-
-export function issueLinks(body) {
-  const matches = body.matchAll(/(?:^|\s)#([1-9]\d*)\b/g)
-  const ids = [...new Set(Array.from(matches, m => m[1]))]
-  if (!ids.length) throw new Error('Expected a local issue reference in PR body')
-  return ids
-}
+import {atomicPR, leafIssue} from './style.mjs'
 
 function checkPR(number) {
   if (!/^[1-9]\d*$/.test(number)) throw new Error('Expected PR number')
   const repo = 'jjjhenriksen/iron-bird'
   const read = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + repo + path]))
   const pr = read('/pulls/' + number)
-  for (const id of prStyle(pr)) {
+  for (const id of atomicPR(pr)) {
     const issue = read('/issues/' + id)
     if (issue.pull_request || issue.created_at > pr.created_at)
       throw new Error('Expected pre-existing issue #' + id)
-    issueStyle(issue)
+    leafIssue(issue)
     console.log('Issue verified #' + id)
   }
 }
