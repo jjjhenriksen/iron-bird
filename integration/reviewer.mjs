@@ -13,7 +13,7 @@ export function reviewerLauncher(subagent, agentId, expectedPin) {
     throw Error('Invalid reviewer host or pin')
   }
   return async ({ taskId, reviewerId, scope, revision, snapshot, pin }) => {
-    if (![taskId, reviewerId, scope, snapshot].every(present) ||
+    if (![taskId, reviewerId, scope, snapshot].every(present) || !snapshot.isWellFormed() ||
         !(present(revision) || (Number.isSafeInteger(revision) && revision > 0)) ||
         pin !== expectedPin || createHash('sha256').update(snapshot).digest('hex') !== expectedPin) {
       throw Error('Invalid reviewer task or snapshot')
