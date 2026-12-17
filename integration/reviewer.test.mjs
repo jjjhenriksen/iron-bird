@@ -323,3 +323,29 @@ test('both tool-free marker replies must match before any history probe', async 
     }
   }
 })
+
+import { checkReviewerInputs } from './reviewer.mjs'
+
+test('only explicit empty tool lists on every matching input count', async () => {
+  const prompts = []
+  const launch = reviewerLauncher({ run({ sessionKey, message }) {
+    prompts.push(message)
+    return { sessionKey, runId: String(prompts.length) }
+  } }, 'reviewer', pin)
+  const handle = await launch(task)
+  await launch({ ...task, taskId: 'other' })
+  const { sessionKey, runId } = handle
+  const input = { sessionKey, runId, prompt: prompts[0], tools: [] }
+  assert.deepEqual(checkReviewerInputs(handle, [input, { ...input }]), { inputEvents: 2, listedTools: 0 })
+  const reject = (events, source = handle) => assert.throws(() => checkReviewerInputs(source, events),
+    { message: 'Reviewer input evidence unconfirmed' })
+  reject([input], { ...handle })
+  reject([])
+  reject(Array(1))
+  reject([{ sessionKey, runId, prompt: prompts[0] }])
+  for (const patch of [{ tools: undefined }, { tools: null }, { tools: { length: 0 } },
+    { tools: ['private-tool'] }, { prompt: prompts[1] }, { prompt: prompts[0] + 'extra' },
+    { sessionKey: 'other' }, { runId: 'other' }]) {
+    reject([input, { ...input, ...patch }])
+  }
+})
