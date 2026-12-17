@@ -349,3 +349,55 @@ test('only explicit empty tool lists on every matching input count', async () =>
     reject([input, { ...input, ...patch }])
   }
 })
+
+import { checkObservedMarkerRequests } from './reviewer.mjs'
+
+test('both marker input streams must pass before any history access', async () => {
+  await assert.rejects(checkObservedMarkerRequests({}, 'reviewer'), /Missing reviewer input source/)
+  for (const side of [0, 1]) {
+    for (const fault of ['none', 'empty', 'missing', 'tools', 'identity', 'peer', 'error']) {
+      const seats = []
+      let operations = 0
+      const seat = id => seats.find(s => s.taskId === id)
+      const host = {
+        run({ sessionKey, message }) {
+          const taskId = JSON.parse(message.split('\n')[1]).taskId
+          const runId = String(seats.length)
+          seats.push({ taskId, sessionKey, runId, prompt: message, marker: message.split('\n').at(-1) })
+          return { sessionKey, runId }
+        },
+        waitForRun({ runId }) {
+          const text = seats[runId].prompt.split('\n').slice(-2).join('\n')
+          return { ...ok, terminalReply: { ...visible, text } }
+        },
+        reviewerInputs(id) {
+          const current = seat(id)
+          const event = { ...current, tools: [] }
+          if (current !== seats[side]) return [event]
+          if (fault === 'empty') return []
+          if (fault === 'error') throw Error('private diagnostic')
+          const patch = { missing: { tools: undefined }, tools: { tools: ['private'] },
+            identity: { runId: 'wrong' }, peer: { prompt: current.prompt + '\n' + seats[1-side].marker } }
+          return [event, { ...event, ...patch[fault] }]
+        },
+        observeReviewer({ actor, challenge }) {
+          operations++
+          return { ...seat(actor), challenge }
+        },
+        readReviewerHistory({ actor, target, challenge }) {
+          operations++
+          return { actor, target, challenge, ...(actor === target
+            ? { status: 'read', marker: seat(actor).marker } : { status: 'denied' }) }
+        }
+      }
+      const result = checkObservedMarkerRequests(host, 'reviewer')
+      if (fault === 'none') {
+        assert.deepEqual(await result, { ownReads: 4, peerDenials: 2, inputEvents: 3, listedTools: 0 })
+        assert.equal(operations, 12)
+      } else {
+        await assert.rejects(result, { message: 'Paired input evidence unconfirmed' })
+        assert.equal(operations, 0)
+      }
+    }
+  }
+})

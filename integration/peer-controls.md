@@ -67,3 +67,12 @@ in memory only. Every supplied event must carry the launch ending on its
 own line and explicitly list zero tools. The result counts events, not
 unique calls. The host must establish hook authenticity and coverage;
 this cannot rule out omitted events, peer context or other access paths.
+
+Use `checkObservedMarkerRequests(host, agentId)` to require both checks.
+The trusted host supplies `reviewerInputs(taskId)` after both replies,
+returning all plain input records for that task. Both streams must pass
+the input diagnostic and neither prompt stream may contain the other
+launch ending. Only then are the six history probes attempted. The result
+adds inputEvents and listedTools to the access counts. No fallback to the
+request-only helper. This checks literal prompt markers, not system or
+history context, hook coverage, general leakage or host enforcement.
