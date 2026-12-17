@@ -78,3 +78,46 @@ test('a signed but invalid second receipt prevents collective reveal', async () 
     assert.deepEqual(seen, required)
   }
 })
+
+test('racing PR deliveries launch one board, not one per notification', async () => {
+  const seen = []
+  const start = createRuntimeDispatch({ publicKey, run(task) {
+    seen.push([task.revision, task.reviewerId])
+    return signed(task)
+  } })
+  const deliver = (revision, snapshot = 'sample') =>
+    start({ ...spec, revision }, policy, { pr:true }, snapshot)
+  await assert.rejects(start(spec, { ...policy, minimum:3 }, { pr:true }, 'sample'), /minimum/)
+  const [first, duplicate] = await Promise.all([deliver(1), deliver(1)])
+  assert.deepEqual(seen, [[1,'time'], [1,'dates']])
+  assert.equal(first.receipts.length, 2)
+  assert.deepEqual(duplicate, { skipped:true, duplicate:true })
+  await assert.rejects(deliver(1, 'changed'), /conflicting snapshot/)
+  assert.equal((await deliver(2)).receipts.length, 2)
+  assert.deepEqual(await deliver(1), duplicate)
+  assert.deepEqual(seen, [[1,'time'], [1,'dates'], [2,'time'], [2,'dates']])
+})
+
+test('a lost PR response does not authorize a second launch', async () => {
+  let calls = 0
+  const start = createRuntimeDispatch({ publicKey, run() { calls++; throw Error() } })
+  const deliver = () => start(spec, policy, { pr:true }, 'sample')
+  await assert.rejects(deliver(), /unavailable/)
+  assert.deepEqual(await deliver(), { skipped:true, duplicate:true })
+  assert.equal(calls, 1)
+})
+
+test('invalid snapshots never reserve a revision before a corrected delivery', async () => {
+  for (const bad of ['\ud800', '\udfff', '   ', Buffer.from('invalid')]) {
+    const seen = []
+    const start = createRuntimeDispatch({ publicKey, run(task) {
+      seen.push(task.reviewerId)
+      return signed(task)
+    } })
+    const deliver = snapshot => start(spec, policy, { pr:true }, snapshot)
+    await assert.rejects(deliver(bad), /snapshot/)
+    assert.deepEqual(seen, [])
+    assert.equal((await deliver('\ufffd')).receipts.length, 2)
+    assert.deepEqual(seen, required)
+  }
+})
