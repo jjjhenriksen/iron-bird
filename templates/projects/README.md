@@ -48,3 +48,13 @@ Specimen S1 reads 10.04 ± 0.03 mm. Under a full-containment rule,
 9.95–10.05 mm does not contain 10.01–10.07 mm. The result is inconclusive.
 Ask what narrower observation would resolve it and what shaft dimensions
 are needed to assess fit. Keep the B record if C arrives; review C separately.
+
+## Electrical: start with a schematic
+
+Use electrical.json alone or with education.json. For the synthetic
+Divider B example in integration/multimeter.md, trace TP2 and GND to
+their layout locations. Record TP2 relative to GND in DC mV. Ask which
+probe orientation the supplied −123.4 mV reading describes. Reversing
+the reference changes the sign, not the original notebook record.
+If the board revision is missing, leave the layout match open.
+This is an offline review, not permission to energize a circuit.

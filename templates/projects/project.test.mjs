@@ -87,3 +87,24 @@ test('mechanical retains the selected drawing and inspection questions with educ
   conflict.artifacts.drawing = 'D1 revision C'
   assert.throws(() => composeProject(policy, selected, conflict), /Conflicting defaults: artifacts.drawing/)
 })
+
+import electrical from './electrical.json' with { type: 'json' }
+
+test('electrical keeps the measurement reference and units without equipment authority', () => {
+  const rules = { ...policy, energize: false, equipment: false }
+  const selected = structuredClone(electrical)
+  selected.artifacts.measurement = 'Divider B: TP2 relative to GND, DC mV'
+  assert.deepEqual(composeProject(rules, electrical).defaults, electrical)
+  for (const inputs of [[selected], [selected, education], [education, selected]]) {
+    const { defaults, protectedPolicy } = composeProject(rules, ...inputs)
+    assert.equal(defaults.artifacts.measurement, 'Divider B: TP2 relative to GND, DC mV')
+    assert.match(defaults.artifacts.layout, /schematic nets/)
+    assert.match(defaults.roles['circuit-reviewer'], /reference/)
+    assert.match(defaults.milestones['measurement-review'], /No energization or equipment access/)
+    assert.deepEqual(protectedPolicy, rules)
+    if (inputs.length > 1) assert.equal(defaults.artifacts.journal, education.artifacts.journal)
+  }
+  for (const key of ['energize', 'equipment']) {
+    assert.throws(() => composeProject(rules, { ...electrical, [key]: true }), /Unexpected template field/)
+  }
+})

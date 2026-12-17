@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "schematic": "Record circuit ID, schematic revision, component references and named nets.",
+    "layout": "Link the board revision and physical test points to the schematic nets. Flag substitutions and routing changes.",
+    "measurement": "Identify the circuit, probe point, reference node, polarity, mode, units, range and uncertainty."
+  },
+  "roles": {
+    "circuit-reviewer": "Trace the measurement pair from schematic to layout and challenge the reference and expected sign."
+  },
+  "methods": {
+    "net-review": "Compare net labels and board locations against the same revision. Resolve mismatches before interpreting readings."
+  },
+  "milestones": {
+    "measurement-review": "Review the proposed measurement and decision rule on paper. No energization or equipment access."
+  },
+  "evidence": {
+    "voltage": "Keep predicted voltage separate from any supplied reading. Preserve original units, circuit revision, reference, instrument and source. A plan is not an observation."
+  },
+  "integrations": { "circuit-notebook": "Optional local copy of a measurement record for offline review." }
+}
