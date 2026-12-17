@@ -1,6 +1,6 @@
 // Plain prose cases only: whitespace is not significant. Keep case, signs,
 // punctuation and units. No semantic similarity or paraphrase detection.
-function normalized(row) {
+export function normalized(row) {
   const content = row?.content
   if (typeof content !== 'string' || !content.isWellFormed() || !content.trim()) {
     throw new TypeError('Expected nonempty case text')

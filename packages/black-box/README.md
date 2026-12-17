@@ -81,3 +81,19 @@ shares nothing. Review the text itself before approval: the helper does
 not detect secrets inside approved prose. This JSON derivative retains
 decision order but omits identifiers, other fields and unapproved events.
 It is not a replay archive and does not authorize distribution.
+
+### Paired reviewer comparison
+
+In paired.mjs, call `freezeCases(tuning, cases)` before evaluation. Supply
+plain prose cases with unique IDs and content, and the union of both training
+sets (content required, ID optional). Matching IDs or normalized text exclude
+a case. This cannot detect paraphrases or undisclosed training examples.
+
+Call the returned `compare(baseline, candidate)` with two trusted records
+`{ pin, revision, results: [{ id, outcome }] }` using the returned pin.
+Supply independently adjudicated correct, wrong or abstain outcomes. Omit
+failed or missing replies. Scores use only matched eligible cases; compare
+coverage alongside attempted accuracy. No pairs means null scores and an
+incomplete report. Regressions list previously correct cases now wrong or
+abstained. The digest binds the roster and exclusions, not run authenticity.
+No promotion. Run `node --test packages/black-box/paired.test.mjs`.
