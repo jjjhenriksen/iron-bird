@@ -38,3 +38,13 @@ of 2.1 s is a prediction. With no instrument record, observed response
 is unknown, not 2.1 s. At 31 °C the model is outside its stated scope.
 Ask the student to explain why a smoother plot cannot close either gap.
 These are checklist prompts, not runtime enforcement or flight clearance.
+
+## Mechanical: start with a tolerance drawing
+
+Use mechanical.json alone or combine it with education.json. Copy the
+template and fill in artifacts.drawing before composition. For example,
+synthetic drawing D1 revision B specifies a 10.00 ± 0.05 mm bore.
+Specimen S1 reads 10.04 ± 0.03 mm. Under a full-containment rule,
+9.95–10.05 mm does not contain 10.01–10.07 mm. The result is inconclusive.
+Ask what narrower observation would resolve it and what shaft dimensions
+are needed to assess fit. Keep the B record if C arrives; review C separately.

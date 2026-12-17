@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "drawing": "Record drawing ID, revision, CAD source, feature, datums and units. Keep superseded drawings.",
+    "material": "Identify material specification, lot, treatment and as-built substitutions.",
+    "fit": "List mating features, nominal dimensions, tolerances and required clearance under stated conditions."
+  },
+  "roles": {
+    "designer": "Explain the functional fit and identify controlling dimensions.",
+    "inspector": "Challenge datum selection, instrument range and uncertainty."
+  },
+  "methods": {
+    "tolerance-review": "Compare limiting dimensions of both parts. Distinguish a single dimension check from assembly fit.",
+    "inspection-plan": "Which specimen and drawing revision apply? Which instrument, conditions, uncertainty and decision rule support the comparison?"
+  },
+  "milestones": {
+    "drawing-review": "Resolve revision and material discrepancies before interpreting readings.",
+    "inspection-review": "Reopen affected checks when the drawing or specimen changes. Retain earlier results in their original scope."
+  },
+  "evidence": {
+    "inspection": "Link the raw reading, units, uncertainty, conditions, instrument and operator to the specimen, feature and drawing revision. This checklist does not declare conformity."
+  },
+  "integrations": { "cad-export": "Optional local drawing export with revision identifier." }
+}
