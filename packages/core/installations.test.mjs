@@ -26,3 +26,11 @@ test('gaps remain unknown and malformed intervals fail closed', () => {
     assert.throws(() => specimenAt([{ ...replacement, removedAt }], 'drive', 10), TypeError)
   }
 })
+
+test('interleaved slot records cannot hide a drive overlap', () => {
+  const fan = { slot: 'fan', specimenId: 'fan-C', installedAt: 5, removedAt: null }
+  assert.equal(specimenAt([old, fan, replacement], 'drive', 10), 'shaft-B')
+  const overlap = [{ ...old, removedAt: 11 }, fan, replacement]
+  assert.throws(() => specimenAt(overlap, 'drive', 10), /Overlapping/)
+  assert.throws(() => specimenAt(overlap, 'fan', 6), /Overlapping/)
+})
