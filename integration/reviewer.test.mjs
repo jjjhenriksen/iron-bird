@@ -419,3 +419,25 @@ test('one collection budget per handle across concurrent and later callers', asy
     assert.equal(calls, first.status === 'pending' ? 2 : 1)
   }
 })
+
+test('each reviewer wait rejects contradictory identity before retry or collection', async () => {
+  for (const conflict of [{ runId: 'other' }, { sessionKey: 'other' }]) {
+    for (const stage of ['initial', 'pending', 'retry']) {
+      let waits = 0
+      const host = marked({ run, waitForRun() {
+        waits++
+        if (stage === 'retry' && waits === 1) return { status: 'timeout' }
+        if (stage === 'pending' && waits === 1) return { status: 'pending', ...conflict }
+        return { ...ok, ...conflict }
+      } })
+      const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+      await assert.rejects(reviewerCandidate(handle), { message: 'Reviewer candidate unavailable' })
+      assert.equal(waits, stage === 'retry' ? 2 : 1)
+    }
+  }
+  const host = marked({ run, waitForRun() {
+    return { ...ok, runId: handle.runId, sessionKey: handle.sessionKey }
+  } })
+  const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+  assert.equal((await reviewerCandidate(handle)).text, visible.text)
+})

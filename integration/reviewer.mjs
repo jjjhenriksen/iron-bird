@@ -66,7 +66,13 @@ export async function reviewerCandidate(handle) {
     // Claim before entering host code. Failure never resets the wait budget.
     if (collected.has(handle)) throw Error()
     collected.add(handle)
-    const wait = () => host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
+    const wait = async () => {
+      const observation = await host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
+      // Some hosts omit identity echoes. Never accept a contradictory one.
+      if ((observation.runId !== undefined && observation.runId !== handle.runId) ||
+          (observation.sessionKey !== undefined && observation.sessionKey !== handle.sessionKey)) throw Error()
+      return observation
+    }
     let result = await wait()
     // One more observation of this run, never another launch.
     if (['timeout', 'pending'].includes(result.status) &&
