@@ -32,3 +32,16 @@ test('invalid clocks and empty or reversed windows fail closed', () => {
     assert.throws(() => waiverApplies(failure, { ...waiver, expiresAt }, 150), TypeError)
   }
 })
+
+test('adjacent one-millisecond waivers neither overlap nor leave a gap', () => {
+  const boundary = Date.UTC(2026, 11, 22)
+  const windows = [
+    { ...waiver, startsAt: boundary - 1, expiresAt: boundary },
+    { ...waiver, id: 'extension', startsAt: boundary, expiresAt: boundary + 1 }
+  ]
+  const active = at => windows.filter(w => waiverApplies(failure, w, at)).map(w => w.id)
+  assert.deepEqual(active(boundary - 1), ['temporary'])
+  assert.deepEqual(active(boundary), ['extension'])
+  assert.deepEqual(active(boundary + 1), [])
+  assert.equal(failure.status, 'failed')
+})
