@@ -20,7 +20,7 @@ function explicitReceipt(raw) {
 // Host, not reviewer text, must attest isolation, provenance and grants.
 // Never give reviewers the board, fixture objections or one another's output.
 export async function collect(board, snapshot, run) {
-  if (typeof run !== 'function' || !present(snapshot)) throw Error('Missing host or snapshot')
+  if (typeof run !== 'function' || !present(snapshot) || !snapshot.isWellFormed()) throw Error('Missing host or snapshot')
   const pin = digest(snapshot)
   const receipts = []
   const sessions = new Set()
