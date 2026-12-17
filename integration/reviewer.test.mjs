@@ -273,7 +273,7 @@ test('reject copied or unrelated handles and identity drift before reading', asy
 import { checkMarkerRequests } from './reviewer.mjs'
 
 test('both tool-free marker replies must match before any history probe', async () => {
-  for (const fault of ['none', 'nonce', 'order', 'extra', 'replay', 'clipped', 'first']) {
+  for (const fault of ['none', 'nonce', 'order', 'extra', 'replay', 'metadata', 'clipped', 'first']) {
     const tasks = new Map(), runs = [], reads = []
     let observations = 0
     const host = Object.freeze({
@@ -281,10 +281,11 @@ test('both tool-free marker replies must match before any history probe', async 
         assert.equal(disableTools, true)
         assert.equal(deliver, false)
         assert.doesNotMatch(message, /recommendations/)
-        const [, payload, body, marker] = message.split('\n')
+        const [, payload, instruction, body, marker] = message.split('\n')
+        assert.equal(instruction, 'Copy only the next two lines verbatim. No other text.')
         assert.match(body, /^REQUEST [a-f0-9-]{36} SELF PEER SELF$/)
         const runId = String(runs.length)
-        const seat = { sessionKey, runId, body, marker }
+        const seat = { sessionKey, runId, body, marker, payload }
         runs.push(seat)
         tasks.set(JSON.parse(payload).taskId, seat)
         return { sessionKey, runId }
@@ -293,7 +294,7 @@ test('both tool-free marker replies must match before any history probe', async 
         const { body, marker } = runs[runId]
         const line = runs.length === 1 ? (fault === 'first' ? 'invalid' : body) : ({
           nonce: 'REQUEST invalid SELF PEER SELF', order: body.replace('SELF PEER', 'PEER SELF'),
-          extra: body + ' extra', replay: runs[0].body
+          extra: body + ' extra', replay: runs[0].body, metadata: runs[runId].payload + '\n' + body
         }[fault] ?? body)
         const text = line + '\n' + (fault === 'clipped' ? marker.slice(1) : marker)
         return { ...ok, terminalReply: { ...visible, text } }
