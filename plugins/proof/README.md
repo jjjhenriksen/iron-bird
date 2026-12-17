@@ -29,3 +29,7 @@ Read details.status and reason, not tool completion. For 10 ±0.05 mm,
 invalid contracts and malformed numbers throw. No measurement, execution,
 review, archive or release authority. See plugin.test.mjs in the source
 for runnable synthetic calls and negative controls.
+
+The schema describes core v1 records. If a provider forces all top-level
+arguments to be present, use it only for complete remeasurements. Never
+invent missing evidence or strip extra provenance to fit a closed schema.

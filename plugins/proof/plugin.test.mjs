@@ -78,6 +78,24 @@ test('discover and invoke standalone Proof without sibling plugins', async t => 
   assert.deepEqual(first.observation, observation)
   const next = { ...observation, id: 'm2', recordedAt: '2026-12-01T13:00Z',
     value: 10.03, expandedUncertainty: 0.01 }
+  // Closing nested objects must not erase any of the shipped v1 fields.
+  function checkFields(schema, value) {
+    if (Array.isArray(value)) {
+      for (const item of value) checkFields(schema.items, item)
+    } else if (value && typeof value === 'object') {
+      assert.deepEqual(Object.keys(schema.properties).sort(), Object.keys(value).sort())
+      assert.deepEqual([...schema.required].sort(), Object.keys(value).sort())
+      for (const [key, item] of Object.entries(value)) checkFields(schema.properties[key], item)
+    } else {
+      assert.ok((schema.anyOf ?? [schema]).some(s => s.type === typeof value ||
+        (s.type === 'integer' && Number.isInteger(value))))
+    }
+  }
+  const { properties, required } = tools[0].parameters
+  assert.deepEqual(required, ['contract'])
+  checkFields(properties.contract, contract)
+  checkFields(properties.observation, next)
+  checkFields(properties.previousResult, first)
   const repeat = observation => run({ contract, observation, previousResult: first })
   assert.equal((await repeat(next)).details.status, 'accepted')
   for (const patch of [{ id: 'm1' }, { recordedAt: '2026-02-30T12:00Z' },
