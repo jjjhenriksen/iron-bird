@@ -27,9 +27,15 @@
 
 ## Reproduce from a clean private checkout
 
-Use the merge SHA from the acceptance comment on #50. With no pending
-changes, run `git switch --detach SHA` (replace SHA), then `git rev-parse HEAD`
-and `git status --porcelain` to confirm the pin and clean tree. Check
+Use a clean, disposable private checkout. The original CLI revision from
+#50 predates playback and the correction handoff. For all local steps below,
+first confirm that `git status --porcelain` prints nothing, then run:
+
+    git switch --detach 393fb7a0cd4bb722438d610969be9f65ea907623
+    git rev-parse HEAD
+    git status --porcelain
+
+Confirm the exact SHA above and no pending changes. Check
 `node -v` (24.x), run `npm run check` and `node demo/run.mjs`.
 Run `node demo/run.mjs --jsonl` to inspect the two complete packets;
 timestamps, session UUIDs and event IDs change. Compare linked facts,
