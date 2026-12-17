@@ -84,6 +84,24 @@ the challenge operation with Review Board (#83). History (#80) and Proof
 (#81) can proceed independently. A standalone challenge skill remains useful
 even when there is no Board to receive its output.
 
+### Challenge handoff (proposed follow-up to planning)
+
+Register `iron_bird_review_challenge` through the same Board entry only
+when the host can supply authenticated actor context and an authorized
+active-board resolver. The Board owns a private registry scoped to the
+host principal's authorized workspace, projectId, checkrideId and exact
+revision. Bind the snapshot digest at creation. A plan or exported packet
+is not an active board. Expire handles on completion, revocation, timeout
+or restart; without trusted restoration report unavailable.
+
+Accept only projectId, checkrideId, revision, findingId and a nonblank
+reason. Resolve identity and check challenge authority outside the payload.
+During post-reveal examination only, call board.challenge once and return
+the linked event ID. Preserve the original finding and disputed status;
+no disposition, implementation or archive claim follows. Reject actor
+overrides, unknown findings, wrong pins and out-of-phase requests without
+mutation or peer disclosure. Test against an isolated Board with no siblings.
+
 ## Native OpenClaw contract (proposed)
 
 Follow the official [plugin authoring guide](https://docs.openclaw.ai/plugins/building-plugins),
