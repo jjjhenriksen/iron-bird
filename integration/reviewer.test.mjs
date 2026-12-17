@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { reviewerLauncher } from './reviewer.mjs'
+import { reviewerLauncher, reviewerCandidate } from './reviewer.mjs'
 
 const snapshot = 'synthetic S1'
 const pin = createHash('sha256').update(snapshot).digest('hex')
@@ -43,4 +43,34 @@ test('no fallback, redirect, raw diagnostics or missing acknowledgment', async (
     await assert.rejects(reviewerLauncher({ run }, 'reviewer', pin)(task),
       { message: 'Reviewer launch unconfirmed' })
   }
+})
+
+const visible = { disposition: 'visible', text: 'Synthetic observation' }
+const ok = { status: 'ok', terminalReply: visible }
+const run = ({ sessionKey }) => ({ sessionKey, runId: 'review-run' })
+
+test('only the original handle retrieves private candidate text from its host', async () => {
+  const calls = []
+  const host = { run, waitForRun(request) { calls.push(request); return ok } }
+  const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+  assert.ok(Object.isFrozen(handle))
+  await assert.rejects(reviewerCandidate({ ...handle }), /candidate unavailable/)
+  assert.deepEqual(await reviewerCandidate(handle), { taskId: task.taskId, text: visible.text })
+  assert.deepEqual(calls, [{ runId: 'review-run', timeoutMs: 30000 }])
+})
+
+test('ambiguous replies never fall back to history or expose diagnostics', async () => {
+  let reads = 0
+  for (const change of [null, { status: 'timeout' }, { status: 'pending' }, { status: 'error' },
+    { yielded: true }, { sourceReplyDelivered: true }, { error: 'private' }, { stopReason: 'length' },
+    { terminalReply: undefined }, { terminalReply: { ...visible, disposition: 'silent' } },
+    { terminalReply: { ...visible, text: ' ' } }, { terminalReply: { ...visible, modelRouteChange: 'other' } }]) {
+    const host = { run, getSessionMessages() { reads++ }, waitForRun() {
+      if (!change) throw Error('private')
+      return { ...ok, ...change }
+    } }
+    const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+    await assert.rejects(reviewerCandidate(handle), { message: 'Reviewer candidate unavailable' })
+  }
+  assert.equal(reads, 0)
 })

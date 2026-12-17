@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto'
 
 const present = value => typeof value === 'string' && value.trim().length > 0
 
+const launches = new WeakMap()
+
 // Trusted plugin coordinator only. Never expose handles to reviewers or
 // convert launch acknowledgments into isolation receipts. Host owns cleanup.
 export function reviewerLauncher(subagent, agentId, expectedPin) {
@@ -27,10 +29,30 @@ export function reviewerLauncher(subagent, agentId, expectedPin) {
       })
       const runId = result?.runId
       if (result?.sessionKey !== sessionKey || !present(runId)) throw Error()
-      return { taskId, sessionKey, runId, status: 'pending' }
+      const handle = Object.freeze({ taskId, sessionKey, runId, status: 'pending' })
+      launches.set(handle, subagent)
+      return handle
     } catch {
       // A transport failure does not imply cancellation. Do not retry blindly.
       throw Error('Reviewer launch unconfirmed')
     }
+  }
+}
+
+// Coordinator-private, in-process only. A candidate is not a sealed finding.
+// Timeout does not cancel a run. The host retains the handle for cleanup.
+export async function reviewerCandidate(handle) {
+  const host = launches.get(handle)
+  try {
+    const result = await host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
+    const reply = result.terminalReply
+    if (result.status !== 'ok' || result.error || result.pendingError || result.yielded ||
+        result.sourceReplyDelivered || result.missingScope || result.retryableTransportError ||
+        (result.stopReason !== undefined && result.stopReason !== 'stop') ||
+        reply?.disposition !== 'visible' || reply.modelRouteChange !== undefined ||
+        !present(reply.text)) throw Error()
+    return { taskId: handle.taskId, text: reply.text }
+  } catch {
+    throw Error('Reviewer candidate unavailable')
   }
 }
