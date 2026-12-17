@@ -83,3 +83,14 @@ checkBrowser with the separate review. Missing execution or untrusted evidence
 blocks the check; observed wrong text fails. A function result cannot substitute.
 The tests exercise the comparator with synthetic records only. They neither
 launch a browser nor authenticate the adapter. Live acceptance remains open.
+
+### Checking a reviewer count
+
+Use `recount(snapshot, pin, x, claimed)` from `./recount.mjs` with a nonempty
+JSON array of finite numeric [x,y] pairs and a trusted lowercase SHA-256
+digest of its UTF-8 text. The result compares the claim with the number
+of matching rows, including duplicates. Equality is exact after conversion
+to JavaScript numbers. The checker rejects source numbers that change
+when converted back to decimal. Supply an already validated numeric query;
+normalize units first and do not use for tolerance bands. A match does not
+establish independence, calibration accuracy or completeness of the source.
