@@ -1,7 +1,7 @@
 {
   "id": "iron-bird-review-board",
   "name": "Iron Bird Review Board",
-  "contracts": { "tools": ["iron_bird_review_plan"] },
+  "contracts": { "tools": ["iron_bird_review_plan", "iron_bird_review_challenge"] },
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
