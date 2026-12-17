@@ -64,3 +64,30 @@ test('pinned Checkride accepts only task-bound peer denial evidence', async () =
     await assert.rejects(collect(pinned(), 'sample', req => ({ ...answer(req), ...patch })))
   }
 })
+
+import { dispatchReview } from './dispatch.mjs'
+import { triggers } from '../packages/checkride/index.mjs'
+
+test('dispatch carries policy depth and independent reason lists to each reviewer', async () => {
+  const reviewers = ['a', 'b'].map(id => ({ id, kind: 'agent' }))
+  const spec = { schemaVersion: 1, id: 'flight', projectId: 'sample', revision: 1, scope: 'time', reviewers }
+  const policy = { threshold: 10, required: ['a', 'b'], minimum: 2 }
+  for (const signals of [{ pr: true }, { change: 10 }, { pr: true, change: 10 }]) {
+    const expected = triggers(signals, policy.threshold)
+    const seen = []
+    const result = await dispatchReview(spec, policy, signals, 'sample', task => {
+      assert.deepEqual({ depth: task.depth, reasons: task.reasons }, expected)
+      seen.push(task.reviewerId)
+      task.reasons.length = 0
+      return host(task)
+    })
+    assert.deepEqual(seen, ['a', 'b'])
+    assert.equal(result.receipts.length, 2)
+  }
+  const attempt = overrides => dispatchReview(spec, { ...policy, ...overrides },
+    { pr: true }, 'sample', () => assert.fail('unexpected dispatch'))
+  assert.deepEqual(await dispatchReview(spec, policy, {}, 'sample', assert.fail), { skipped: true })
+  await assert.rejects(attempt({ minimum: 3 }), /below instructor minimum/)
+  await assert.rejects(attempt({ required: ['c'] }), /missing specialist/)
+  await assert.rejects(attempt({ pin: hash('other') }), /Snapshot mismatch/)
+})
