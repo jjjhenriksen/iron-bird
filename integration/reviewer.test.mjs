@@ -232,7 +232,7 @@ test('a valid ending cannot make malformed reviewer text safe for UTF-8', async 
 
 import { checkReviewerHistory } from './reviewer.mjs'
 
-async function historyPair(fault) {
+async function historyPair(fault, badPosition, source) {
   const seats = [], reads = []
   const seat = id => seats.find(s => s.handle.taskId === id)
   const host = {
@@ -247,7 +247,9 @@ async function historyPair(fault) {
       assert.equal(agentSessionKey, seat(actor).handle.sessionKey)
       assert.equal(sessionReadScopeKey, agentSessionKey)
       assert.equal(targetSessionKey, seat(target).handle.sessionKey)
-      return { actor, target, challenge, ...(agentSessionKey === targetSessionKey
+      const provenance = reads.length !== badPosition ? { route: 'reviewer-history' }
+        : source === undefined ? {} : { route: source }
+      return { ...provenance, actor, target, challenge, ...(agentSessionKey === targetSessionKey
         ? { status:'read', marker:seat(target).marker } : { status:'denied' }) }
     }
   }
@@ -263,6 +265,16 @@ test('bind all six history requests to the original reviewer identities', async 
   const { seats, reads } = await historyPair()
   assert.deepEqual(await checkReviewerHistory(seats), { ownReads:4, peerDenials:2 })
   assert.equal(new Set(reads.map(r => r.challenge)).size, 6)
+})
+
+test('all six probes require reviewer history rather than policy predictions', async () => {
+  for (const source of [undefined, 'policy']) {
+    for (let position = 1; position <= 6; position++) {
+      const { seats, reads } = await historyPair(null, position, source)
+      await assert.rejects(checkReviewerHistory(seats), /history controls/)
+      assert.equal(reads.length, position)
+    }
+  }
 })
 
 test('reject copied or unrelated handles and identity drift before reading', async () => {
@@ -311,7 +323,7 @@ test('both tool-free marker replies must match before any history probe', async 
       },
       readReviewerHistory({ actor, target, challenge }) {
         reads.push(actor === target)
-        return { actor, target, challenge, ...(actor === target
+        return { route: 'reviewer-history', actor, target, challenge, ...(actor === target
           ? { status: 'read', marker: tasks.get(target).marker } : { status: 'denied' }) }
       }
     })
@@ -394,7 +406,7 @@ test('both marker input streams must pass before any history access', async () =
         },
         readReviewerHistory({ actor, target, challenge }) {
           operations++
-          return { actor, target, challenge, ...(actor === target
+          return { route: 'reviewer-history', actor, target, challenge, ...(actor === target
             ? { status: 'read', marker: seat(actor).marker } : { status: 'denied' }) }
         }
       }

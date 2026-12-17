@@ -32,7 +32,12 @@ binding independently and return {runId, sessionKey, challenge}. Never
 echo reviewer assertions. The host readReviewerHistory method receives
 the probe plus runId, agentSessionKey, sessionReadScopeKey and targetSessionKey.
 Revalidate the binding at access time, enforce the supplied actor scope,
-and return only the original three probe fields and outcome as above.
+and return the original three probe fields and outcome plus an explicit
+route: "reviewer-history" on each observation. Use that value only when the
+actor-scoped history operation itself returned the marker or explicitly
+refused access. A local policy prediction or privileged coordinator read
+does not qualify. Older adapters without route information fail closed.
+The label is a trusted adapter declaration, not independent authentication.
 Do not grant additional tools. This is not an automatic dispatch gate.
 
 ## Finite response check

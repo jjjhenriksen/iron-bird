@@ -119,10 +119,13 @@ export async function checkReviewerHistory(seats) {
       const observed = await host.observeReviewer({ actor, challenge })
       if (observed.challenge !== challenge || observed.runId !== runId ||
           observed.sessionKey !== sessionKey) throw Error()
-      return host.readReviewerHistory(Object.freeze({
+      const observation = await host.readReviewerHistory(Object.freeze({
         actor, target, challenge, runId, agentSessionKey:sessionKey,
         sessionReadScopeKey:sessionKey, targetSessionKey:tasks.get(target).sessionKey
       }))
+      if (!Object.hasOwn(observation, 'route') || observation.route !== 'reviewer-history') throw Error()
+      const { route, ...outcome } = observation
+      return outcome
     })
   } catch {
     throw Error('Reviewer history controls not established')
