@@ -36,3 +36,16 @@ test('reject ambiguous, malformed and inconsistent reports without disclosing pr
     await assert.rejects(read(text), { message:'Invalid observation candidate' })
   }
 })
+
+test('decimal values must survive a Number round trip, not just round to a valid report', async () => {
+  const report = '{"count":10e-1,"matched":[[1.0,0.10]],"minY":1e-1,"maxY":0.1}'
+  assert.deepEqual(await read(report), { taskId:'t', count:1, matched:[[1,0.1]], minY:0.1, maxY:0.1 })
+  for (const body of [
+    report.replace('10e-1', '1.00000000000000001'),
+    report.replace('1.0', '1.00000000000000001'),
+    report.replace('0.10', '0.10000000000000001'),
+    report.replace('1e-1', '0.099999999999999999'),
+    report.replace('0.1}', '0.10000000000000001}'),
+    '{"count":1,"matched":[[1,1e-400]],"minY":0,"maxY":0}'
+  ]) await assert.rejects(read(body), /Invalid observation candidate/)
+})

@@ -6,7 +6,7 @@ import { reviewerCandidate } from './reviewer.mjs'
 export async function observationCandidate(handle) {
   const { taskId, text } = await reviewerCandidate(handle)
   try {
-    const body = JSON.parse(text)
+    const body = JSON.parse(text, stableNumber)
     // Only four keys and numeric leaves are permitted. Each field has one
     // colon, so also reject duplicate keys hidden by JSON.parse.
     if (!['count', 'matched', 'minY', 'maxY'].every(k => Object.hasOwn(body, k)) ||
@@ -29,4 +29,24 @@ export async function observationCandidate(handle) {
   } catch {
     throw Error('Invalid observation candidate')
   }
+}
+
+// Compare decimal values, not spelling. Reject precision loss relative to
+// Number's shortest round-trip representation, not ordinary decimals like 0.1.
+function decimal(token) {
+  const [mantissa, exponent = '0'] = token.split(/[eE]/)
+  const [integer, fraction = ''] = mantissa.replace(/^-/, '').split('.')
+  const digits = (integer + fraction).replace(/^0+/, '')
+  if (!digits) return '0'
+  let end = digits.length
+  while (digits[end - 1] === '0') end--
+  const significant = digits.slice(0, end)
+  const scale = Number(exponent) - fraction.length + (digits.length - significant.length)
+  return (token.startsWith('-') ? '-' : '') + significant + 'e' + scale
+}
+
+function stableNumber(key, value, context) {
+  if (typeof value === 'number' &&
+      (!Number.isFinite(value) || decimal(context.source) !== decimal(String(value)))) throw Error()
+  return value
 }
