@@ -5,7 +5,7 @@ import { validateEnvelope } from './index.mjs'
 export function explainSupport(claim, paths) {
   validateEnvelope(claim)
   if (!Array.isArray(paths)) throw TypeError('Expected support paths')
-  const seen = new Set()
+  const seen = new Set([claim.id])
   const remaining = []
   const withdrawn = []
   const contradictions = []

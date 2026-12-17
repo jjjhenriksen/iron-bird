@@ -31,3 +31,10 @@ test('do not hide conflicting evidence or accept stale or duplicate paths', () =
     assert.throws(() => explainSupport(claim, [path('A'), { ...path('B'), ...patch }]), TypeError)
   }
 })
+
+test('a claim cannot count its own ID as a surviving support path', () => {
+  for (const revision of [claim.revision, 1]) {
+    const self = { ...path(claim.id), revision }
+    assert.throws(() => explainSupport(claim, [path('A','withdrawn'), self]), TypeError)
+  }
+})

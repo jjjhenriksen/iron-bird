@@ -92,7 +92,8 @@ determines legal applicability, precedence, compliance or certification.
 ### Alternate support paths
 
 Import `explainSupport(claim, paths)` from `./support.mjs`. Supply a claim
-and one current record per path, each with a v1 envelope. Bind each path
+and one current record per path, each with a v1 envelope. Claim and path IDs
+must all be distinct, regardless of revision. Bind each path
 to the same project and exact claimId and claimRevision. The caller
 establishes which paths are sufficient. A withdrawn path no longer counts;
 a contradicted path keeps the result disputed even if another path remains.
