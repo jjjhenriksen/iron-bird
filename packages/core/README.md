@@ -98,3 +98,14 @@ to the same project and exact claimId and claimRevision. The caller
 establishes which paths are sufficient. A withdrawn path no longer counts;
 a contradicted path keeps the result disputed even if another path remains.
 Unsupported means no sufficient path remains, not that the claim is false.
+
+### Requirements trace
+
+For one synthetic project, pass requirementsIndex in requirements.mjs an array
+of { ref, links, active } rows. Use kind:id@revision keys and list immediately
+upstream keys in links (need → criterion → check → result). The caller supplies
+applicability. forward(need) and backward(result) return complete paths including
+history; upstream and downstream show individual links even before a run.
+dangling lists incomplete paths ending at results. covered requires at least
+one fully active path; gaps lists active criteria without one. A failing check
+can have evidence: coverage is not acceptance. See requirements.test.mjs.
