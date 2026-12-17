@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { reviewerLauncher } from './reviewer.mjs'
 import { observationCandidate } from './observation-candidate.mjs'
 import { checkCitations } from '../packages/proof/citations.mjs'
@@ -6,17 +7,22 @@ import { checkCitations } from '../packages/proof/citations.mjs'
 // Retain the pending handle for reconciliation. No seal or isolation authority.
 export async function launchBoundObservations(host, agentId, expectedPin,
   { taskId, reviewerId, revision, snapshot, pin, x }) {
-  const launch = reviewerLauncher(host, agentId, expectedPin, 'observations')
+  if (pin !== expectedPin) throw Error('Observation task pin mismatch')
   if (!checkCitations(snapshot, expectedPin, x, '[]').expectedCount)
     throw Error('No matching observations')
-  const scope = 'For every [x,y] row with x exactly equal to ' + x +
-    ', list [one-based source row number,y] in source order, including repeated values.'
-  const handle = await launch({ taskId, reviewerId, revision, snapshot, pin, scope })
+  // Label every validated row, not only matches. The transport pin covers
+  // the derived view; collection still checks the original source bytes.
+  const view = JSON.stringify(JSON.parse(snapshot).map(([a,b], i) => [i + 1,a,b]))
+  const viewPin = createHash('sha256').update(view).digest('hex')
+  const launch = reviewerLauncher(host, agentId, viewPin, 'observations')
+  const scope = 'For every [row,x,y] with x exactly equal to ' + x +
+    ', copy [row,y] in source order, including repeated values. Do not renumber.'
+  const handle = await launch({ taskId, reviewerId, revision, snapshot:view, pin:viewPin, scope })
   async function collect() {
     const report = await observationCandidate(handle)
     const check = checkCitations(snapshot, expectedPin, x, JSON.stringify(report.matched))
     if (!check.matches) throw Error('Incomplete or incorrect source citations')
     return { ...report, pin:expectedPin, x }
   }
-  return Object.freeze({ handle, collect })
+  return Object.freeze({ handle, collect, viewPin })
 }

@@ -48,3 +48,15 @@ test('no launch on source drift, invalid query or empty selection', async () => 
     assert.equal(host.message, undefined)
   }
 })
+
+test('number all rows before dispatch and distinguish the view from the source', async () => {
+  const host = fixture([[1,7],[3,7],[4,8]])
+  const pending = await launchBoundObservations(host, 'agent', pin, task)
+  const packet = JSON.parse(host.message.split('\n')[1])
+  assert.equal(packet.snapshot, '[[1,1,7],[2,2,7],[3,1,7],[4,1,8]]')
+  assert.match(packet.scope, /\[row,x,y\]/)
+  assert.equal(packet.pin, hash(packet.snapshot))
+  assert.equal(pending.viewPin, packet.pin)
+  assert.notEqual(packet.pin, pin)
+  assert.equal((await pending.collect()).pin, pin)
+})
