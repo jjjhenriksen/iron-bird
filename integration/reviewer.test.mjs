@@ -146,3 +146,26 @@ test('require one complete final line bound to this launch', async () => {
   text = full + '\n'
   assert.equal((await reviewerCandidate(handle)).text, body)
 })
+
+for (const size of [4095, 4096, 4097]) {
+  test('distinguish complete and clipped reviewer receipts at ' + size + ' characters', async () => {
+    for (const clipped of [false, true]) {
+      let ending
+      const host = {
+        run(request) {
+          ending = request.message.split('\n').at(-1)
+          return { sessionKey: request.sessionKey, runId: String(size) + '-' + clipped }
+        },
+        waitForRun() {
+          const body = 'x'.repeat(size - ending.length - 1 + Number(clipped))
+          const text = (body + '\n' + ending).slice(0, size)
+          return { ...ok, terminalReply: { ...visible, text } }
+        }
+      }
+      const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+      const candidate = reviewerCandidate(handle)
+      if (clipped) await assert.rejects(candidate, /candidate unavailable/)
+      else assert.equal((await candidate).text, 'x'.repeat(size - ending.length - 1))
+    }
+  })
+}
