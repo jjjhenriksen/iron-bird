@@ -197,6 +197,9 @@
     "packages/core/use.test.mjs"
   ],
   "Reject stale or out-of-scope evidence and unsupported acceptance": [
+    "integration/multimeter.md",
+    "integration/multimeter.mjs",
+    "integration/multimeter.test.mjs",
     "formal/Closure.lean",
     "formal/Closure.md",
     "formal/Disposition.lean",
