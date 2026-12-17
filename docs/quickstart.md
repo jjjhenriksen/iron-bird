@@ -16,7 +16,6 @@ files, no credentials, dependency installation or Gateway are needed.
 node --version
 npm run check
 node demo/run.mjs
-node demo/playback.mjs --check
 ```
 
 1. Look for `v24.` at the start of the version.
@@ -26,8 +25,13 @@ node demo/playback.mjs --check
    Read the findings and challenges before the decisions. The words
    `failed` and `blocked` in this trace describe the examples, not a
    failing command.
-4. Playback compares a fresh run with the saved recording and prints the
-   same two scenarios without pauses. All four commands should exit zero.
+
+All three commands should exit zero.
+
+**Optional historical replay.** The saved recording compares text byte for
+byte. Current diagnostics differ. Follow the [pinned reproduction guide](demo.md#reproduce-from-a-clean-private-checkout)
+in a separate checkout at `393fb7a` before running `node demo/playback.mjs --check`.
+Keep the current checkout for the bridge example below.
 
 ## Read the decisions
 
