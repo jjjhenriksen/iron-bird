@@ -46,6 +46,15 @@ shows `225/225 minutes` with matching local labels.
 - **Blocked:** S2 under drawing C has no applicable observation. Inspect
   S2 against C rather than reusing S1 evidence or rerunning a calculation.
 
+## Replay the stick bridge separately (CR-003)
+
+From the same directory, run `node demo/bridge.mjs`. This synthetic
+example is separate from the two recorded scenarios. Look for
+`materials cost unknown`: a forecast is not a receipt. When B uses
+different glue, `reliance on A load stale` means A’s result still stands
+for A but cannot establish what B can hold. The plan authorizes no test.
+See the [bridge evidence limits](demo.md#cr-003--replay-the-synthetic-bridge-without-git).
+
 ## If a command stops
 
 For a missing file, check that package.json and demo/run.mjs are in the
