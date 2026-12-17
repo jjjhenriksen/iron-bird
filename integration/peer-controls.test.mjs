@@ -41,3 +41,23 @@ test('reject copied fixtures before probing', async () => {
   }
   assert.equal(called, false)
 })
+
+test('reject lossy UTF-8 identities before the first probe', async () => {
+  for (const field of ['taskId', 'marker']) {
+    for (const index of [0, 1]) {
+      for (const bad of ['\ud800', '\udc00']) {
+        const pair = structuredClone(seats)
+        pair[index][field] += bad
+        let calls = 0
+        await assert.rejects(checkPeerControls(pair, () => { calls++ }),
+          { message: 'Paired access controls not established' })
+        assert.equal(calls, 0)
+      }
+    }
+  }
+  const pair = seats.map(s => ({ taskId: s.taskId + '🛩', marker: s.marker + '🛩' }))
+  const result = await checkPeerControls(pair, r => r.actor === r.target
+    ? { ...r, status: 'read', marker: pair.find(s => s.taskId === r.actor).marker }
+    : { ...r, status: 'denied' })
+  assert.deepEqual(result, { ownReads: 4, peerDenials: 2 })
+})
