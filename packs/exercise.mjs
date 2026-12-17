@@ -53,4 +53,11 @@ export const report = {
       reason: 'Request new configuration, limits and physical measurement; S1 cannot transfer.' }
   ]
 }
+
+const ids = new Set([report.id])
+for (const item of [...report.packs, ...report.software, ...report.bench]) {
+  if (ids.has(item.id)) throw new TypeError('Duplicate report ID')
+  ids.add(item.id)
+}
+
 if (import.meta.main) console.log(JSON.stringify(report, null, 2))
