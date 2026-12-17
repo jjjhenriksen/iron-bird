@@ -32,7 +32,7 @@ promise that it needs its own plugin.
 | Separate roles and institutional constraints | [Reviewer](../templates/reviewer.md) and [implementation](../templates/implementation.md) agent templates | Templates suggest responsibilities and tool limits. Host enforces separation. Proposed project templates add terms, milestones, evidence needs and suggested roles, never instructor overrides. |
 | Extend disciplines | [Pack authoring](../packs/README.md), software, bench and external fixtures | Compose declarative packs independently; check scope and collisions. A pack supplies methods, not executable authority. Installation and distribution require separate compatibility evidence. |
 | Connect external systems | [Scenario harness](../integration/scenarios.mjs), [demo](demo.md) | Optional adapters translate PRs, documents, measurements and host receipts. Keep source identifiers and original values. Synthetic playback is not a live run; real OpenClaw isolation and PantherClaw dogfood remain separate release evidence. |
-| Distribute selections | Local packages and source assets only | Proposed bundles select versioned plugins, skills, templates and packs; no extra runtime or permission grants. Defer registry, deployment and licensing decisions pending compatibility, rights review and explicit approval. |
+| Distribute selections | [Local selector](../integration/bundle.mjs) | Pass selectBundle a JSON array of id/version pairs. Only exact synthetic catalog pins for contract 1 are compatible. No package loading, shared database or installation. Skills, templates and packs remain proposed; no extra runtime or permission grants. Defer registry, deployment and licensing decisions pending compatibility, rights review and explicit approval. |
 
 ### Implementation handoffs, not acceptance receipts
 
@@ -49,8 +49,8 @@ promise that it needs its own plugin.
 - #100–104: keep intended-use claims separate. Proof should ingest supplied
   analysis records with method, assumptions, inputs, provenance and limits;
   do not treat an analyst's assertion as a run. Unit adapters preserve
-  source values. Bundle selection and standalone/composed inspection parity
-  need independent checks.
+  source values. See [selection tests](../integration/bundle.test.mjs) and
+  [inspection parity](../integration/bench-parity.test.mjs) for separate local checks.
 - #105–106: deployment authorization and rights review before any Apache
   adoption are separate decisions, not consequences of passing tests.
 
