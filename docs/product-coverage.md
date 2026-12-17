@@ -53,6 +53,7 @@ partial means the named check covers only part of the requirement.
 
 Source | Owner and issue | Status and evidence | What to check
 ---|---|---|---
+A adapters | Proof [#102](https://github.com/jjjhenriksen/iron-bird/issues/102) | Local · proof/units.test.mjs (a508526) | Convert the reading and its uncertainty from inches to millimetres. JSON retains the source values and units. Unsupported units fail. This is not a physical inspection.
 S1, A language | Foundation [#13](https://github.com/jjjhenriksen/iron-bird/issues/13) | Partial · core/index.test.mjs | Round-trip a named project without requiring a course or repository. A name does not model lifecycle transitions.
 S2, A language | Foundation [#15](https://github.com/jjjhenriksen/iron-bird/issues/15) | Partial · core/index.test.mjs | Pin design, specimen, as-built state and conditions separately from digital revision; reject mismatched evidence.
 S3, A language | Foundation [#14](https://github.com/jjjhenriksen/iron-bird/issues/14) | Partial · core/index.test.mjs | Keep edition and clause, assumptions, scope and limits; reject cycles. Citations do not establish compliance.
@@ -136,7 +137,6 @@ O6 | Product | Proof [#98](https://github.com/jjjhenriksen/iron-bird/issues/98) 
 O7 | Product | Black Box [#99](https://github.com/jjjhenriksen/iron-bird/issues/99) | Bind five-stage promotion to independent host evidence | Simulate a checklist candidate with authenticated stage references; deny self-approval, altered criteria and policy changes without applying anything.
 A language | Product | Foundation [#100](https://github.com/jjjhenriksen/iron-bird/issues/100) | Separate intended-use validation from specification evidence | Round-trip a passing verification with unknown usability; only separate representative-use evidence may support validation.
 A Proof | Product | Proof [#101](https://github.com/jjjhenriksen/iron-bird/issues/101) | Evaluate supplied analysis records against a contract | Import a synthetic analysis with assumptions, provenance and units; block a revision mismatch without executing the source.
-A adapters | Product | Proof [#102](https://github.com/jjjhenriksen/iron-bird/issues/102) | Retain source values during unit translation | Convert a synthetic inch reading and uncertainty to millimetres; preserve original values, units and source and refuse unknown units.
 A bundles | Product | Integration [#103](https://github.com/jjjhenriksen/iron-bird/issues/103) | Compose a distribution without conferring authority | Select two compatible components without a shared database; reject incompatible versions and verify no extra grants.
 Open | Release | Coordinator [#105](https://github.com/jjjhenriksen/iron-bird/issues/105) | Document the deployment authorization boundary | Record required decision owner, target and evidence; absent authorization must leave deployment blocked. Do not deploy.
 Open | Release | Coordinator [#106](https://github.com/jjjhenriksen/iron-bird/issues/106) | Review distribution rights before Apache adoption | Inventory component rights and unresolved notices; missing clearance blocks adoption. No license changes or publication.
