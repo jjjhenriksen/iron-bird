@@ -27,3 +27,11 @@ are synthetic examples, not evidence of an external run or measurement.
   dependency's new version (omit projectId only for single-project input).
   Bump contract revision when criteria or configuration change. Re-run
   verifyFlight explicitly with authorization; never synthesize a reading.
+
+For inch records use `inspect(contract, toMillimetres(observation))`.
+The adapter multiplies both value and expandedUncertainty by 25.4 for
+`in`, retaining the full source record as `original` and the factor as
+`mmPerInch`. It copies `mm` unchanged. Other units, negative uncertainty,
+and conversions outside the inspection range or requiring rounding to
+whole nanometres throw TypeError. Scope and provenance checks remain
+with inspect; the plugin still expects millimetres.
