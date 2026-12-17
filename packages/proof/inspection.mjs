@@ -29,7 +29,7 @@ export function inspectionContract(projectId, revision, scope) {
 
 // Date.parse normalizes impossible dates. Check the supplied calendar day
 // before applying the offset, which can legitimately change the UTC day.
-function instant(text) {
+export function instant(text) {
   if (!nonblank(text) ||
       !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(text)) {
     return NaN
