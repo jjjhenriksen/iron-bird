@@ -178,15 +178,20 @@ test('require one complete final line bound to this launch', async () => {
   }
   const launch = reviewerLauncher(host, 'reviewer', pin)
   await launch(task)
-  const handle = await launch(task)
-  const [peer, own] = ends
+  const peer = ends[0]
   const body = 'x'.repeat(4090)
-  const full = body + '\r\n' + own
-  for (text of [body, full.slice(0, 4096), body + '\n' + peer, own, full + '\n' + own,
-    full + '\nmore', body + own]) {
+  for (const invalid of [
+    () => body, full => full.slice(0, 4096), () => body + '\n' + peer,
+    (_, own) => own, (full, own) => full + '\n' + own,
+    full => full + '\nmore', (_, own) => body + own
+  ]) {
+    const handle = await launch(task)
+    const own = ends.at(-1)
+    text = invalid(body + '\r\n' + own, own)
     await assert.rejects(reviewerCandidate(handle), /candidate unavailable/)
   }
-  text = full + '\n'
+  const handle = await launch(task)
+  text = body + '\r\n' + ends.at(-1) + '\n'
   assert.equal((await reviewerCandidate(handle)).text, body)
 })
 
@@ -399,5 +404,18 @@ test('both marker input streams must pass before any history access', async () =
         assert.equal(operations, 0)
       }
     }
+  }
+})
+
+test('one collection budget per handle across concurrent and later callers', async () => {
+  for (const first of [ok, { status: 'error' }, { status: 'pending' }]) {
+    let calls = 0
+    const host = marked({ run, waitForRun() { return ++calls === 1 ? first : ok } })
+    const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+    const results = await Promise.allSettled([reviewerCandidate(handle), reviewerCandidate(handle)])
+    assert.equal(results[0].status, first.status === 'error' ? 'rejected' : 'fulfilled')
+    assert.equal(results[1].status, 'rejected')
+    await assert.rejects(reviewerCandidate(handle), /candidate unavailable/)
+    assert.equal(calls, first.status === 'pending' ? 2 : 1)
   }
 })
