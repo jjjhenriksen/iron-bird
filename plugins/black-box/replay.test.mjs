@@ -67,6 +67,27 @@ async function invoke() {
   const b = { ...a, id: 'a', revision: 2 }
   const foreign = { ...a, projectId: 'other' }
   const events = [a, b]
+  // A strict adapter can close every object and require all its declared keys.
+  const item = tools[0].parameters.properties.events.items
+  assert.equal(item.additionalProperties, true)
+  assert.ok(item.properties.payload.anyOf.every(s => s.additionalProperties === true))
+  const extended = { ...a, payload: { ...a.payload, specimen: 'S1' } }
+  assert.deepEqual((await run({ projectId, events: [extended] })).details.events, [extended])
+  const linked = ['challenge', 'dissent', 'evidence', 'disposition'].map(type => ({
+    ...a, id: type, type, payload: { text: type, findingId: 'f',
+      ...(type === 'disposition' ? { outcome: 'upheld', evidenceIds: ['evidence'] } : {}) },
+  }))
+  const batch = [...events, { ...a, id: 'f', type: 'finding', payload: { text: 'Check', injected: false } }, ...linked]
+  for (const event of batch) {
+    assert.deepEqual(Object.keys(item.properties).sort(), Object.keys(event).sort())
+    assert.ok(item.properties.type.enum.includes(event.type))
+    assert.ok(item.properties.revision.anyOf.some(s => s.type === (event === b ? 'integer' : 'string')))
+    const keys = Object.keys(event.payload).sort()
+    assert.ok(item.properties.payload.anyOf.some(s =>
+      JSON.stringify(Object.keys(s.properties).sort()) === JSON.stringify(keys)))
+  }
+  assert.deepEqual((await run({ projectId, events: batch })).details.events, batch)
+  await assert.rejects(run({ projectId, events: [...events, linked[0]] }), /Invalid finding link/)
   const result = await run({ projectId, events })
   assert.deepEqual(result.details, { projectId, events, archived: false })
   assert.match(result.content[0].text, /not archived/)

@@ -23,3 +23,9 @@ isolated discovery, registration and invocation with a minimal SDK fixture.
 Set IRON_BIRD_SDK to the absolute path of an existing trusted OpenClaw
 2026.12.10 package directory to repeat with the actual SDK entry helper.
 Both use a capturing registerTool harness, not Gateway discovery or authorization.
+
+The tool declares the core v1 fields for all six event types. Hosts that
+allow extensions can also pass project-specific fields. A strict adapter
+may close objects: do not use it for extended records or drop fields to
+make them fit. Compare returned events with the originals. The runtime
+still checks payload semantics and links in append order.
