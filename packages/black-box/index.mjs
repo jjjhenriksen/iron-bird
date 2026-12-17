@@ -114,3 +114,4 @@ export function openBlackBox({ path, provider = sqliteProvider(path) } = {}) {
     },
   }
 }
+export { eligibleForPromotion } from './promotion.mjs'
