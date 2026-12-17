@@ -88,3 +88,12 @@ clause, with inclusive bounds in the same unit. Replace one edition at a time.
 The report retains prior and current clauses, lists disjoint pairs and traces
 affected claims and decisions for review. It neither changes the snapshot nor
 determines legal applicability, precedence, compliance or certification.
+
+### Alternate support paths
+
+Import `explainSupport(claim, paths)` from `./support.mjs`. Supply a claim
+and one current record per path, each with a v1 envelope. Bind each path
+to the same project and exact claimId and claimRevision. The caller
+establishes which paths are sufficient. A withdrawn path no longer counts;
+a contradicted path keeps the result disputed even if another path remains.
+Unsupported means no sufficient path remains, not that the claim is false.
