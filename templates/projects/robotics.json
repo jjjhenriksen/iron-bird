@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "assembly": "Link each installed sensor to its mount, orientation, assembly revision and board connector.",
+    "firmware": "Identify firmware build, configuration, sampling clock and compatible board revision.",
+    "sensor-interface": "Record producer, consumer, signal, units, scale, coordinate frame, timestamp basis and invalid sample handling."
+  },
+  "roles": {
+    "interface-reviewer": "Trace a sample from its physical reference through the circuit and firmware to the software consumer."
+  },
+  "methods": {
+    "sample-replay": "Compare a synthetic sample and a stale sample against the interface contract. Keep simulated and observed data separate."
+  },
+  "milestones": {
+    "interface-review": "Resolve unit, frame and timing disagreements before relying on the combined result. No motion or power authorization."
+  },
+  "evidence": {
+    "sensor-trace": "Preserve raw value, conversion, timestamp, expected output and actual output with assembly and firmware revisions."
+  },
+  "integrations": { "sensor-log": "Optional offline sample log; no device access." }
+}

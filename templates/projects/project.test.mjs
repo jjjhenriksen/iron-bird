@@ -125,3 +125,42 @@ test('software composes offline with education without granting release', () => 
   assert.deepEqual(protectedPolicy, { release: false })
   assert.throws(() => composeProject(rules, { ...software, release: true }), /Unexpected template field/)
 })
+
+import robotics from './robotics.json' with { type: 'json' }
+
+const disciplines = [mechanical, electrical, software, robotics]
+function permutations(items) {
+  if (!items.length) return [[]]
+  return items.flatMap(item => permutations(items.filter(x => x !== item))
+    .map(rest => [item, ...rest]))
+}
+
+test('robotics retains every subsystem obligation in all 24 orders', () => {
+  const rules = { ...policy, motion: false, equipment: false, release: false }
+  const orders = permutations(disciplines)
+  assert.equal(orders.length, 24)
+  const baseline = composeProject(rules, ...disciplines)
+  for (const template of disciplines) {
+    for (const [section, entries] of Object.entries(template)) {
+      for (const [key, value] of Object.entries(entries))
+        assert.equal(baseline.defaults[section][key], value)
+    }
+  }
+  for (const order of orders) {
+    const result = composeProject(rules, ...order)
+    assert.deepEqual(result, baseline)
+    assert.deepEqual(result.protectedPolicy, rules)
+    assert.notEqual(result.protectedPolicy.review, rules.review)
+  }
+})
+
+test('conflicting encoder units never resolve by load order', () => {
+  const producer = structuredClone(robotics)
+  const consumer = structuredClone(software)
+  producer.artifacts['sensor-interface'] = 'angle in degrees'
+  consumer.artifacts['sensor-interface'] = 'angle in radians'
+  for (const order of permutations([mechanical, electrical, producer, consumer])) {
+    assert.throws(() => composeProject(policy, ...order),
+      { message: 'Conflicting defaults: artifacts.sensor-interface' })
+  }
+})

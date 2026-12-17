@@ -67,3 +67,14 @@ ask whether equivalent UTC and offset timestamps yield the same elapsed
 minutes while preserving the original local day labels. If only the API
 is available, record source unavailable and tests not run. A later local
 archive gets its own digest. No Git URL, account or deployment is needed.
+
+## Robotics: follow a sample through the assembly
+
+Use composeProject(policy, mechanical, electrical, software, robotics)
+with the four local JSON templates. For a synthetic encoder, identify the
+shaft and positive direction, trace the connector and record the firmware
+scale. At 400 counts per revolution, +100 counts represents +90 degrees.
+If the API expects radians, identify where the conversion occurs. Keep
+the interface question open until the teams agree on a unit and frame.
+Record stale-sample handling separately. A desk replay does not authorize
+motion or prove that an installed sensor works.
