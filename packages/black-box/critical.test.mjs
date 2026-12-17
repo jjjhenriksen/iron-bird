@@ -26,3 +26,25 @@ test('no clean comparison on missing or ambiguous pairs', () => {
     assert.throws(() => criticalRegressions(rows), TypeError)
   }
 })
+
+test('all paired outcomes identify exactly the two new critical false passes', () => {
+  const rows = []
+  const outcomes = ['pass', 'fail', 'abstain']
+  for (const critical of [true, false]) {
+    for (const expected of ['pass', 'fail']) {
+      for (const baseline of outcomes) {
+        for (const candidate of outcomes) {
+          const id = [critical, expected, baseline, candidate].join(':')
+          rows.push({ id, slice: baseline, critical, expected, baseline, candidate })
+        }
+      }
+    }
+  }
+  assert.deepEqual(criticalRegressions(rows), {
+    total: 36, baselineCorrect: 12, candidateCorrect: 12, blocked: true,
+    regressions: [
+      { id: 'true:fail:fail:pass', slice: 'fail' },
+      { id: 'true:fail:abstain:pass', slice: 'abstain' }
+    ]
+  })
+})
