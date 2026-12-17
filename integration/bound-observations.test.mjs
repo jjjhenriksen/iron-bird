@@ -60,3 +60,41 @@ test('number all rows before dispatch and distinguish the view from the source',
   assert.notEqual(packet.pin, pin)
   assert.equal((await pending.collect()).pin, pin)
 })
+
+function rawHost(text, validEnding = true) {
+  const host = fixture([])
+  host.waitForRun = () => ({
+    status:'ok', terminalReply:{ disposition:'visible',
+      text:text + '\n' + (validEnding ? host.message.split('\n').at(-1) : 'wrong') }
+  })
+  return host
+}
+
+test('derive summaries only from exact raw citations, preserving repeats and signs', async () => {
+  const snapshot = '[[1,-4],[2,99],[1,-4],[1,-2]]'
+  const pin = hash(snapshot)
+  const matched = [[1,-4],[3,-4],[4,-2]]
+  const host = rawHost(JSON.stringify(matched))
+  const pending = await launchBoundObservations(host, 'agent', pin,
+    { ...task, snapshot, pin }, 'citations')
+  assert.match(host.message, /exactly one JSON array/)
+  assert.deepEqual(await pending.collect(), { taskId:'t', pin, x:1, matched,
+    count:3, minY:-4, maxY:-2, summarySource:'coordinator' })
+})
+
+test('reject invalid arrays and never salvage contradictory reports', async () => {
+  const valid = '[[1,7],[3,7],[4,8]]'
+  const conflict = '{"count":17,"matched":' + valid + ',"minY":7,"maxY":8}'
+  for (const text of [conflict, '[]', '[[1,7],[4,8]]', '[[2,7],[3,7],[4,8]]',
+    '[[1,7],[3,7],[4,8.0000000000000001]]', valid + valid, valid]) {
+    const pending = await launchBoundObservations(rawHost(text, text !== valid),
+      'agent', pin, task, 'citations')
+    await assert.rejects(pending.collect())
+  }
+  const legacy = await launchBoundObservations(rawHost(conflict), 'agent', pin,
+    { ...task, format:'citations' })
+  await assert.rejects(legacy.collect(), /Invalid observation candidate/)
+  const host = rawHost(valid)
+  await assert.rejects(launchBoundObservations(host, 'agent', pin, task, 'prose'), /format/)
+  assert.equal(host.message, undefined)
+})
