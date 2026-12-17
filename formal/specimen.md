@@ -10,9 +10,9 @@ snapshot, nonnegative uncertainty in integer nm, common units, valid
 provenance and identical remaining scope. Only the last query fixes
 numbers: 10.03 ± 0.01 mm within [9.95,10.05] mm.
 
-At b9ef738 packages/proof/inspection.mjs:13,48–51 checks specimenId
+At 5a81212 packages/proof/inspection.mjs:13,48–51 checks specimenId
 before the interval test at lines 69–74. Run
-`node --test packages/proof/inspection.test.mjs`. For the mutation
+`node --test packages/proof/inspection.test.mjs`. The equal bore test isolates the ID change. For the mutation
 control use inspectionDemo('test').after from packages/proof/index.mjs:
 inspect(contract, observation) accepts. Change only observation.specimenId
 to S2: blocked. In a temporary export remove specimenId only from the
