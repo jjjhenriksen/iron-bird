@@ -78,3 +78,13 @@ Without a representative-use study, validation stays unknown. Save the result
 as JSON and recompute from scope, specification and study when reopening.
 The two observations must have distinct record and source IDs. The caller
 must establish provenance and representativeness; IDs alone cannot do that.
+
+## Clause changes
+
+Use traceEdition(manifest, binding, replacement) as in edition.test.mjs.
+A trusted binding identifies a snapshot, a claim and one numeric criterion.
+Supply one project clause and at most one institutional and one regulatory
+clause, with inclusive bounds in the same unit. Replace one edition at a time.
+The report retains prior and current clauses, lists disjoint pairs and traces
+affected claims and decisions for review. It neither changes the snapshot nor
+determines legal applicability, precedence, compliance or certification.
