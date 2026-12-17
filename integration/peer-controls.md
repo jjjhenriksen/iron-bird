@@ -46,3 +46,13 @@ For example, 001200 lacks the reverse denial and must stop after BA,
 without the final two reads. The checker compares the exact attempted
 prefix for each of 729 inputs; suffixes after failure are never observed.
 This does not prove adapter honesty, concurrency safety or live isolation.
+
+For a synthetic request rehearsal, call `checkMarkerRequests(host, agentId)`
+from reviewer.mjs. The host must track the task ID in the second line of
+each launch and find that launch's final line in its own history. Keep
+both sessions available through the last probe and clean up on failure.
+The first invalid candidate stops dispatch or probing. Both tool-free
+reviewers must echo their fresh SELF PEER SELF request after normal
+candidate whitespace handling. Only then does the coordinator run the
+six checks above. Echoing a request is not a reviewer tool invocation,
+a proof of isolation, or a seal.
