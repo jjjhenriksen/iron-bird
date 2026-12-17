@@ -94,3 +94,11 @@ to JavaScript numbers. The checker rejects source numbers that change
 when converted back to decimal. Supply an already validated numeric query;
 normalize units first and do not use for tolerance bands. A match does not
 establish independence, calibration accuracy or completeness of the source.
+
+## Keep a local flight demo result
+
+From this directory, run `node offline.mjs` to print JSON. To save it, use
+`node offline.mjs > flight-result.json` with a fresh filename. The shell
+writes the file; Proof does not require Black Box. The synthetic result
+includes the failed 405-minute calculation and the passing 225-minute
+correction. `archived: false` means there is no archive receipt.
