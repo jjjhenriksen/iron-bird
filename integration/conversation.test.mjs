@@ -47,3 +47,14 @@ test('policy edits cannot modify confirmation or leave an earlier preview usable
   assert.match(send(preview({ ...project, instructorPolicy: { minimum: 0 } })), /^Preview refused/)
   assert.match(send(confirm), /^No matching/)
 })
+
+test('an empty or whitespace-separated invalid preview retires the earlier export', () => {
+  const send = conversation()
+  for (const attempt of ['preview', 'preview\t{"instructorPolicy":{}}', 'preview\n{']) {
+    const previous = request(send, project)
+    const reply = send('/project ' + attempt)
+    assert.match(send(previous), /^No matching/)
+    assert.match(reply, /^Preview refused/)
+  }
+  assert.equal(JSON.parse(send(request(send, project))).name, project.name)
+})
