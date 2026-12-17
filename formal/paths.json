@@ -87,6 +87,8 @@
     "formal/Wait.md",
     "formal/Wait.tla",
     "formal/WaitMutant.cfg",
+    "integration/bound-observations.mjs",
+    "integration/bound-observations.test.mjs",
     "integration/observation-candidate.mjs",
     "integration/observation-candidate.test.mjs",
     "integration/reconcile.mjs",
