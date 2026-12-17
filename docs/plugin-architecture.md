@@ -34,6 +34,26 @@ promise that it needs its own plugin.
 | Connect external systems | [Scenario harness](../integration/scenarios.mjs), [demo](demo.md) | Optional adapters translate PRs, documents, measurements and host receipts. Keep source identifiers and original values. Synthetic playback is not a live run; real OpenClaw isolation and PantherClaw dogfood remain separate release evidence. |
 | Distribute selections | Local packages and source assets only | Proposed bundles select versioned plugins, skills, templates and packs; no extra runtime or permission grants. Defer registry, deployment and licensing decisions pending compatibility, rights review and explicit approval. |
 
+### Implementation handoffs, not acceptance receipts
+
+- #85–89: lifecycle, revision-pinned assembly membership, clause citations,
+  reasons and limits, and reconstructable arguments belong in portable
+  records. A claim graph alone cannot demonstrate a supported conclusion.
+- #90–94: conversation and UI share project normalization. Board adapters
+  explain depth from trigger signals, retain specialist additions outside
+  fresh sessions and authorize instructor links before disclosure.
+- #95–99: declare provider coverage by tested capability. Bind visual
+  artifacts and independent runner receipts to input digest, contract,
+  revision and environment. Missing artifacts block visual verification.
+  Browser acceptance and trusted RSI evidence require separate host checks.
+- #100–104: keep intended-use claims separate. Proof should ingest supplied
+  analysis records with method, assumptions, inputs, provenance and limits;
+  do not treat an analyst's assertion as a run. Unit adapters preserve
+  source values. Bundle selection and standalone/composed inspection parity
+  need independent checks.
+- #105–106: deployment authorization and rights review before any Apache
+  adoption are separate decisions, not consequences of passing tests.
+
 ## Independent boundaries and first operations
 
 Start with three native plugin candidates because each has a useful operation
