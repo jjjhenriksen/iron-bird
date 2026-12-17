@@ -8,7 +8,7 @@ export async function checkPeerControls(seats, read) {
     if (!Array.isArray(seats) || seats.length !== 2) throw Error()
     const [{ taskId: a, marker: x }, { taskId: b, marker: y }] = seats
     if (new Set([a, b, x, y]).size !== 4 ||
-        ![a, b, x, y].every(v => typeof v === 'string' && v && v.trim() === v)) throw Error()
+        ![a, b, x, y].every(v => typeof v === 'string' && v && v.isWellFormed() && v.trim() === v)) throw Error()
     async function probe(actor, target, outcome) {
       const request = { actor, target, challenge: randomUUID() }
       const observed = await read({ ...request })

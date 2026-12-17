@@ -3,7 +3,9 @@
 Before sealing, the trusted coordinator can call
 `await checkPeerControls([{taskId, marker}, secondSeat], read)` from
 peer-controls.mjs. Provision distinct fresh synthetic markers in separate
-reviewer scopes. Keep the mapping private. Keep both targets present and
+reviewer scopes. Task IDs and markers must be well-formed Unicode;
+lone surrogates collapse to replacement characters in UTF-8 and are rejected
+before the first probe. Keep the mapping private. Keep both targets present and
 policy unchanged for all six reads. Clean up even on failure.
 
 The trusted read adapter receives {actor, target, challenge}. It must use
