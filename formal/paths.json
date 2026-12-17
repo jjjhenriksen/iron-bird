@@ -317,6 +317,8 @@
   ],
   "Keep evaluation cases separate and report missing outcomes explicitly": [
     "packages/black-box/accuracy.mjs",
+    "packages/black-box/paired.mjs",
+    "packages/black-box/paired.test.mjs",
     "packages/black-box/accuracy.test.mjs",
     "packages/black-box/overlap.mjs",
     "packages/black-box/overlap.test.mjs"
