@@ -1,0 +1,108 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "cli-replay",
+    "projectId": "iron-bird-cli-review",
+    "revision": "36d666917a89cb2ce62a5f3fa0b71fc953c9e89f",
+    "timestamp": "2026-12-17T00:44:28.523Z",
+    "actor": "integration",
+    "source": "demo/self-review.mjs",
+    "type": "decision",
+    "payload": {
+      "text": "Automated review of synthetic CLI export, not a live Checkride or release decision.",
+      "alternatives": [
+        "Reject missing history or mismatched outputs"
+      ],
+      "rationale": "Compared reopened events with the packet and checked both exported outputs against CR-001.",
+      "stdoutSHA256": "9f9b208a060b040f594ce598746f13ec5efa280c34747a5b2cae9d91cadf6080",
+      "result": {
+        "schemaVersion": 1,
+        "id": "9e3236c0-f4f2-4df1-b847-b0247dc640e2",
+        "projectId": "iron-bird-cli-review",
+        "revision": "36d666917a89cb2ce62a5f3fa0b71fc953c9e89f",
+        "contractId": "CR-001",
+        "contractRevision": "36d666917a89cb2ce62a5f3fa0b71fc953c9e89f",
+        "contract": {
+          "schemaVersion": 1,
+          "id": "CR-001",
+          "projectId": "iron-bird-cli-review",
+          "revision": "36d666917a89cb2ce62a5f3fa0b71fc953c9e89f",
+          "dependencies": [
+            {
+              "id": "flight-implementation",
+              "revision": "36d666917a89cb2ce62a5f3fa0b71fc953c9e89f"
+            }
+          ],
+          "rule": "Elapsed minutes compare instants; day labels compare supplied local calendar dates.",
+          "cases": [
+            {
+              "id": "A",
+              "departure": "2027-03-14T23:30-07:00",
+              "arrival": "2027-03-15T06:15-04:00",
+              "expected": {
+                "minutes": 225,
+                "days": 1
+              }
+            },
+            {
+              "id": "B",
+              "departure": "2027-03-15T06:30Z",
+              "arrival": "2027-03-15T10:15Z",
+              "expected": {
+                "minutes": 225,
+                "days": 0
+              }
+            }
+          ]
+        },
+        "dependencies": [
+          {
+            "id": "CR-001",
+            "revision": "36d666917a89cb2ce62a5f3fa0b71fc953c9e89f"
+          },
+          {
+            "id": "flight-implementation",
+            "revision": "36d666917a89cb2ce62a5f3fa0b71fc953c9e89f"
+          }
+        ],
+        "source": "CR-001",
+        "author": "Proof",
+        "recordedAt": "2026-12-17T00:44:28.523Z",
+        "status": "passed",
+        "reason": "Elapsed minutes compare instants; day labels compare supplied local calendar dates.",
+        "cases": [
+          {
+            "id": "A",
+            "departure": "2027-03-14T23:30-07:00",
+            "arrival": "2027-03-15T06:15-04:00",
+            "expected": {
+              "minutes": 225,
+              "days": 1
+            },
+            "actual": {
+              "minutes": 225,
+              "days": 1
+            },
+            "durationMatches": true,
+            "labelMatches": true
+          },
+          {
+            "id": "B",
+            "departure": "2027-03-15T06:30Z",
+            "arrival": "2027-03-15T10:15Z",
+            "expected": {
+              "minutes": 225,
+              "days": 0
+            },
+            "actual": {
+              "minutes": 225,
+              "days": 0
+            },
+            "durationMatches": true,
+            "labelMatches": true
+          }
+        ]
+      }
+    }
+  }
+]
