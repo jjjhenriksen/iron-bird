@@ -1,0 +1,30 @@
+# Synthetic revision navigation
+
+From the repository root, serve the files on local loopback (for example
+`python3 -m http.server --bind 127.0.0.1 8765`). Open
+[Authoring on A1](http://127.0.0.1:8765/demo/revision-navigation/index.html?project=retry-bench&revision=A1&view=authoring).
+A2 is explicitly selectable. Tab to Checkride and press Enter; repeat for
+Black Box. Each view displays A1 and its own A1 record. Reload Black Box:
+the URL still identifies the exact project and revision.
+
+Repeat with `project=retry-bench-partial` (A2 exists there, but A1 does not).
+All three views show **Revision unresolved**, not A2 data. Only deliberately
+selecting A2 changes the requested revision.
+
+The reusable resolver takes URL state and available records separately.
+Unknown, duplicate, or absent pins do not select another record. Links
+preserve the requested pin, even when it cannot be resolved. The demo reads
+synthetic records only; it does not run a Checkride, expose sealed content,
+write an archive, or register Control UI surfaces.
+
+## Review evidence
+
+- [Before](before.png): base dependency demo, fixed revision header and no
+  suite navigation. There was no equivalent three-view journey to capture.
+- [After](after.png): Black Box on A1 reached by Tab and Enter through
+  Checkride with A2 available.
+- [Negative control](missing.png): the same keyboard journey with A1 missing,
+  still visibly pinned to unresolved A1 with A2 available.
+
+Captured in headless Chrome 159 at 640 × 620 on macOS. Verified view, scope,
+record text, keyboard focus and reload; not a screen-reader or live host check.
