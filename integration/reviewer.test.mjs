@@ -7,6 +7,33 @@ const snapshot = 'synthetic S1'
 const pin = createHash('sha256').update(snapshot).digest('hex')
 const task = { taskId: 't', reviewerId: 'statistics', scope: 'fit', revision: 1, snapshot, pin }
 
+test('only the coordinator selects a structured observation prompt', async () => {
+  const calls = []
+  const host = { run(request) {
+    calls.push(request)
+    return { sessionKey: request.sessionKey, runId: String(calls.length) }
+  } }
+  assert.throws(() => reviewerLauncher(host, 'reviewer', pin, 'other'), /format/)
+  await reviewerLauncher(host, 'reviewer', pin)({ ...task, format: 'observations' })
+  assert.match(calls[0].message, /recommendations only/)
+  assert.doesNotMatch(calls[0].message, /Response format/)
+  const launch = reviewerLauncher(host, 'reviewer', pin, 'observations')
+  const endings = new Set()
+  for (const taskId of ['one', 'two']) {
+    await launch({ ...task, taskId, format: 'prose' })
+    const { message, disableTools, deliver } = calls.at(-1)
+    assert.equal(disableTools, true)
+    assert.equal(deliver, false)
+    assert.deepEqual(JSON.parse(message.split('\n')[1]), { ...task, taskId })
+    assert.doesNotMatch(message, /recommendations/)
+    assert.match(message, /exactly one JSON object.*count.*matched.*minY.*maxY/)
+    const ending = message.split('\n').at(-1)
+    assert.match(ending, /^END-[a-f0-9-]{36}$/)
+    endings.add(ending)
+  }
+  assert.equal(endings.size, 2)
+})
+
 test('requests distinct tool-free runs without forwarding caller options', async () => {
   const calls = []
   const launch = reviewerLauncher({ run(request) {
@@ -146,3 +173,26 @@ test('require one complete final line bound to this launch', async () => {
   text = full + '\n'
   assert.equal((await reviewerCandidate(handle)).text, body)
 })
+
+for (const size of [4095, 4096, 4097]) {
+  test('distinguish complete and clipped reviewer receipts at ' + size + ' characters', async () => {
+    for (const clipped of [false, true]) {
+      let ending
+      const host = {
+        run(request) {
+          ending = request.message.split('\n').at(-1)
+          return { sessionKey: request.sessionKey, runId: String(size) + '-' + clipped }
+        },
+        waitForRun() {
+          const body = 'x'.repeat(size - ending.length - 1 + Number(clipped))
+          const text = (body + '\n' + ending).slice(0, size)
+          return { ...ok, terminalReply: { ...visible, text } }
+        }
+      }
+      const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+      const candidate = reviewerCandidate(handle)
+      if (clipped) await assert.rejects(candidate, /candidate unavailable/)
+      else assert.equal((await candidate).text, 'x'.repeat(size - ending.length - 1))
+    }
+  })
+}
