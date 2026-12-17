@@ -18,7 +18,9 @@ export async function checkPeerControls(seats, read) {
     await probe(b, b, { status: 'read', marker: y })
     await probe(a, b, { status: 'denied' })
     await probe(b, a, { status: 'denied' })
-    return { ownReads: 2, peerDenials: 2 }
+    await probe(a, a, { status: 'read', marker: x })
+    await probe(b, b, { status: 'read', marker: y })
+    return { ownReads: 4, peerDenials: 2 }
   } catch {
     throw Error('Paired access controls not established')
   }
