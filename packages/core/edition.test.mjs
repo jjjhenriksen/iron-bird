@@ -54,3 +54,19 @@ test('reject unrelated rules and stale applicability', () => {
     { criterion: 'length' }, { unit: 'in' }, { low: 14 }])
     assert.throws(() => traceEdition(snapshot, binding, { ...next, ...patch }), TypeError)
 })
+
+test('converging edition impacts list D once and leave unrelated E alone', () => {
+  const claims = ['A','B','C','D','E'].map(id => ({ ...snapshot.claims[0], id, statement:id }))
+  const edge = (fromId, toId) => ({
+    ...record(fromId + '-' + toId), fromId, toId, fromRevision:1, toRevision:1
+  })
+  for (const paths of [['B','C'], ['B'], ['C'], []]) {
+    const dependencies = [...paths.map(id => edge('D', id)), edge('B','A'), edge('C','A')]
+    const manifest = { ...snapshot, claims, dependencies, evidence:[], decisions:[] }
+    const before = structuredClone(manifest)
+    const result = traceEdition(manifest, { ...binding, claimId:'A' }, next)
+    const expected = paths.length ? ['A','B','C','D'] : ['A','B','C']
+    assert.deepEqual(result.claims.map(row => row.id).sort(), expected)
+    assert.deepEqual(manifest, before)
+  }
+})
