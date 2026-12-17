@@ -63,8 +63,11 @@ For a trusted launch handle, call `checkReviewerInputs(handle, events)`
 in reviewer.mjs with plain records from the matching llm_input hook:
 sessionKey from hook context and runId, prompt and tools from the event.
 Never substitute an empty array for a missing field. Keep synthetic prompts
-in memory only. Every supplied event must carry the launch ending on its
-own line and explicitly list zero tools. The result counts events, not
+in memory only. Each event must explicitly list
+zero tools and match the full dispatched message by SHA-256 over well-formed
+UTF-8 text. A marker alone is insufficient. Even host-added wrappers or
+line-ending changes leave this check unconfirmed. Do not reconstruct the
+prompt from the launch request. The result counts events, not
 unique calls. The host must establish hook authenticity and coverage;
 this cannot rule out omitted events, peer context or other access paths.
 
