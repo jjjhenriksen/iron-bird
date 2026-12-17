@@ -23,6 +23,11 @@ give reviewers write tools. No implementation or merge operation is exposed.
    per task, including empty arrays. Use project-unique finding IDs and a
    sanitized external run reference (null for simulations). Seals are private
    in-memory snapshots, not signatures or durable storage.
+   Before reveal, call withdraw(sessionId) for a confirmed withdrawal, even
+   if that reviewer already sealed. This permanently aborts collection.
+   Start a new board with fresh sessions and collect every seal again.
+   The host must authenticate withdrawal and handle outstanding runs;
+   aborting the board does not cancel them or undo an earlier reveal.
 2. reveal() after all seals. challenge(findingId, actor, text) or
    rebut(findingId, reviewerId, text), then beginVerification().
 3. evidence(findingId, actor, text, optionalV1Record) returns a link ID.
@@ -88,3 +93,15 @@ conversation: token is not access authority. Recheck permission at the
 destination; revocation cannot retract an already displayed reference.
 This synthetic adapter neither authenticates people nor reads transcripts.
 Keep private text out of finding and event summaries, which are exported.
+
+## Synthetic reviewer capacity
+
+Use one shared `const acquire = reviewerSlots(2)` from `./slots.mjs` per
+coordinator. Call `acquire(tenant, job)` with trusted canonical IDs. Start work
+only for `admitted`. Keep the lease until the host confirms the job ended
+or never started, then call its `complete()`. A timed-out wait is not a
+completion: releasing in the wait's `finally` could oversubscribe the tenant.
+Skip an already active job and retry a deferred job after capacity
+returns. Completion returns true only once. Finished IDs may be reused.
+This in-memory exercise provides no durable queue, cross-process quota,
+identity verification or host isolation.

@@ -69,3 +69,15 @@ test('#31 remeasurement needs a different ID and a strictly later instant', () =
   assert.equal(inspect(contract, later, previous).status, 'accepted')
   assert.deepEqual(previous, before)
 })
+
+test('equal bore readings cannot substitute for specimen identity', () => {
+  const { contract, observation } = after
+  assert.equal(contract.specimenId, 'S1')
+  assert.equal(observation.value, 10.03)
+  assert.equal(observation.expandedUncertainty, 0.01)
+  assert.equal(inspect(contract, observation).status, 'accepted')
+  const other = inspect(contract, { ...observation, specimenId: 'S2' })
+  assert.equal(other.status, 'blocked')
+  assert.match(other.reason, /^Observation scope mismatch: specimenId\./)
+  assert.equal(other.needsObservation, true)
+})
