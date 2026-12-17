@@ -9,7 +9,7 @@ function explicitReceipt(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Unverified host receipt')
   const receipt = {}
   for (const key of ['reviewerId', 'revision', 'pin', 'fresh', 'isolated', 'readOnly',
-    'runId', 'externalSessionId', 'findings']) {
+    'runId', 'externalSessionId', 'findings', 'taskId', 'peerAccess', 'denialHash', 'deniedAt']) {
     const field = Object.getOwnPropertyDescriptor(raw, key)
     if (!field || !Object.hasOwn(field, 'value')) throw Error('Unverified host receipt')
     receipt[key] = field.value
@@ -26,9 +26,9 @@ export async function collect(board, snapshot, run) {
   const sessions = new Set()
   const runs = new Set()
   for (const { reviewerId, sessionId, scope, revision } of board.sessions) {
-    const result = explicitReceipt(await run({ reviewerId, scope, revision, snapshot, pin }))
+    const result = explicitReceipt(await run({ taskId: sessionId, reviewerId, scope, revision, snapshot, pin }))
     const { runId, externalSessionId, findings } = result
-    if (result.reviewerId !== reviewerId || result.pin !== pin || result.revision !== revision ||
+    if (result.taskId !== sessionId || result.reviewerId !== reviewerId || result.pin !== pin || result.revision !== revision ||
         result.fresh !== true || result.isolated !== true || result.readOnly !== true ||
         !present(runId) || !present(externalSessionId) || runs.has(runId.trim()) ||
         sessions.has(externalSessionId.trim()) || !Array.isArray(findings)) {
@@ -36,9 +36,12 @@ export async function collect(board, snapshot, run) {
     }
     sessions.add(externalSessionId.trim())
     runs.add(runId.trim())
-    const ref = digest(runId.trim())
-    board.seal(sessionId, findings.map(({ id, text }) => ({ id, text })), ref)
-    receipts.push({ reviewerId, revision, pin, runHash: ref, sessionHash: digest(externalSessionId.trim()) })
+    const { taskId, fresh, isolated, readOnly, peerAccess, denialHash, deniedAt } = result
+    const receipt = { taskId, reviewerId, revision, pin, fresh, isolated, readOnly,
+      peerAccess, denialHash, deniedAt, runHash: digest(runId.trim()),
+      sessionHash: digest(externalSessionId.trim()) }
+    board.seal(sessionId, findings.map(({ id, text }) => ({ id, text })), receipt)
+    receipts.push(receipt)
   }
   return { receipts, reveal: board.reveal() }
 }

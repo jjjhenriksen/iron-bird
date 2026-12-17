@@ -8,7 +8,8 @@ function board() {
     scope: 'synthetic', revision: 1 })), seal: (...args) => sealed.push(args),
     reveal: () => { assert.equal(sealed.length, 2); return sealed } }
 }
-const host = ({ reviewerId, revision, pin }) => ({ reviewerId, revision, pin,
+const host = ({ taskId, reviewerId, revision, pin }) => ({ taskId, reviewerId, revision, pin,
+  peerAccess:'denied', denialHash:hash(String(reviewerId)), deniedAt:new Date().toISOString(),
   fresh: true, isolated: true, readOnly: true, externalSessionId: 'session-' + reviewerId,
   runId: 'private-' + reviewerId, findings: [{ id: reviewerId, text: 'synthetic', extra: 'private-data' }] })
 
@@ -40,5 +41,26 @@ test('require explicit host data before sealing any incomplete receipt', async (
       }), /receipt/, mode + ': ' + key)
       assert.equal(sealed, false)
     }
+  }
+})
+
+import { createCheckride } from '../packages/checkride/index.mjs'
+import { createHash } from 'node:crypto'
+const hash = text => createHash('sha256').update(text).digest('hex')
+const required = ['time','dates']
+const pinned = () => createCheckride({ schemaVersion:1, projectId:'flight', id:'check',
+  revision:1, scope:'A', reviewers:required.map(id => ({ id, kind:'agent' })) },
+  { required, pin:hash('sample') })
+const answer = req => ({ ...req, fresh:true, isolated:true, readOnly:true, findings:[],
+  externalSessionId:'synthetic-session-'+req.reviewerId, runId:'synthetic-run-'+req.reviewerId,
+  peerAccess:'denied', denialHash:hash(req.reviewerId), deniedAt:new Date().toISOString() })
+
+test('pinned Checkride accepts only task-bound peer denial evidence', async () => {
+  const result = await collect(pinned(), 'sample', answer)
+  assert.equal(result.receipts.length, 2)
+  assert.doesNotMatch(JSON.stringify(result), /synthetic-session-|synthetic-run-/)
+  for (const patch of [{ taskId:'other' }, { peerAccess:'allowed' }, { denialHash:'raw' },
+    { deniedAt:new Date(0).toISOString() }, { denialHash:hash('same') }]) {
+    await assert.rejects(collect(pinned(), 'sample', req => ({ ...answer(req), ...patch })))
   }
 })
