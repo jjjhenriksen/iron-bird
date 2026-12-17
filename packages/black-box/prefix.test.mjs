@@ -7,7 +7,7 @@ for (const [name, create] of [['memory', memoryProvider], ['sqlite', () => sqlit
     const store = create()
     t.after(() => store.close())
     const expected = []
-    for (const ids of [['b', 'a'], ['d'], ['f', 'e', 'c']]) {
+    for (const ids of [[], ['b', 'a'], [], ['d'], ['f', 'e', 'c'], []]) {
       const rows = ids.map(id => JSON.stringify({ id, text: 'fixture ' + id }))
       store.commit('bench', expected.length, rows)
       const actual = store.read('bench')
