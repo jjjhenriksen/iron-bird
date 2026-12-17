@@ -49,3 +49,11 @@ the synthetic CLI at the revision in demo/recording.json. Timing is for
 readability, not original latency. Playback compares a new execution with
 the capture before display. A mismatch requires review, not blind refresh.
 This is not a recording of live reviewer sessions.
+
+## Check the synthetic correction handoff
+
+Run `node --test integration/handoff.test.mjs` on Node 24. The fixture
+reopens the flight history and supplies synthetic direction and build
+records. Proof rechecks both outputs. A claimed pass at 405 minutes fails;
+a missing direction, changed digest or reused build ID blocks the check.
+No student action, host authentication or live rerun is demonstrated.

@@ -174,7 +174,11 @@ After a separately directed fix, invalidate affected results and rerun both
 on revision 2 (225 each, labels +1 and same day). Missing runner means
 blocked. Export linked Board events to Black Box, reopen SQLite and trace
 what changed the decision. Preserve Proof outputs by contract and revision.
-No automatic merge.
+The [synthetic handoff](../integration/handoff.mjs) links the upheld duration
+disposition (not the overturned label objection) to student direction, the
+revision 2 build and a Proof rerun. The coordinator must authenticate the
+trace, canonical actors, fresh IDs and digest separately. A fixture pass
+cannot demonstrate live independence. No automatic merge.
 
 **CR-002, no repository.** For 10.00 ± 0.05 mm, 10.04 ± 0.03 spans
 10.01–10.07: inconclusive, not defective or passed. A fresh 10.03 ± 0.01
