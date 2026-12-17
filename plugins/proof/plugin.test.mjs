@@ -78,6 +78,15 @@ test('discover and invoke standalone Proof without sibling plugins', async t => 
   const mismatch = await run({ contract, observation: { ...observation, specimenId: 'S2' } })
   assert.equal(mismatch.details.status, 'blocked')
   assert.equal(mismatch.details.interval, undefined)
+  assert.equal(mismatch.details.reason,
+    'Observation scope mismatch: specimenId. Supply a fresh inspection for S1 under drawing B.')
+  const combined = await run({ contract, observation: {
+    ...observation, specimenId: 'S2', revision: '1', designRevision: 'C', conditions: '22 C'
+  } })
+  assert.equal(combined.details.status, 'blocked')
+  assert.equal(combined.details.reason,
+    'Observation scope mismatch: revision, specimenId, designRevision, conditions. Supply a fresh inspection for S1 under drawing B.')
+  assert.doesNotMatch(content[0].text, /scope mismatch/i)
   assert.equal(mismatch.content[0].text,
     'Proof check ran. Reliance blocked: ' + mismatch.details.reason + ' No physical measurement was made.')
   assert.deepEqual(first.interval, [10.01, 10.07])

@@ -45,11 +45,10 @@ export function inspect(input, observation, previous) {
   const request = why => result(contract, 'blocked', why + ' Supply a fresh inspection for ' +
     contract.specimenId + ' under drawing ' + contract.designRevision + '.', { needsObservation: true })
   if (!observation) return request('No observation.')
-  if (observation.schemaVersion !== 1 || !nonblank(observation.id) ||
-      observation.projectId !== contract.projectId || observation.revision !== contract.revision ||
-      !identity.every(key => observation[key] === contract[key]) || observation.unit !== 'mm') {
-    return request('Scope, revision or units do not match.')
-  }
+  const mismatches = ['schemaVersion', 'projectId', 'revision', ...identity, 'unit']
+    .filter(key => observation[key] !== contract[key])
+  if (!nonblank(observation.id)) mismatches.push('id')
+  if (mismatches.length) return request('Observation scope mismatch: ' + mismatches.join(', ') + '.')
   const { source, author, recordedAt, value, expandedUncertainty } = observation
   const time = instant(recordedAt)
   if (!nonblank(source) || !nonblank(author) || !Number.isFinite(time)) {
