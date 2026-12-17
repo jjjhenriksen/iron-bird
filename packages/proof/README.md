@@ -35,3 +35,15 @@ The adapter multiplies both value and expandedUncertainty by 25.4 for
 and conversions outside the inspection range or requiring rounding to
 whole nanometres throw TypeError. Scope and provenance checks remain
 with inspect; the plugin still expects millimetres.
+
+### Supplied analysis (standalone)
+Import `evaluateAnalysis(contractJSON, reportJSON)` from `./analysis.mjs`.
+Both arguments are JSON text; see `analysis.test.mjs` for a complete pair.
+Supply a trusted v1 contract with finite inclusive maximum, method, unit,
+author, source and ordered nonempty string lists for assumptions, inputs
+and limitations. The report replaces maximum with value, contractId and
+offset-aware recordedAt, has its own id and matches all other fields exactly.
+Use JSON numbers within JavaScript Number precision. Invalid criteria throw;
+missing or mismatched evidence blocks. Only a matching value above the limit
+is rejected. Acceptance compares a reported number, not the truth of the
+assumptions, authorship or analysis. No source is opened or run.
