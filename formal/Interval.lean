@@ -24,6 +24,18 @@ theorem midpointFails :
   unfold inside
   decide +kernel
 
+-- With m = 0 and r = -1 the interval is empty. Universal inclusion
+-- holds vacuously, but the lower endpoint misses the band [2, 3].
+theorem negativeRadius :
+    (∀ x : Rat, inside (0 - (-1)) (0 + (-1)) x → inside 2 3 x) ∧
+    ¬ ((2 : Rat) ≤ 0 - (-1) ∧ 0 + (-1) ≤ 3) := by
+  unfold inside
+  constructor
+  · intro x bounds
+    grind
+  · decide +kernel
+
+#print axioms negativeRadius
 #print axioms containment
 #print axioms midpointFails
 end Inspection
