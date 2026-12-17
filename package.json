@@ -1,0 +1,12 @@
+{
+  "name": "iron-bird",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "test": "node --test",
+    "smoke": "node scripts/gate.mjs smoke",
+    "check": "npm test && npm run smoke",
+    "check:pr": "node scripts/gate.mjs pr"
+  }
+}
