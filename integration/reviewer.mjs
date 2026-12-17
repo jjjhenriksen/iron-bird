@@ -7,10 +7,10 @@ const launches = new WeakMap()
 // Trusted plugin coordinator only. Never expose handles to reviewers or
 // convert launch acknowledgments into isolation receipts. Host owns cleanup.
 export function reviewerLauncher(subagent, agentId, expectedPin, format = 'prose') {
-  if (!['prose', 'observations'].includes(format)) throw Error('Invalid reviewer format')
+  if (!['prose', 'observations', 'citations'].includes(format)) throw Error('Invalid reviewer format')
   // Only request observations for scoped numerical tasks with nonempty matches.
   // The caller must still validate the reply and check the pinned source.
-  const structured = format === 'observations'
+  const structured = format !== 'prose'
   if (typeof subagent?.run !== 'function' || !present(agentId) ||
       !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(agentId) ||
       !present(expectedPin) || !/^[a-f0-9]{64}$/.test(expectedPin)) {
@@ -28,7 +28,9 @@ export function reviewerLauncher(subagent, agentId, expectedPin, format = 'prose
       (structured ? 'Report only the requested structured evidence.\n'
         : 'Report evidence, uncertainty and recommendations only.\n') +
       JSON.stringify({ taskId, reviewerId, scope, revision, snapshot, pin }) +
-      (structured ? '\nResponse format: exactly one JSON object with keys count (integer), ' +
+      (format === 'citations' ? '\nResponse format: exactly one JSON array of [row number,y] pairs. ' +
+        'No object, totals, commentary or Markdown. After the array put the required final line.'
+        : structured ? '\nResponse format: exactly one JSON object with keys count (integer), ' +
         'matched (all matching [row number,y] pairs in increasing positive row order), ' +
         'minY and maxY (numbers). No headings, explanation or Markdown. ' +
         'After the JSON put the required final line.' : '') +
