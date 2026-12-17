@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createCheckride } from './index.mjs'
+
+const required = ['time','dates']
+const spec = {
+  schemaVersion:1, projectId:'flight', id:'CR-001', revision:1, scope:'elapsed and local dates',
+  reviewers:required.map(id => ({ id, kind:'agent' })),
+  injected:[{ id:'label', text:'Remove +1 day' }]
+}
+
+test('fresh tasks pin scope, seal once and disclose nothing before full collection', () => {
+  const b = createCheckride(spec, { required })
+  const [a,c] = b.sessions
+  assert.notEqual(a.sessionId, c.sessionId)
+  assert.notEqual(a.sessionId, createCheckride(spec, { required }).sessions[0].sessionId)
+  a.revision = 4
+  assert.equal(b.sessions[0].revision, 1)
+  const row = { id:'duration', text:'405 ≠ 225', injected:true }
+  b.seal(a.sessionId, [row], 'run1')
+  row.text = 'changed'
+  assert.throws(() => b.seal(a.sessionId, []))
+  assert.throws(() => b.seal(c.sessionId, [], 'run1'))
+  assert.throws(() => b.seal('other', []))
+  assert.doesNotMatch(JSON.stringify(b.sessions), /405|Remove/)
+  for (const read of [b.reveal,b.report,b.instructorInbox,b.beginVerification]) assert.throws(read)
+  b.seal(c.sessionId, [], 'run2')
+  const rows = b.reveal()
+  assert.equal(rows[1].payload.text, '405 ≠ 225')
+  assert.equal(rows[1].payload.injected, false)
+  rows[1].payload.text = 'changed'
+  assert.throws(b.reveal)
+  assert.throws(b.report)
+  assert.throws(() => b.verify('duration','proof','blocked','no runner'))
+  b.rebut('duration','dates','Compare offsets')
+  b.beginVerification()
+  assert.throws(() => b.rebut('duration','dates','late'))
+  assert.throws(() => b.dissent('duration','dates','early'))
+  b.verify('duration','proof','blocked','no runner')
+  b.dissent('duration','dates','Manual review possible')
+  const packet = b.report()
+  assert.deepEqual(packet.events.map(e => e.type), ['finding','finding','dissent','disposition','dissent'])
+  assert.equal(packet.events[1].payload.text, '405 ≠ 225')
+  assert.deepEqual(packet.seals.map(s => s.runId), ['run1','run2'])
+  assert.throws(() => b.dissent('duration','dates','late'))
+  packet.events.pop()
+  assert.equal(b.report().events.length, 5)
+})
