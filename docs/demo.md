@@ -22,3 +22,19 @@
    play it back and inspect before retaining privately. No publication.
 6. For each issue verify merged SHA, linked PR, checks and acceptance
    evidence on main. Keep unresolved items open. Audit #52 before #12.
+
+## Reproduce from a clean private checkout
+
+Use the merge SHA from the acceptance comment on #50. With no pending
+changes, run `git switch --detach SHA` (replace SHA), then `git rev-parse HEAD`
+and `git status --porcelain` to confirm the pin and clean tree. Check
+`node -v` (24.x), run `npm run check` and `node demo/run.mjs`.
+Run `node demo/run.mjs --jsonl` to inspect the two complete packets;
+timestamps, session UUIDs and event IDs change. Compare linked facts,
+not UUIDs across runs. Temporary SQLite stores are removed on exit.
+
+Expected: A 405 → 225 and B 225 → 225 minutes, local labels +1 and 0;
+the runner-less attempt is blocked. S1 10.01–10.07 mm is inconclusive,
+10.02–10.04 mm is accepted for that bore only. Both become stale for
+drawing C; S2 requires fresh inspection. The controlled findings do not
+count in metrics. These paths have null run IDs and no merge authority.
