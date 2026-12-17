@@ -39,8 +39,9 @@ the difference; its exit code is not a flight verdict or merge permission.
 
 ## Reproduce from a clean private checkout
 
-Use a clean, disposable private checkout. The original CLI revision from
-#50 predates playback and the correction handoff. For all local steps below,
+Keep your current source copy for CR-003. In a separate, disposable
+private checkout, reproduce the historical recording. The original CLI revision from
+#50 predates playback and the correction handoff. For playback only,
 first confirm that `git status --porcelain` prints nothing, then run:
 
     git switch --detach 393fb7a0cd4bb722438d610969be9f65ea907623
@@ -78,7 +79,9 @@ No student action, host authentication or live rerun is demonstrated.
 
 ## CR-003 | Replay the synthetic bridge without Git
 
-From the root of a source copy with Node 24, run `node demo/bridge.mjs`.
+Return to your current source copy. The historical playback revision
+does not include the bridge. From the root with Node 24, run
+`node demo/bridge.mjs`.
 No install, Git metadata, network or host required. The command creates a
 temporary SQLite history, closes it, reopens it for replay and removes it.
 A missing dissent, changed pin, swapped specimen or expired calibration
