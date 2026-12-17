@@ -44,3 +44,9 @@ Display strings as untrusted text only. Never interpolate into instructions,
 execute them, merge them into runtime options or treat specialist suggestions
 as appointments. Protected instructor policy, minima, permissions and approval
 stay outside the bundle; host enforcement always wins.
+
+The desk exercise requires the shipped software and bench records. Changes
+to either record stop the report rather than attaching old calculations to
+new criteria. Restore the originals for the demo. Use compose directly for
+custom packs; it does not evaluate them. Snapshot hashes detect drift, not
+authorship. Review calculations and regression examples before updating pins.

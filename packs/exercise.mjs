@@ -1,9 +1,20 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { compose } from './index.mjs'
 
 const load = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
 const header = {schemaVersion: 1, projectId: 'demo', id: 'lesson', revision: 1}
 const lesson = compose(header, [load('software.json'), load('bench.json'), load('external.json')])
+
+// Pin the flat JSON inputs, not whitespace or key order. The external
+// example is displayed only; neither calculation depends on it.
+function requireSnapshot(pack, expected) {
+  const canonical = JSON.stringify(pack, Object.keys(pack).sort())
+  if (createHash('sha256').update(canonical).digest('hex') !== expected)
+    throw new Error('Stale exercise: restore the original software and bench packs')
+}
+requireSnapshot(lesson.packs[0], '02bc85839d634fbd2ed48f931da556e36912da01b4446af90275ab7f6eff7c63')
+requireSnapshot(lesson.packs[1], 'ebe61cb3f5ea51c862b6291a3b7e6a801fb53b111762c4530b732d4592184ceb')
 
 // Fixed synthetic samples, not execution of a student's implementation.
 function flight(id, departure, arrival, observed) {
