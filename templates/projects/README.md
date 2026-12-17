@@ -58,3 +58,12 @@ probe orientation the supplied −123.4 mV reading describes. Reversing
 the reference changes the sign, not the original notebook record.
 If the board revision is missing, leave the layout match open.
 This is an offline review, not permission to energize a circuit.
+
+## Software: start without a repository
+
+Use software.json alone or alongside education.json. Start with a local
+API description and example inputs. For a synthetic itinerary calculator,
+ask whether equivalent UTC and offset timestamps yield the same elapsed
+minutes while preserving the original local day labels. If only the API
+is available, record source unavailable and tests not run. A later local
+archive gets its own digest. No Git URL, account or deployment is needed.

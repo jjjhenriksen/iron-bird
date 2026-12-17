@@ -329,6 +329,7 @@
     "templates/projects/index.mjs",
     "templates/projects/mechanical.json",
     "templates/projects/project.test.mjs",
+    "templates/projects/software.json",
     "templates/reviewer.md",
     "templates/specialists/catalog.test.mjs",
     "templates/specialists/engineering-education.md",

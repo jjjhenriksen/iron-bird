@@ -108,3 +108,20 @@ test('electrical keeps the measurement reference and units without equipment aut
     assert.throws(() => composeProject(rules, { ...electrical, [key]: true }), /Unexpected template field/)
   }
 })
+
+import software from './software.json' with { type: 'json' }
+
+test('software composes offline with education without granting release', () => {
+  const rules = { release: false }
+  assert.deepEqual(composeProject(rules, software).defaults, software)
+  const combined = composeProject(rules, software, education)
+  assert.deepEqual(combined, composeProject(rules, education, software))
+  const { defaults, protectedPolicy } = combined
+  assert.match(defaults.artifacts.api, /inputs, outputs/)
+  assert.match(defaults.artifacts.snapshot, /source unavailable/)
+  assert.match(defaults.evidence['test-record'], /snapshot digest/)
+  assert.equal(defaults.artifacts.journal, education.artifacts.journal)
+  assert.match(defaults.milestones['deployment-review'], /does not authorize release/)
+  assert.deepEqual(protectedPolicy, { release: false })
+  assert.throws(() => composeProject(rules, { ...software, release: true }), /Unexpected template field/)
+})
