@@ -303,6 +303,8 @@
     "skills/bridge-test-card/SKILL.md",
     "skills/bridge-test-card/review.mjs",
     "skills/bridge-test-card/review.test.mjs",
+    "skills/iron-bird-assurance/SKILL.md",
+    "skills/iron-bird-assurance/case.test.mjs",
     "skills/iron-bird-calibration/SKILL.md",
     "skills/iron-bird-calibration/calibration.test.mjs",
     "skills/iron-bird-challenge/SKILL.md",
