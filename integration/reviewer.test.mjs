@@ -49,10 +49,28 @@ const visible = { disposition: 'visible', text: 'Synthetic observation' }
 const ok = { status: 'ok', terminalReply: visible }
 const run = ({ sessionKey }) => ({ sessionKey, runId: 'review-run' })
 
+function marked(host) {
+  let ending
+  return {
+    ...host,
+    run(request) {
+      ending = request.message.split('\n').at(-1)
+      assert.match(ending, /^END-[a-f0-9-]{36}$/)
+      return host.run(request)
+    },
+    async waitForRun(request) {
+      const result = await host.waitForRun(request)
+      const reply = result.terminalReply
+      if (!reply) return result
+      return { ...result, terminalReply: { ...reply, text: reply.text + '\n' + ending } }
+    }
+  }
+}
+
 test('only the original handle retrieves private candidate text from its host', async () => {
   const calls = []
   const host = { run, waitForRun(request) { calls.push(request); return ok } }
-  const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+  const handle = await reviewerLauncher(marked(host), 'reviewer', pin)(task)
   assert.ok(Object.isFrozen(handle))
   await assert.rejects(reviewerCandidate({ ...handle }), /candidate unavailable/)
   assert.deepEqual(await reviewerCandidate(handle), { taskId: task.taskId, text: visible.text })
@@ -69,7 +87,7 @@ test('ambiguous replies never fall back to history or expose diagnostics', async
       if (!change) throw Error('private')
       return { ...ok, ...change }
     } }
-    const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+    const handle = await reviewerLauncher(marked(host), 'reviewer', pin)(task)
     await assert.rejects(reviewerCandidate(handle), { message: 'Reviewer candidate unavailable' })
   }
   assert.equal(reads, 0)
@@ -84,7 +102,7 @@ test('late candidates get at most one extra wait on the original run', async () 
         run(request) { launches++; return run(request) },
         waitForRun(request) { waits.push(request); return waits.length === 1 ? { status } : last }
       }
-      const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+      const handle = await reviewerLauncher(marked(host), 'reviewer', pin)(task)
       if (last === ok) assert.equal((await reviewerCandidate(handle)).text, visible.text)
       else await assert.rejects(reviewerCandidate(handle), /candidate unavailable/)
       assert.equal(launches, 1)
@@ -99,8 +117,32 @@ test('contradictory timeout or failure cannot be overwritten by later success', 
     { pendingError: true }, { sourceReplyDelivered: true }, { retryableTransportError: true }]) {
     let calls = 0
     const host = { run, waitForRun() { return ++calls === 1 ? { status: 'timeout', ...change } : ok } }
-    const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+    const handle = await reviewerLauncher(marked(host), 'reviewer', pin)(task)
     await assert.rejects(reviewerCandidate(handle), /candidate unavailable/)
     assert.equal(calls, 1)
   }
+})
+
+test('require one complete final line bound to this launch', async () => {
+  const ends = []
+  let text
+  const host = {
+    run(request) {
+      ends.push(request.message.split('\n').at(-1))
+      return { sessionKey: request.sessionKey, runId: String(ends.length) }
+    },
+    waitForRun() { return { ...ok, terminalReply: { ...visible, text } } }
+  }
+  const launch = reviewerLauncher(host, 'reviewer', pin)
+  await launch(task)
+  const handle = await launch(task)
+  const [peer, own] = ends
+  const body = 'x'.repeat(4090)
+  const full = body + '\r\n' + own
+  for (text of [body, full.slice(0, 4096), body + '\n' + peer, own, full + '\n' + own,
+    full + '\nmore', body + own]) {
+    await assert.rejects(reviewerCandidate(handle), /candidate unavailable/)
+  }
+  text = full + '\n'
+  assert.equal((await reviewerCandidate(handle)).text, body)
 })
