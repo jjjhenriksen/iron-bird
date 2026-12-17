@@ -15,6 +15,13 @@
 (assert permitted)
 (check-sat)
 (pop)
+; Independence alone must not grant release authority.
+(push)
+(assert independent)
+(assert (not authorized))
+(assert permitted)
+(check-sat)
+(pop)
 ; Two role assignments resolve to one principal.
 (assert (= (principal designer) (principal releaser)))
 (push)

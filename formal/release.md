@@ -1,7 +1,8 @@
 # Release separation for one work item
 
-Run `z3 formal/release.smt2` with Z3 4.15.3. Expected: sat, unsat, sat.
-An otherwise authorized independent releaser is possible. A designer
+Run `z3 formal/release.smt2` with Z3 4.15.3. Expected: sat, unsat, unsat, sat.
+An otherwise authorized independent releaser is possible. An independent
+actor without authorization cannot release. A designer
 cannot release the same work under another actor ID if both resolve to
 one principal. Drop only the principal comparison and the last witness
 has distinct actors, equal principals, rolesOnly true and permitted false.
@@ -11,7 +12,7 @@ correct design attribution for one fixed item. Other release requirements
 are abstracted as authorized. An incomplete or dishonest directory is
 outside the model.
 
-At b9ef738 packages/checkride/duties.mjs preflightDuties resolves design,
+At cd95a38 packages/checkride/duties.mjs preflightDuties resolves design,
 safety and verification through a trusted map and checks pairwise uniqueness.
 Run `node --test packages/checkride/duties.test.mjs` for analogous alias
 tests. This is not a release role or a grant of authority. The release
