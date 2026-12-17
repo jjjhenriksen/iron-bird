@@ -208,3 +208,27 @@ Record package digest, host/SDK versions, command and sanitized observations.
 Label harness results separately from actual host discovery, invocation,
 session isolation and restart. Require the latter where claimed; never infer
 them from fixtures or change a live Gateway to satisfy this document.
+
+## Deployment authorization
+
+**Private demo: blocked.** No deployment is authorized. A merge, passing
+checks or a review recommendation cannot authorize a host change.
+
+Before any future deployment, keep a private decision record:
+
+- **Decision owner:** the project owner must explicitly approve the action.
+  Record the dated approval reference, its expiry and the authorized operator.
+  Obtain separate permission from the target administrator if different.
+- **Target:** identify the exact environment, host, operation, data scope
+  and permissions. Pin the source commit and artifact SHA-256.
+- **Evidence:** link the matching build, acceptance results, unresolved risks,
+  rollback plan and responsible operator. Separate synthetic observations
+  from actual host evidence. Keep credentials out of the record.
+
+No approval, incomplete evidence, expired or revoked permission, a different target
+or a changed artifact means **blocked**. Return to the owner for a fresh decision.
+Deployment permission never implies publication or a license change.
+
+Example: all tests pass for synthetic build A on a local fixture. The owner
+has not approved installing A on staging. Record **blocked** and stop before
+installation. Approval for staging would not cover production.

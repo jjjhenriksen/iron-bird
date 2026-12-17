@@ -129,6 +129,8 @@ A [Proof](../plugins/proof/README.md) | Proof [#81](https://github.com/jjjhenrik
 A [Review Board](../plugins/review-board/README.md): planning | Integration [#83](https://github.com/jjjhenriksen/iron-bird/issues/83) | `node --test plugins/review-board/plan.test.mjs` returns assignments under a pinned policy. By default only planning registers. A plan starts no sessions and cannot authorize a challenge.
 A Review Board: challenge | Checkride [#82](https://github.com/jjjhenriksen/iron-bird/issues/82) | The same test exercises [PR #115](https://github.com/jjjhenriksen/iron-bird/pull/115). Both host authentication and authorized resolution of the original active board are required. During examination after reveal, expect a dispute event ID, not a disposition or fix rights. A wrong pin must fail.
 
+[Deployment authorization](plugin-architecture.md#deployment-authorization) ([#105](https://github.com/jjjhenriksen/iron-bird/issues/105)) is documented. Deployment remains blocked.
+
 ### Product and release backlog
 
 The following are **open acceptance checks**, not delivered features.
@@ -138,7 +140,6 @@ planning; release decisions confer no authority. See each issue for exclusions.
 Source | Horizon | Lead and issue | Outcome | Acceptance check
 ---|---|---|---|---
 O7 | Product | Black Box [#99](https://github.com/jjjhenriksen/iron-bird/issues/99) | Bind five-stage promotion to independent host evidence | Simulate a checklist candidate with authenticated stage references; deny self-approval, altered criteria and policy changes without applying anything.
-Open | Release | Coordinator [#105](https://github.com/jjjhenriksen/iron-bird/issues/105) | Document the deployment authorization boundary | Record required decision owner, target and evidence; absent authorization must leave deployment blocked. Do not deploy.
 Open | Release | Coordinator [#106](https://github.com/jjjhenriksen/iron-bird/issues/106) | Review distribution rights before Apache adoption | Inventory component rights and unresolved notices; missing clearance blocks adoption. No license changes or publication.
 
 Before release, reconcile the live evidence in [#33](https://github.com/jjjhenriksen/iron-bird/issues/33), [#45](https://github.com/jjjhenriksen/iron-bird/issues/45), [#46](https://github.com/jjjhenriksen/iron-bird/issues/46) and [#49](https://github.com/jjjhenriksen/iron-bird/issues/49) with
