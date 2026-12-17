@@ -1,0 +1,33 @@
+# Iron Bird agent contract
+
+Read CONTRIBUTING.md before changing this repository. These rules apply to
+every workstream, including automation and documentation. They constrain
+existing authority; they do not grant permission to merge, deploy or publish.
+
+## Before editing
+- Confirm the private remote, branch, current main, write scope and clean
+  worktree. Do not overwrite another lane. Check for an existing owner and PR.
+- Pick one open demo leaf. Record the expected observation and the check
+  that would falsify it. File missing issues before work. If there are two
+  independently useful outcomes, split the issue and use separate branches.
+- Use synthetic inputs. Never put live student records, credentials, private
+  transcripts or unredacted runtime identifiers in evidence.
+
+## During review
+- One independently testable and revertible outcome per PR. Keep its tests
+  and necessary docs together. Stop on unrelated defects; file them separately.
+- Use the repository templates. Never reduce tests, change acceptance criteria,
+  grant permissions or edit the gate to make your own result green.
+- Run focused checks, npm run check and npm run check:pr -- NUMBER. Review
+  every hunk against the issue on the current base. Missing access, stale
+  results, conflicts or unknown checks block merge. Report why; never bypass.
+- Do not confuse the product with its development process. Checkride reviewers
+  recommend only; students direct fixes and personally merge their work.
+  Only explicitly authorized Iron Bird development PRs may be agent-merged.
+
+## After merge
+Fetch main, verify the exact merged change in a clean checkout, then post the
+per-criterion receipt in CONTRIBUTING.md. Never bulk-close from a test count.
+Keep missing live evidence open even if fixtures pass. Reopen unsupported
+closures with the missing observation and next check. Notify Integration of
+verified results. Close parents only after a separate dependency audit.

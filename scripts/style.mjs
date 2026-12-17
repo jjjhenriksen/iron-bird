@@ -36,3 +36,19 @@ export function prStyle({title, body}) {
   if (!links.length) throw Error('Expected visible Related: #N')
   return links
 }
+
+export function atomicPR(pr) {
+  const ids = prStyle(pr)
+  const text = pr.title + '\n' + pr.body
+  if (ids.length !== 1 || [...text.matchAll(/#\d+|\/issues\/\d+/g)].length !== 1 ||
+      /\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s*:?\s+(?:\S+\/\S+)?#\d+/i.test(text))
+    throw Error('Use exactly one Related: #N; no other targets or auto-close')
+  return ids
+}
+
+export function leafIssue(issue) {
+  if (issue.state !== 'open' || issue.sub_issues_summary?.total !== 0 ||
+      issue.milestone?.number !== 1)
+    throw Error('Expected an open Iron Bird demo leaf with verified child count')
+  issueStyle(issue)
+}
