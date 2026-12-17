@@ -9,6 +9,24 @@ const spec = {
   injected:[{ id:'label', text:'Remove +1 day' }]
 }
 
+function assertAssignmentsOnly(tasks, ids) {
+  const { schemaVersion, projectId, revision, scope, id:checkrideId } = spec
+  assert.deepEqual(tasks, ids.map((sessionId, i) => ({
+    schemaVersion, projectId, revision, scope, checkrideId,
+    id:sessionId, sessionId, reviewerId:required[i]
+  })))
+}
+
+test('opaque UUID digits are harmless but extra or overwritten task data is not', () => {
+  const [task] = createCheckride(spec, { required }).sessions
+  const id = '00000405-0000-4000-8000-000000000000'
+  const clean = { ...task, id, sessionId:id }
+  assertAssignmentsOnly([clean], [id])
+  for (const leak of [{ findings:spec.injected }, { scope:'405 ≠ 225' }, { id:'Remove +1 day' }]) {
+    assert.throws(() => assertAssignmentsOnly([{ ...clean, ...leak }], [id]), assert.AssertionError)
+  }
+})
+
 test('fresh tasks pin scope, seal once and disclose nothing before full collection', () => {
   const b = createCheckride(spec, { required })
   const [a,c] = b.sessions
@@ -22,7 +40,7 @@ test('fresh tasks pin scope, seal once and disclose nothing before full collecti
   assert.throws(() => b.seal(a.sessionId, []))
   assert.throws(() => b.seal(c.sessionId, [], 'run1'))
   assert.throws(() => b.seal('other', []))
-  assert.doesNotMatch(JSON.stringify(b.sessions), /405|Remove/)
+  assertAssignmentsOnly(b.sessions, [a.sessionId, c.sessionId])
   for (const read of [b.reveal,b.report,b.instructorInbox,b.beginVerification]) assert.throws(read)
   b.seal(c.sessionId, [], 'run2')
   const rows = b.reveal()
