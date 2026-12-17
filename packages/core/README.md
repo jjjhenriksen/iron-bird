@@ -109,3 +109,13 @@ history; upstream and downstream show individual links even before a run.
 dangling lists incomplete paths ending at results. covered requires at least
 one fully active path; gaps lists active criteria without one. A failing check
 can have evidence: coverage is not acceptance. See requirements.test.mjs.
+
+### Designed versus as-built parts
+
+Use compareBom(designed, asBuilt) in bom.mjs for two lists from the same
+assembly. Each position is unique per list. Supply position, partId and
+revision as nonblank trimmed strings and quantity as a positive safe integer.
+Omit absent rows. Results are sorted by position with both records (null
+when absent). A moved part appears as an omission and an extra. A substitution
+can also change the revision label or count. An empty diff means these fields
+agree, not that anyone inspected or approved the assembly.
