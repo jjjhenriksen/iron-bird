@@ -31,7 +31,7 @@ test('unresolved escalation shows only structured summaries; resolution removes 
   const { board:b, stamps } = flightBoard()
   const record = { schemaVersion:1, id:'A', projectId:'flight', revision:1, transcript:'restricted' }
   const eid = b.evidence('label','student',stamps,record)
-  b.verify('label','proof','inconclusive','Check source')
+  b.verify('label','proof','inconclusive','Check source',[],{ nextEvidence:'Confirm local dates' })
   assert.deepEqual(b.instructorInbox(), [])
   b.escalate('label','student','Please review', { conversation:'restricted' })
   const [item] = b.instructorInbox()

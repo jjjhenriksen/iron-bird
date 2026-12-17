@@ -26,11 +26,16 @@ give reviewers write tools. No implementation or merge operation is exposed.
 2. reveal() after all seals. challenge(findingId, actor, text) or
    rebut(findingId, reviewerId, text), then beginVerification().
 3. evidence(findingId, actor, text, optionalV1Record) returns a link ID.
-   verify(findingId, independentActor, outcome, rationale, evidenceIds)
+   verify(findingId, independentActor, outcome, rationale, evidenceIds, limits)
    records a supplied judgment, not automatic truth. Host checks relevance,
    conditions and provenance. Only upheld and overturned resolve a finding;
    both require linked evidence. For unknown, stale, disputed, inconclusive,
-   blocked or conditionally accepted explain missing evidence or conditions.
+   blocked or conditionally accepted, supply a nonblank rationale and
+   limits such as { nextEvidence:'Obtain dated arrival record' }. Conditional
+   acceptance also requires nonblank limits.conditions and linked evidence.
+   Use approved summary strings: the latest unresolved reason, nextEvidence
+   and any conditions appear in conclusions and escalated inbox items.
+   Before a judgment, unknown/disputed describe workflow state only.
    dissent(findingId, reviewerId, text) preserves disagreement after a decision.
 4. escalate(findingId, actor, text) forwards an unresolved challenge to
    instructorInbox(). Only pass approved summaries as text; no raw chats.
