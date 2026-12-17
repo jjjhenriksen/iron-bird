@@ -149,3 +149,23 @@ test('reject missing, forward, stale or unrelated assurance links', () => {
   for (const key of ['previousRevision', 'evidenceRevision'])
     assert.throws(() => decodeManifest(json.replace('"' + key + '":1', '"' + key + '":1.0000000000000001')), TypeError)
 })
+
+test('a three-claim loop cannot replace an independent inspection dependency', () => {
+  const claims = ['A','B','C'].map(id => ({ ...bench.claims[0], id, statement:id }))
+  const edge = (fromId, toId) => ({
+    ...record(fromId + '-' + toId), fromId, toId, fromRevision:1, toRevision:1
+  })
+  const chain = {
+    ...bench, claims,
+    evidence:[{ ...bench.evidence[0], claimId:'C' }],
+    dependencies:[edge('A','B'), edge('B','C'), edge('C','inspection')]
+  }
+  assert.deepEqual(decodeManifest(encodeManifest(chain)), chain)
+  const back = edge('C','A')
+  const inspection = edge('C','inspection')
+  for (const exits of [[back], [inspection, back], [back, inspection]]) {
+    const loop = { ...chain, dependencies:[edge('A','B'), edge('B','C'), ...exits] }
+    assert.throws(() => validateManifest(loop), /dependency cycle/)
+    assert.throws(() => decodeManifest(JSON.stringify(loop)), /dependency cycle/)
+  }
+})
