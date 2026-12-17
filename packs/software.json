@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1, "id": "software", "projectId": "demo", "revision": 1,
+  "term": "Elapsed minutes",
+  "milestone": "Before accepting an itinerary calculation change",
+  "criterion": "Subtract instants, but compare supplied local dates for day labels.",
+  "evidence": "Pinned output before and after for offset and UTC cases; retain offsets and runner identity.",
+  "specialist": "Time representation reviewer",
+  "why": "A change in notation cannot change duration; a local midnight can change the displayed day."
+}

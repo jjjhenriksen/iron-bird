@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1, "id": "bench", "projectId": "demo", "revision": 1,
+  "term": "Dimension conformity",
+  "milestone": "Inspect each as-built specimen after a drawing or process change",
+  "criterion": "Drawing B: 10.00 ± 0.05 mm. Accept a contained interval, reject a disjoint one; overlap alone is inconclusive.",
+  "evidence": "Specimen, drawing, as-built configuration, conditions, method, reading and expanded uncertainty in mm.",
+  "specialist": "Metrology reviewer",
+  "why": "A point inside tolerance can hide plausible values beyond the limit. One dimension cannot establish batch fitness."
+}
