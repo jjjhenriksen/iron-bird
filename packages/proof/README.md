@@ -70,3 +70,16 @@ run ID, hash the reviewed implementation and authorize the check. Proof compares
 those pins and the complete contract, then scores the ordered outputs itself.
 It neither executes external code nor authenticates a receipt. Retain the run
 with its result and invalidate on revision changes.
+
+## Browser acceptance: CR-001 A
+
+Use browserCase(projectId, revision) in browser.mjs. In an authorized browser
+load the reviewed build at 1280 × 720 CSS pixels, enter the supplied departure
+and arrival, submit and read the visible arrival-day label. Expect "+1 day".
+The trusted adapter must verify build identity and actual execution, retain
+the trace and pin its JSON extract by SHA-256 and fresh run ID. See
+browser.test.mjs for the extract shape. Pass that exact UTF-8 string to
+checkBrowser with the separate review. Missing execution or untrusted evidence
+blocks the check; observed wrong text fails. A function result cannot substitute.
+The tests exercise the comparator with synthetic records only. They neither
+launch a browser nor authenticate the adapter. Live acceptance remains open.
