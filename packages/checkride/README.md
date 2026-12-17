@@ -59,7 +59,9 @@ to seal for each pinned task, from the host only:
 Hash trimmed host run and external session IDs and the task-specific peer
 read denial audit record separately (lowercase SHA-256 hex, unique per field
 within the board). Use the same clock for board and denial: deniedAt is UTC
-ISO with milliseconds, from board creation through seal inclusive. Retain
+ISO with milliseconds. The board checks creation through seal inclusive;
+the integration bridge also rejects denials before that reviewer's run
+callback is invoked. Dispatch and seal timestamps are both valid. Retain
 sanitized audit evidence binding the actual denial to this task and session.
 The board checks references before collecting findings. "host-receipts" means
 structural validation only: the host must authenticate records, prevent reuse

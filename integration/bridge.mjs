@@ -26,6 +26,7 @@ export async function collect(board, snapshot, run) {
   const sessions = new Set()
   const runs = new Set()
   for (const { reviewerId, sessionId, scope, revision } of board.sessions) {
+    const dispatchedAt = Date.now()
     const result = explicitReceipt(await run({ taskId: sessionId, reviewerId, scope, revision, snapshot, pin }))
     const { runId, externalSessionId, findings } = result
     if (result.taskId !== sessionId || result.reviewerId !== reviewerId || result.pin !== pin || result.revision !== revision ||
@@ -37,6 +38,9 @@ export async function collect(board, snapshot, run) {
     sessions.add(externalSessionId.trim())
     runs.add(runId.trim())
     const { taskId, fresh, isolated, readOnly, peerAccess, denialHash, deniedAt } = result
+    if (typeof deniedAt !== 'string' || !(Date.parse(deniedAt) >= dispatchedAt)) {
+      throw Error('denial outside reviewer dispatch window')
+    }
     const receipt = { taskId, reviewerId, revision, pin, fresh, isolated, readOnly,
       peerAccess, denialHash, deniedAt, runHash: digest(runId.trim()),
       sessionHash: digest(externalSessionId.trim()) }
