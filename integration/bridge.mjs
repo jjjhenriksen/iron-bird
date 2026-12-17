@@ -1,3 +1,4 @@
+import { validateReceipt } from '../packages/checkride/index.mjs'
 import { createHash } from 'node:crypto'
 import { openBlackBox } from '../packages/black-box/index.mjs'
 import { validateEnvelope } from '../packages/core/index.mjs'
@@ -22,10 +23,11 @@ function explicitReceipt(raw) {
 export async function collect(board, snapshot, run) {
   if (typeof run !== 'function' || !present(snapshot) || !snapshot.isWellFormed()) throw Error('Missing host or snapshot')
   const pin = digest(snapshot)
-  const receipts = []
+  const pending = []
   const sessions = new Set()
   const runs = new Set()
-  for (const { reviewerId, sessionId, scope, revision } of board.sessions) {
+  for (const task of board.sessions) {
+    const { reviewerId, sessionId, scope, revision } = task
     const dispatchedAt = Date.now()
     const result = explicitReceipt(await run({ taskId: sessionId, reviewerId, scope, revision, snapshot, pin }))
     const { runId, externalSessionId, findings } = result
@@ -44,9 +46,13 @@ export async function collect(board, snapshot, run) {
     const receipt = { taskId, reviewerId, revision, pin, fresh, isolated, readOnly,
       peerAccess, denialHash, deniedAt, runHash: digest(runId.trim()),
       sessionHash: digest(externalSessionId.trim()) }
-    board.seal(sessionId, findings.map(({ id, text }) => ({ id, text })), receipt)
-    receipts.push(receipt)
+    validateReceipt(receipt, task, pin, dispatchedAt, Date.now(), pending)
+    pending.push({ sessionId, rows:findings.map(({ id, text }) => ({ id, text })), receipt })
   }
+  // No board mutation until every isolation receipt passes. Checkride
+  // still validates at seal time; finding validation is not transactional.
+  for (const { sessionId, rows, receipt } of pending) board.seal(sessionId, rows, receipt)
+  const receipts = pending.map(entry => entry.receipt)
   return { receipts, reveal: board.reveal() }
 }
 

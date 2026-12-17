@@ -135,3 +135,28 @@ test('bridge refuses lossy UTF-8 snapshots before dispatch', async () => {
   assert.equal(calls, 0)
   await collect(board(), '\ufffd\ud83d\ude80', host)
 })
+
+test('no first seal until every isolation receipt passes', async () => {
+  for (const fault of [{ peerAccess:'allowed' }, { denialHash:hash('time') },
+    { denialHash:'bad' }, { deniedAt:'2099-01-01T00:00:00.000Z' }, null, {}]) {
+    const board = pinned()
+    const order = []
+    const tracked = { ...board, seal(...args) {
+      order.push('seal')
+      board.seal(...args)
+    } }
+    const attempt = collect(tracked, 'sample', task => {
+      order.push(task.reviewerId)
+      if (task.reviewerId === 'time') return answer(task)
+      if (!fault) throw Error('runner unavailable')
+      return { ...answer(task), ...fault }
+    })
+    if (fault && !Object.keys(fault).length) {
+      await attempt
+      assert.deepEqual(order, ['time','dates','seal','seal'])
+    } else {
+      await assert.rejects(attempt)
+      assert.deepEqual(order, ['time','dates'])
+    }
+  }
+})
