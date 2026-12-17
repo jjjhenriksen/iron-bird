@@ -29,3 +29,15 @@ test('reject malformed limits and identities before admission', () => {
   }
   assert.equal(acquire('bench', 'a').status, 'admitted')
 })
+
+test('a stale completion cannot remove a recreated tenant', () => {
+  const acquire = reviewerSlots(1)
+  const old = acquire('bench', 'a')
+  assert.equal(old.complete(), true)
+  const replacement = acquire('bench', 'a')
+  assert.equal(replacement.status, 'admitted')
+  assert.equal(old.complete(), false)
+  assert.equal(acquire('bench', 'b').status, 'deferred')
+  assert.equal(replacement.complete(), true)
+  assert.equal(acquire('bench', 'b').status, 'admitted')
+})
