@@ -83,3 +83,12 @@ checkBrowser with the separate review. Missing execution or untrusted evidence
 blocks the check; observed wrong text fails. A function result cannot substitute.
 The tests exercise the comparator with synthetic records only. They neither
 launch a browser nor authenticate the adapter. Live acceptance remains open.
+
+### One-sided force readings
+
+Import `assessForceBound` from `./censored.mjs`. For example,
+`assessForceBound({ relation:'>=', newtons:20 }, { minimumN:19, maximumN:21 })`
+accepts the minimum but leaves the maximum inconclusive: the force might
+be 22 N. Supply inclusive bounds (`>=` or `<=`) in whole newtons only.
+The caller must establish the bound; saturation alone does not establish
+a calibrated limit. There is no overall verdict.
