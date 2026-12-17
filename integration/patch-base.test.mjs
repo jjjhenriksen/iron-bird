@@ -26,3 +26,12 @@ test('a stale, missing or repeated second target leaves no partial changes', () 
     assert.equal(files.duration, 'local')
   }
 })
+
+test('matching invalid revisions do not establish a patch base', () => {
+  for (const revision of [undefined, null, '', '  ', 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => dryRunPatch({ ...base, revision },
+      { ...patch, baseRevision: revision }), /base mismatch/)
+  }
+  assert.equal(dryRunPatch({ ...base, revision: 1 },
+    { ...patch, baseRevision: 1 }).duration, 'instant')
+})
