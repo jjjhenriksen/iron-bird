@@ -135,3 +135,21 @@ export async function checkMarkerRequests(host, agentId) {
   }
   return checkReviewerHistory(pair)
 }
+
+// Trusted coordinator only. Counts supplied events, not distinct model calls.
+export function checkReviewerInputs(handle, events) {
+  try {
+    const { ending } = launches.get(handle)
+    if (!Array.isArray(events) || events.length === 0) throw Error()
+    for (const event of events) {
+      if (event.sessionKey !== handle.sessionKey || event.runId !== handle.runId ||
+          typeof event.prompt !== 'string' || !event.prompt.split(/\r?\n/).includes(ending) ||
+          !Object.hasOwn(event, 'tools') || !Array.isArray(event.tools) || event.tools.length !== 0) {
+        throw Error()
+      }
+    }
+    return { inputEvents: events.length, listedTools: 0 }
+  } catch {
+    throw Error('Reviewer input evidence unconfirmed')
+  }
+}
