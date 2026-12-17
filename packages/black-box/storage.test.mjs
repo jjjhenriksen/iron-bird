@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -121,3 +123,58 @@ for (const mode of ['SQLite file', 'SQLite memory', 'memoryProvider']) {
     } finally { reopened.close() }
   })
 }
+
+for (const create of [memoryProvider, () => sqliteProvider(':memory:')]) {
+  test((create.name || 'sqlite') + ': retry only identical imported events', t => {
+    const box = openBlackBox({ provider:create() })
+    t.after(() => box.close())
+    const retry = (...events) => box.importOnceJSON(JSON.stringify(events))
+    const a = decision('a')
+    const b = decision('b')
+    const changed = { ...a, payload:{ ...a.payload, text:'Changed' } }
+    assert.throws(() => retry(a, changed), /Duplicate event/)
+    assert.deepEqual(box.replay('bench'), [])
+    assert.equal(retry(a, a), 1)
+    assert.equal(retry(a), 0)
+    assert.equal(retry(Object.fromEntries(Object.entries(a).reverse())), 0)
+    assert.throws(() => box.importJSON(JSON.stringify([a])), /Duplicate event/)
+    assert.throws(() => retry(b, changed), /Duplicate event/)
+    assert.throws(() => retry(b, { ...a, source:'Other' }), /Duplicate event/)
+    assert.deepEqual(box.replay('bench'), [a])
+    assert.equal(retry(a, b), 1)
+    assert.deepEqual(box.replay('bench'), [a,b])
+  })
+}
+
+test('SQLite retry after lost acknowledgement preserves linked events across reopen', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'black-box-retry-'))
+  t.after(() => rmSync(dir, { recursive:true, force:true }))
+  const path = join(dir, 'history.db')
+  const provider = sqliteProvider(path)
+  const writer = openBlackBox({ provider: {
+    ...provider,
+    commit(...args) {
+      provider.commit(...args)
+      throw new Error('lost acknowledgement')
+    },
+  } })
+  const finding = { ...decision('f'), type:'finding', payload:{ text:'Gap', injected:false } }
+  const evidence = { ...decision('e'), type:'evidence', payload:{ text:'Reading', findingId:'f' } }
+  const batch = JSON.stringify([finding, evidence])
+  try {
+    assert.throws(() => writer.importOnceJSON(batch), /lost acknowledgement/)
+  } finally { writer.close() }
+
+  const retry = openBlackBox({ path })
+  try {
+    assert.equal(retry.importOnceJSON(batch), 0)
+    const changed = { ...evidence, payload:{ ...evidence.payload, text:'Different' } }
+    assert.throws(() => retry.importOnceJSON(JSON.stringify([decision('new'), changed])), /Duplicate event/)
+  } finally { retry.close() }
+
+  const reopened = openBlackBox({ path })
+  try {
+    assert.equal(reopened.exportJSON('bench'), batch)
+    assert.deepEqual(reopened.trace('bench', 'f').events, [finding, evidence])
+  } finally { reopened.close() }
+})
