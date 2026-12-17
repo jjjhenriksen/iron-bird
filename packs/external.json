@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1, "id": "example-lab", "projectId": "demo", "revision": "A",
+  "term": "Display readability",
+  "milestone": "Prototype validation",
+  "criterion": "Can an observer identify the displayed unit at one metre without prompting?",
+  "evidence": "Synthetic observation log including distance, lighting and transcription",
+  "specialist": "Human factors reviewer",
+  "why": "A correct value is not useful if its unit is misread."
+}
