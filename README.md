@@ -5,7 +5,18 @@ An agentic engineering environment for OpenClaw with assurance at its core.
 Built to teach engineering judgment: when a reviewer is wrong, a learner should
 be able to demonstrate why, challenge the finding and reconstruct the decision.
 
-**Status: requirements baseline, not installable software.**
+**Private prototype. Synthetic demonstrations, not live reviewer evidence.**
+
+Use Node 24. No install or credentials needed for these commands:
+
+    npm run check
+    node demo/run.mjs
+    node demo/run.mjs --jsonl
+
+The first command checks packages independently and together. The demo
+reopens temporary SQLite logs and prints linked decisions. JSON Lines
+retains both packets with original observations and event exports.
+See the [private reproduction guide](docs/demo.md).
 
 - [Product requirements](REQUIREMENTS.md) — agreed scope and boundaries.
 - [Component design and CR-002](architecture-proposal.md) — proposed architecture and physical inspection scenario.
