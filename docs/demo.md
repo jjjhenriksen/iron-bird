@@ -75,3 +75,27 @@ reopens the flight history and supplies synthetic direction and build
 records. Proof rechecks both outputs. A claimed pass at 405 minutes fails;
 a missing direction, changed digest or reused build ID blocks the check.
 No student action, host authentication or live rerun is demonstrated.
+
+## CR-003 | Replay the synthetic bridge without Git
+
+From the root of a source copy with Node 24, run `node demo/bridge.mjs`.
+No install, Git metadata, network or host required. The command creates a
+temporary SQLite history, closes it, reopens it for replay and removes it.
+A missing dissent, changed pin, swapped specimen or expired calibration
+stops the replay rather than producing a success summary.
+
+On December 16, 2026 (UTC), the noon Black Box decision
+`stick-bridge/A/truss-selection` prefers Warren over Pratt. Checkride's
+student direction links that forecast to Proof's distinct
+`synthetic-stick-bridge/1`, specimen A, glue-1, cured. Checkride event
+timestamps reflect replay time, not observation time. FMEA F1's adhesive X
+and unknown cure are hypothetical, not A's as-built record. The plan grants
+no authority; the disputed finding and dissent remain visible.
+
+The separate 14:00 synthetic observation uses the Proof comparison example:
+417 g (treated as an exact fixture value), at least 20 kg for 60 s, no
+receipt. The 1,200-cent estimate cannot fill that gap. At 15:00 glue-2
+makes reliance on A's load stale for B without changing A. For this example
+only, assume fixture revision 1 is calibrated from 10:00 until midnight
+UTC (exclusive); this is not a calibration certificate. Neither an ultimate
+capacity, a verified joint control, a physical run nor a release follows.
