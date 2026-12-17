@@ -86,6 +86,7 @@ O4 | Checkride [#37](https://github.com/jjjhenriksen/iron-bird/issues/37) | Part
 O5, A Black Box | Black Box [#20](https://github.com/jjjhenriksen/iron-bird/issues/20) [#21](https://github.com/jjjhenriksen/iron-bird/issues/21) [#22](https://github.com/jjjhenriksen/iron-bird/issues/22) [#23](https://github.com/jjjhenriksen/iron-bird/issues/23) | Local · black-box/smoke.mjs, storage.test.mjs and review.test.mjs in that package | Append a human decision with alternatives and rationale; compare SQLite default and memory capabilities, restart SQLite, replay overturned history, reject duplicate imports.
 O6, A Proof | Proof [#26](https://github.com/jjjhenriksen/iron-bird/issues/26) [#27](https://github.com/jjjhenriksen/iron-bird/issues/27) [#28](https://github.com/jjjhenriksen/iron-bird/issues/28) [#29](https://github.com/jjjhenriksen/iron-bird/issues/29) [#30](https://github.com/jjjhenriksen/iron-bird/issues/30) [#31](https://github.com/jjjhenriksen/iron-bird/issues/31) | Partial · proof/flight.test.mjs and proof/inspection.test.mjs | Show direct dependencies, invalidate changed pins, rerun only authorized automated checks; request new physical observations. Check source, author, time, units and revision.
 O7 | Black Box [#24](https://github.com/jjjhenriksen/iron-bird/issues/24) [#25](https://github.com/jjjhenriksen/iron-bird/issues/25) | Partial · black-box/review.test.mjs and black-box/promotion.test.mjs | Exclude injected findings from reviewer performance. Observe → propose → trial → verify → promote needs independent evidence; policy, evaluation and permissions are protected. Eligibility is advisory.
+O7 | Black Box [#99](https://github.com/jjjhenriksen/iron-bird/issues/99) | Local · black-box/evidence.test.mjs | Simulated signed stage references reject changed pins and alias self-approval. Live identity and approval remain unverified; nothing applied.
 O8 | Integration [#48](https://github.com/jjjhenriksen/iron-bird/issues/48) [#49](https://github.com/jjjhenriksen/iron-bird/issues/49) | Partial · demo/self-review.json | Inspect synthetic self-review limits. Do not substitute it for PantherClaw dogfooding.
 Demo audit | Integration [#50](https://github.com/jjjhenriksen/iron-bird/issues/50) [#51](https://github.com/jjjhenriksen/iron-bird/issues/51) [#52](https://github.com/jjjhenriksen/iron-bird/issues/52) [#79](https://github.com/jjjhenriksen/iron-bird/issues/79) | Partial · docs/demo.md and demo/playback.mjs | Reproduce and compare private CLI playback with `node demo/playback.mjs --check`. Audit each closure separately; final audit stays open pending live evidence.
 
@@ -133,15 +134,7 @@ A Review Board: challenge | Checkride [#82](https://github.com/jjjhenriksen/iron
 
 [Distribution rights inventory](rights-review.md) ([#106](https://github.com/jjjhenriksen/iron-bird/issues/106)) records unresolved permissions and notices. Apache-2.0 adoption remains blocked.
 
-### Product and release backlog
-
-The following are **open acceptance checks**, not delivered features.
-Product work needs separate
-planning; release decisions confer no authority. See each issue for exclusions.
-
-Source | Horizon | Lead and issue | Outcome | Acceptance check
----|---|---|---|---
-O7 | Product | Black Box [#99](https://github.com/jjjhenriksen/iron-bird/issues/99) | Bind five-stage promotion to independent host evidence | Simulate a checklist candidate with authenticated stage references; deny self-approval, altered criteria and policy changes without applying anything.
+### Remaining live evidence and release decisions
 
 Before release, reconcile the live evidence in [#33](https://github.com/jjjhenriksen/iron-bird/issues/33), [#45](https://github.com/jjjhenriksen/iron-bird/issues/45), [#46](https://github.com/jjjhenriksen/iron-bird/issues/46) and [#49](https://github.com/jjjhenriksen/iron-bird/issues/49) with
 the audit in [#52](https://github.com/jjjhenriksen/iron-bird/issues/52). Even successful dogfooding cannot authorize deployment
