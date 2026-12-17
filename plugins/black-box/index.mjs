@@ -16,8 +16,11 @@ const tool = {
   async execute(_callId, args) {
     const { projectId, events } = args ?? {}
     if (typeof projectId !== 'string' || !projectId.trim() || Object.keys(args).length !== 2
-      || !Array.isArray(events) || !events.length || !events.every(e => e?.projectId === projectId)) {
+      || !Array.isArray(events) || !events.length) {
       throw new TypeError('Expected projectId and a nonempty history for that project only')
+    }
+    if (!events.every(e => e?.projectId === projectId)) {
+      throw new TypeError('Replay rejected: a supplied event does not match the requested project. Stored history was not checked.')
     }
     const json = JSON.stringify(events)
     if (!isDeepStrictEqual(events, JSON.parse(json))) throw new TypeError('Expected lossless JSON')

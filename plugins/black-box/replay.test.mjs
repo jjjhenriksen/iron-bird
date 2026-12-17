@@ -70,7 +70,14 @@ async function invoke() {
   const result = await run({ projectId, events })
   assert.deepEqual(result.details, { projectId, events, archived: false })
   assert.match(result.content[0].text, /not archived/)
-  for (const bad of [[], [foreign], [a, foreign], [a, a], [a, { ...b, schemaVersion: 2 }],
+  for (const batch of [[foreign], [a, foreign]]) {
+    await assert.rejects(run({ projectId, events: batch }), {
+      name: 'TypeError',
+      message: 'Replay rejected: a supplied event does not match the requested project. Stored history was not checked.',
+    })
+  }
+  await assert.rejects(run({ projectId, events: [] }), /nonempty/)
+  for (const bad of [[a, a], [a, { ...b, schemaVersion: 2 }],
     [a, { ...b, timestamp: '2026-02-30T00:00Z' }], [{ ...a, revision: NaN }]]) {
     await assert.rejects(run({ projectId, events: bad }))
   }
