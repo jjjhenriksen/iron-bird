@@ -20,6 +20,10 @@ the current directory; keep local data outside source control) or
 * replay(projectId) returns snapshots in append order, not timestamp order.
   exportJSON(projectId) serializes this array. importJSON(json) validates a
   single-project batch and appends atomically; duplicate IDs reject the batch.
+  For retries use importOnceJSON(json). It returns the number of new events,
+  skipping identical parsed events (including duplicates in this batch).
+  Reusing an ID with changed content rejects the whole batch. Object key
+  order is immaterial; array order and provenance must match.
   trace(projectId, findingId) returns original, linked events, latest disposition,
   rationale and cited evidence. Only dispositions change counts in metrics(projectId);
   open genuine findings are unresolved. Injected findings never count.
@@ -67,3 +71,13 @@ isolation, duplicate rejection without partial writes and reopened history.
 Durability here means a normal reopen, not crash recovery or tamper resistance.
 Other backends, including PostgreSQL, MySQL and DuckDB, are unsupported in
 this demo. These results make no production or distribution commitments.
+
+### Limited rationale export
+
+Import `exportRationales` from `./derivative.mjs`. Pass the box, project ID
+and a trusted, audience-specific Map of decision IDs to approved rationale
+strings. Missing decisions or changed text stop the export. An empty Map
+shares nothing. Review the text itself before approval: the helper does
+not detect secrets inside approved prose. This JSON derivative retains
+decision order but omits identifiers, other fields and unapproved events.
+It is not a replay archive and does not authorize distribution.
