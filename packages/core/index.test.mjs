@@ -73,3 +73,16 @@ test('structured conversation, file and UI normalize identically without grantin
     assert.throws(() => send({...input, instructorPolicy:{minimum:0}}), /setting/)
   }
 })
+
+test('JSON must not round fractional versions or pins into valid integers', () => {
+  const json = encodeManifest(bench)
+  for (const read of [decodeManifest, ...['file', 'conversation', 'ui'].map(
+    channel => input => normalizeConfiguration(channel, input))]) {
+    for (const field of ['schemaVersion', 'revision', 'configurationRevision', 'claimRevision', 'toRevision', 'fromRevision']) {
+      const replace = token => json.replace('"' + field + '":1', '"' + field + '":' + token)
+      assert.throws(() => read(replace('1.0000000000000001')), TypeError, field)
+      assert.throws(() => read(replace('99999999999999999e-17')), TypeError, field)
+      assert.deepEqual(read(replace('10.0e-1')), bench)
+    }
+  }
+})
