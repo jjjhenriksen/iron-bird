@@ -74,6 +74,12 @@ test('discover and invoke standalone Proof without sibling plugins', async t => 
     value: 10.04, expandedUncertainty: 0.03 }
   const { details: first, content } = await run({ contract, observation })
   assert.match(content[0].text, /inconclusive.*10.01.*10.07/)
+  assert.doesNotMatch(content[0].text, /reliance blocked/i)
+  const mismatch = await run({ contract, observation: { ...observation, specimenId: 'S2' } })
+  assert.equal(mismatch.details.status, 'blocked')
+  assert.equal(mismatch.details.interval, undefined)
+  assert.equal(mismatch.content[0].text,
+    'Proof check ran. Reliance blocked: ' + mismatch.details.reason + ' No physical measurement was made.')
   assert.deepEqual(first.interval, [10.01, 10.07])
   assert.deepEqual(first.observation, observation)
   const next = { ...observation, id: 'm2', recordedAt: '2026-12-01T13:00Z',
