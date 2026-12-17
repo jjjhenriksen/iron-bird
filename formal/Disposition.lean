@@ -25,6 +25,11 @@ theorem noUnresolvedPass : Safe permits := by
   intro o evidence
   cases o <;> decide +revert
 
+-- State the entire policy independently of the unresolved classifier.
+theorem permitsExactly (o : Outcome) (evidence : Bool) :
+    permits o evidence = true ↔ (o = upheld ∨ o = overturned) ∧ evidence = true := by
+  cases o <;> cases evidence <;> decide
+
 theorem positive : permits overturned true = true := rfl
 
 def mutant (o : Outcome) (evidence : Bool) : Bool :=
@@ -36,5 +41,6 @@ theorem staleWitness : ¬ Safe mutant := by
   contradiction
 
 #print axioms noUnresolvedPass
+#print axioms permitsExactly
 #print axioms staleWitness
 end Disposition
