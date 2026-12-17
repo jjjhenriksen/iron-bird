@@ -93,3 +93,15 @@ conversation: token is not access authority. Recheck permission at the
 destination; revocation cannot retract an already displayed reference.
 This synthetic adapter neither authenticates people nor reads transcripts.
 Keep private text out of finding and event summaries, which are exported.
+
+## Synthetic reviewer capacity
+
+Use one shared `const acquire = reviewerSlots(2)` from `./slots.mjs` per
+coordinator. Call `acquire(tenant, job)` with trusted canonical IDs. Start work
+only for `admitted`. Keep the lease until the host confirms the job ended
+or never started, then call its `complete()`. A timed-out wait is not a
+completion: releasing in the wait's `finally` could oversubscribe the tenant.
+Skip an already active job and retry a deferred job after capacity
+returns. Completion returns true only once. Finished IDs may be reused.
+This in-memory exercise provides no durable queue, cross-process quota,
+identity verification or host isolation.
