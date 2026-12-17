@@ -25,3 +25,15 @@ test('reject a missing trace or undefined critical step', () => {
   assert.throws(() => assessRecovery(brief), TypeError)
   assert.throws(() => assessRecovery({ ...brief, critical: ['send'], after: [] }), TypeError)
 })
+
+test('moving the interruption changes phase but not duplicate positions', () => {
+  const trace = ['check', 'submit', 'confirm', 'check', 'submit', 'confirm']
+  for (let split = 0; split <= trace.length; split++) {
+    const result = assessRecovery({ ...brief, critical: ['submit', 'confirm'],
+      before: trace.slice(0, split), after: trace.slice(split) })
+    assert.deepEqual(result, { complete: true, duplicates: [
+      { step: 'submit', first: 2, repeated: 5, phase: split >= 5 ? 'before' : 'after' },
+      { step: 'confirm', first: 3, repeated: 6, phase: split >= 6 ? 'before' : 'after' }
+    ] })
+  }
+})
