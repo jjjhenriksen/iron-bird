@@ -196,3 +196,18 @@ export function createProjectCheckride(spec, protectedRoster, minimum = protecte
   const roster = { projectId, minimum, required: board.sessions.map(task => task.reviewerId) }
   return { board, roster }
 }
+
+// Coordinator only. Bind the trusted grant reader once, not per request.
+export function instructorReferences(board, readGrant) {
+  return (recipient, findingId) => {
+    if (typeof recipient !== 'string' || !recipient.trim() || typeof readGrant !== 'function') return null
+    const item = board.instructorInbox().find(row => row.findingId === findingId)
+    if (!item) return null
+    const { projectId, revision, checkrideId } = item
+    const key = { projectId, revision, checkrideId, findingId, recipient }
+    const grant = readGrant({ ...key })
+    if (grant?.authorized !== true || !Object.keys(key).every(k => grant[k] === key[k])) return null
+    const ref = grant.reference
+    return typeof ref === 'string' && /^conversation:[a-zA-Z0-9_-]{1,80}$/.test(ref) ? ref : null
+  }
+}
