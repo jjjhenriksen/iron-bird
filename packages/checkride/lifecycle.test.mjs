@@ -64,3 +64,33 @@ test('fresh tasks pin scope, seal once and disclose nothing before full collecti
   packet.events.pop()
   assert.equal(b.report().events.length, 5)
 })
+
+test('withdrawal after two seals requires a fresh three-reviewer collection', () => {
+  const ids = [...required, 'units']
+  const start = id => createCheckride({
+    ...spec, id, injected:[], reviewers:ids.map(id => ({ id, kind:'agent' }))
+  }, { required:ids })
+
+  for (const index of [0, 2]) {
+    const board = start('original')
+    const sessions = board.sessions.map(task => task.sessionId)
+    board.seal(sessions[0], [{ id:'prior', text:'Private observation' }])
+    board.seal(sessions[1], [])
+    assert.throws(() => board.withdraw('unknown'), /unknown session/)
+    board.withdraw(sessions[index])
+    assert.throws(() => board.seal(sessions[2], []), /expected sealed collection/)
+    assert.throws(() => board.reveal(), /expected sealed collection/)
+    assert.throws(() => board.report(), /verification required/)
+    assert.throws(() => board.instructorInbox(), /not revealed/)
+
+    const fresh = start('replacement')
+    assert.throws(() => fresh.seal(sessions[2], []), /unknown/)
+    const [a,b,c] = fresh.sessions
+    fresh.seal(c.sessionId, [])
+    assert.throws(() => fresh.reveal(), /missing seals/)
+    fresh.seal(a.sessionId, [])
+    fresh.seal(b.sessionId, [{ id:'new', text:'Fresh observation' }])
+    assert.deepEqual(fresh.reveal().map(row => row.id), ['new'])
+    assert.throws(() => fresh.withdraw(a.sessionId), /expected sealed collection/)
+  }
+})
