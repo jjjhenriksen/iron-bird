@@ -27,3 +27,19 @@ test('no fallback for gaps, invalid serials or malformed ranges', () => {
     assert.throws(() => revisionAtSerial([a, bad], 1), TypeError)
   }
 })
+
+test('paired ranges agree with explicit serial membership', () => {
+  const serials = [0, 1, 2, 3, 4]
+  const ranges = serials.flatMap(first => serials.slice(first).map(last => ({ first, last })))
+  for (const left of ranges) for (const right of ranges) {
+    const table = [{ ...left, revision: 'A' }, { ...right, revision: 'B' }]
+    const members = serials.map(n => table.filter(r => n >= r.first && n <= r.last))
+    const overlap = members.some(rows => rows.length > 1)
+    for (const n of serials) {
+      const lookup = () => revisionAtSerial(table, n)
+      if (overlap) assert.throws(lookup, /overlap/)
+      else if (!members[n].length) assert.throws(lookup, RangeError)
+      else assert.equal(lookup(), members[n][0].revision)
+    }
+  }
+})
