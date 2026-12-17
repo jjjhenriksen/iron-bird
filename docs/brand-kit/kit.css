@@ -1,0 +1,27 @@
+.ib{margin:0;background:var(--ib-bg);color:var(--ib-text);font:16px/1.55 var(--ib-body)}
+.ib *{box-sizing:border-box}
+.ib img{max-width:100%;display:block}
+.ib main{max-width:1050px;margin:auto;padding:clamp(16px,4vw,40px)}
+.ib h1,.ib h2,.ib h3,.ib p{margin:0 0 .6rem}
+.ib h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.05;letter-spacing:-.045em}
+.ib h2{line-height:1.15;font-size:clamp(1.5rem,4vw,2.1rem);letter-spacing:-.025em}
+.ib a{color:var(--ib-link);text-underline-offset:.2em}
+.ib :focus-visible{outline:3px solid var(--ib-focus);outline-offset:4px}
+.ib nav{display:flex;flex-wrap:wrap;gap:8px 18px;padding-block:12px}
+.ib nav a{display:inline-flex;align-items:center;min-height:44px}
+.ib section{margin-top:var(--ib-s6);scroll-margin-top:16px}
+.ib .surface{background:var(--ib-surface);padding:clamp(14px,3vw,24px);border-top:2px solid var(--ib-brass)}
+.ib .meta{font: .875rem/1.45 var(--ib-mono);overflow-wrap:anywhere;color:var(--ib-muted)}
+.ib .split,.ib .swatches{display:grid;gap:var(--ib-s4);grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+.ib .split article{border-top:1px solid var(--ib-edge);padding-top:12px}
+.ib .swatch{padding:10px;border-left:14px solid var(--sw);background:var(--ib-surface)}
+.ib label{display:inline-flex;align-items:center;min-height:44px;margin-right:12px}
+.ib fieldset{border:0;margin:0;padding:0;min-inline-size:0}
+.ib input{accent-color:var(--ib-brass)}
+.ib output{display:block;font-weight:750;font-size:clamp(1.35rem,5vw,2.3rem);line-height:1.2;padding-block:8px}
+.ib .run-ok{color:var(--ib-accepted)} .ib .run-gap{color:var(--ib-caution)}
+.ib .trail{padding-left:1.4em}.ib .trail li{padding:8px;border-bottom:1px solid var(--ib-edge)}
+.ib .lockup{display:flex;gap:12px;align-items:center}.ib .lockup img{width:40px}
+.ib .next{border-top:1px solid var(--ib-edge);padding-top:12px;margin-top:12px}
+.ib footer{margin-top:32px;border-top:1px solid var(--ib-edge);padding-top:12px}
+@media print{.ib{color-scheme:light;background:#fff;color:#000}.ib .surface,.ib .swatch{background:#fff;color:#000}.ib .meta,.ib a,.ib output{color:#000}.ib nav,.ib .banner{display:none}.ib section{break-inside:avoid}}
