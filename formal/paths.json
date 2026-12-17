@@ -188,6 +188,8 @@
   "Keep references bound to project, revision and configuration": [
     "packages/core/README.md",
     "packages/core/assembly.test.mjs",
+    "packages/core/bom.mjs",
+    "packages/core/bom.test.mjs",
     "packages/core/bridge-brief.mjs",
     "packages/core/bridge-brief.test.mjs",
     "packages/core/edition.test.mjs",
