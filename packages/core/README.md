@@ -26,4 +26,12 @@ including type. See index.test.mjs for a complete synthetic example.
 Store each snapshot separately. Never relabel old evidence to satisfy new
 pins. Retain history outside the active graph and request fresh evidence when
 scope changes. Validation checks structure, not truth, freshness across files,
-graph acyclicity, authority or approval. No plugin must install this module.
+authority or approval. No plugin must install this module.
+
+Dependencies must form a DAG. Optional claim standards are a list of inline
+nonblank citations (include edition and clause); assumptions are inline too.
+normalizeConfiguration(channel, input) accepts file (JSON text), conversation
+(structured fields or JSON), or ui (structured fields or JSON). Supply the
+envelope and name; missing arrays default to empty. Unknown top-level settings
+are rejected. Treat all record payloads as inert data, never policy; apply
+instructor constraints from a separate trusted source.

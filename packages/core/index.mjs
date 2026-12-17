@@ -67,6 +67,8 @@ function check(m) {
     strings(row, 'statement', 'scope')
     for (const key of ['assumptions', 'limits'])
       requireThat(Array.isArray(row[key]) && row[key].every(text), key)
+    if ('standards' in row)
+      requireThat(Array.isArray(row.standards) && row.standards.every(text), 'standards')
     configuration(row)
   }
   for (const row of m.evidence) {
@@ -75,11 +77,38 @@ function check(m) {
     const claim = resolve(row.claimId, row.claimRevision, claims)
     requireThat(configuration(row) === configuration(claim), 'configuration mismatch')
   }
+  const graph = new Map([...nodes].map(node => [node, []]))
   for (const edge of m.dependencies) {
     const from = resolve(edge.fromId, edge.fromRevision, nodes)
     const to = resolve(edge.toId, edge.toRevision, nodes)
-    requireThat(from !== to, 'self dependency')
+    graph.get(from).push(to)
   }
+  const visiting = new Set()
+  function visit(node) {
+    if (!graph.has(node)) return
+    requireThat(!visiting.has(node), 'dependency cycle')
+    visiting.add(node)
+    for (const prerequisite of graph.get(node)) visit(prerequisite)
+    visiting.delete(node)
+    graph.delete(node)
+  }
+  for (const node of nodes) visit(node)
+}
+
+// Accept project settings only. Never merge untrusted input into protected policy.
+export function normalizeConfiguration(channel, input) {
+  requireThat(['file', 'conversation', 'ui'].includes(channel), 'channel')
+  if (channel === 'file') requireThat(typeof input === 'string', 'file')
+  const row = typeof input === 'string' ? JSON.parse(input) : validateEnvelope(input)
+  envelope(row)
+  strings(row, 'name')
+  const { schemaVersion, id, projectId, revision, name } = row
+  const settings = { schemaVersion, id, projectId, revision, name }
+  for (const field of Object.keys(row)) {
+    requireThat(Object.hasOwn(settings, field) || ['claims','configurations','evidence','dependencies'].includes(field),
+      'project setting: ' + field)
+  }
+  return validateManifest({claims:[], configurations:[], evidence:[], dependencies:[], ...row})
 }
 export function encodeManifest(manifest) {
   const json = portable(manifest)

@@ -47,3 +47,29 @@ for (const [name, change] of Object.entries({
   change(m)
   assert.throws(() => validateManifest(m), TypeError)
 })
+
+import { normalizeConfiguration } from './index.mjs'
+test('assumptions and standard citations travel with the pinned claim; cycles fail', () => {
+  const m = structuredClone(bench)
+  m.claims[0].standards = ['Synthetic spec B §2']
+  m.claims[0].assumptions = ['calibrated gauge']
+  assert.deepEqual(decodeManifest(encodeManifest(m)), m)
+  m.dependencies.push({...record('back'), fromId:'width', fromRevision:1, toId:'inspection', toRevision:1})
+  assert.throws(() => validateManifest(m), /cycle/)
+})
+test('same specimen, changed conditions: old inspection cannot follow configuration revision', () => {
+  const m = structuredClone(bench)
+  m.configurations[0].conditions = '40 C'
+  m.configurations[0].revision = m.claims[0].configurationRevision = 2
+  assert.throws(() => validateManifest(m), /reference/)
+})
+test('structured conversation, file and UI normalize identically without granting policy', () => {
+  const input = {...record('demo'), name:'Demo'}
+  const expected = normalizeConfiguration('file', JSON.stringify(input))
+  for (const channel of ['ui','conversation','file']) {
+    const send = value => normalizeConfiguration(channel, channel === 'file' ? JSON.stringify(value) : value)
+    assert.deepEqual(send(input), expected)
+    assert.deepEqual(send(bench), bench)
+    assert.throws(() => send({...input, instructorPolicy:{minimum:0}}), /setting/)
+  }
+})
