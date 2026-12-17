@@ -21,3 +21,22 @@ test('malformed coordinates and envelopes cannot imply model coverage', () => {
   }
   assert.throws(() => checkMach(0.5, { minimumMach:0.8, maximumMach:0.2 }), TypeError)
 })
+
+test('adjacent floating-point values remain on the correct side of each limit', () => {
+  // The bit pattern increases with value for these positive finite doubles.
+  for (const [limit, below, above] of [
+    [envelope.minimumMach, 'below', null],
+    [envelope.maximumMach, null, 'above']
+  ]) {
+    const view = new DataView(new ArrayBuffer(8))
+    view.setFloat64(0, limit)
+    const bits = view.getBigUint64(0)
+    for (const [step, outside] of [[-1n, below], [1n, above]]) {
+      view.setBigUint64(0, bits + step)
+      const mach = view.getFloat64(0)
+      assert.deepEqual(checkMach(mach, envelope), {
+        mach, ...envelope, outside, status: outside ? 'extrapolation' : 'in-range'
+      })
+    }
+  }
+})
