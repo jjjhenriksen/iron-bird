@@ -11,6 +11,19 @@ const decision = (id, projectId = 'bench') => ({
 })
 
 for (const create of [memoryProvider, () => sqliteProvider(':memory:')]) {
+  test((create.name || 'sqlite') + ': reject impossible dates without importing a prefix', t => {
+    const box = openBlackBox({ provider: create() })
+    t.after(() => box.close())
+    const dated = (id, timestamp) => ({ ...decision(id), timestamp })
+    const valid = [dated('a', '2000-02-29T00:15:00.123+14:00'), dated('b', '2024-02-29T23:55-08:00')]
+    box.importJSON(JSON.stringify(valid))
+    for (const timestamp of ['2026-02-30T13:00:00Z', '1900-02-29T00:00+01:00', '2024-04-31T23:59-07:00']) {
+      const batch = [decision('prefix'), dated('bad', timestamp)]
+      assert.throws(() => box.importJSON(JSON.stringify(batch)), TypeError)
+      assert.equal(box.exportJSON('bench'), JSON.stringify(valid))
+    }
+  })
+
   test((create.name || 'sqlite') + ': atomic, isolated, ordered portable snapshots', t => {
     const box = openBlackBox({ provider: create() })
     t.after(() => box.close())
