@@ -1,4 +1,4 @@
 export { invalidate } from './records.mjs'
 export { flightContract, verifyFlight, flightDemo } from './flight.mjs'
 export { inspectionContract, inspect, inspectionDemo } from './inspection.mjs'
-export { toMillimetres } from './units.mjs'
+export { toMillimetres } from './inspection.mjs'
