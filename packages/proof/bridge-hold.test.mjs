@@ -59,3 +59,20 @@ test('#199 observed early loss rejects only the hold, not a cause or the bridge'
   assert.equal(check({ ...loss, minGrams: 19999 }).load.status, 'inconclusive')
   assert.equal(check({ ...loss, continuous: false }).load.status, 'blocked')
 })
+
+test('sampled holds require coverage with no gap over two seconds', () => {
+  const ticks = Array.from({ length:61 }, (_, i) => i * 1000)
+  const assess = sampleTimesMs => check({ sampleTimesMs })
+  const full = assess(ticks)
+  assert.equal(full.load.status, 'accepted')
+  assert.equal(assess(ticks.filter(t => t !== 30000)).load.status, 'accepted')
+  const gap = assess(ticks.filter(t => t <= 28000 || t >= 32000))
+  assert.equal(gap.load.status, 'blocked')
+  assert.match(gap.load.reason, /gap/)
+  for (const bad of [null, [], ticks.slice(1), ticks.slice(0,-1), [0,0,...ticks],
+    [0,1000,999,...ticks.slice(2)], [0,2001,...ticks.slice(3)], [...ticks,61000]]) {
+    assert.equal(assess(bad).load.status, 'blocked')
+  }
+  ticks[1] = 0
+  assert.equal(full.observation.sampleTimesMs[1], 1000)
+})

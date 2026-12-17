@@ -83,3 +83,12 @@ checkBrowser with the separate review. Missing execution or untrusted evidence
 blocks the check; observed wrong text fails. A function result cannot substitute.
 The tests exercise the comparator with synthetic records only. They neither
 launch a browser nor authenticate the adapter. Live acceptance remains open.
+
+### Sampled bridge holds
+
+For a timestamped synthetic hold, include `sampleTimesMs` in the hold
+record. Use strictly increasing integer milliseconds from zero through
+the end event, with at most 2000 ms between samples. Missing coverage
+blocks reliance even if the observer marks the hold continuous. This
+checks timing, not the load between readings. Summary-only records retain
+the observer-based check; they do not establish sampled coverage.
