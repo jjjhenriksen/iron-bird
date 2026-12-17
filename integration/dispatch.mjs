@@ -7,6 +7,9 @@ export async function dispatchReview(spec, policy, signals, snapshot, run, deliv
   const { reasons, depth } = triggers(signals, policy.threshold)
   if (!reasons.length) return { skipped: true }
   if (typeof run !== 'function') throw Error('Missing host')
+  if (typeof snapshot !== 'string' || !snapshot.trim() || !snapshot.isWellFormed()) {
+    throw Error('Invalid snapshot')
+  }
   const pin = createHash('sha256').update(snapshot).digest('hex')
   if ('pin' in policy && policy.pin !== pin) throw Error('Snapshot mismatch')
   const board = createCheckride(spec, { ...policy, pin })

@@ -106,3 +106,18 @@ test('a lost PR response does not authorize a second launch', async () => {
   assert.deepEqual(await deliver(), { skipped:true, duplicate:true })
   assert.equal(calls, 1)
 })
+
+test('invalid snapshots never reserve a revision before a corrected delivery', async () => {
+  for (const bad of ['\ud800', '\udfff', '   ', Buffer.from('invalid')]) {
+    const seen = []
+    const start = createRuntimeDispatch({ publicKey, run(task) {
+      seen.push(task.reviewerId)
+      return signed(task)
+    } })
+    const deliver = snapshot => start(spec, policy, { pr:true }, snapshot)
+    await assert.rejects(deliver(bad), /snapshot/)
+    assert.deepEqual(seen, [])
+    assert.equal((await deliver('\ufffd')).receipts.length, 2)
+    assert.deepEqual(seen, required)
+  }
+})
