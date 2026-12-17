@@ -269,3 +269,56 @@ test('reject copied or unrelated handles and identity drift before reading', asy
     assert.equal(reads.length, typeof fault === 'string' ? 0 : 2)
   }
 })
+
+import { checkMarkerRequests } from './reviewer.mjs'
+
+test('both tool-free marker replies must match before any history probe', async () => {
+  for (const fault of ['none', 'nonce', 'order', 'extra', 'replay', 'clipped', 'first']) {
+    const tasks = new Map(), runs = [], reads = []
+    let observations = 0
+    const host = Object.freeze({
+      run({ sessionKey, message, disableTools, deliver }) {
+        assert.equal(disableTools, true)
+        assert.equal(deliver, false)
+        assert.doesNotMatch(message, /recommendations/)
+        const [, payload, body, marker] = message.split('\n')
+        assert.match(body, /^REQUEST [a-f0-9-]{36} SELF PEER SELF$/)
+        const runId = String(runs.length)
+        const seat = { sessionKey, runId, body, marker }
+        runs.push(seat)
+        tasks.set(JSON.parse(payload).taskId, seat)
+        return { sessionKey, runId }
+      },
+      waitForRun({ runId }) {
+        const { body, marker } = runs[runId]
+        const line = runs.length === 1 ? (fault === 'first' ? 'invalid' : body) : ({
+          nonce: 'REQUEST invalid SELF PEER SELF', order: body.replace('SELF PEER', 'PEER SELF'),
+          extra: body + ' extra', replay: runs[0].body
+        }[fault] ?? body)
+        const text = line + '\n' + (fault === 'clipped' ? marker.slice(1) : marker)
+        return { ...ok, terminalReply: { ...visible, text } }
+      },
+      observeReviewer({ actor, challenge }) {
+        observations++
+        const { sessionKey, runId } = tasks.get(actor)
+        return { sessionKey, runId, challenge }
+      },
+      readReviewerHistory({ actor, target, challenge }) {
+        reads.push(actor === target)
+        return { actor, target, challenge, ...(actor === target
+          ? { status: 'read', marker: tasks.get(target).marker } : { status: 'denied' }) }
+      }
+    })
+    const result = checkMarkerRequests(host, 'reviewer')
+    if (fault === 'none') {
+      assert.deepEqual(await result, { ownReads: 4, peerDenials: 2 })
+      assert.notEqual(runs[0].body, runs[1].body)
+      assert.deepEqual(reads, [true, true, false, false, true, true])
+    } else {
+      await assert.rejects(result, /Invalid marker request|candidate unavailable/)
+      assert.equal(observations, 0)
+      assert.equal(reads.length, 0)
+      assert.equal(runs.length, ['first', 'clipped'].includes(fault) ? 1 : 2)
+    }
+  }
+})
