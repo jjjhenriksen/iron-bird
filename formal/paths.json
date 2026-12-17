@@ -159,6 +159,8 @@
     "packages/checkride/bridge-challenge.mjs",
     "packages/checkride/bridge-challenge.test.mjs",
     "packages/checkride/dispute.test.mjs",
+    "packages/checkride/board.mjs",
+    "packages/checkride/board.test.mjs",
     "packages/checkride/index.mjs",
     "packages/checkride/lifecycle.test.mjs",
     "packages/checkride/receipts.test.mjs",
