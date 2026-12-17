@@ -21,18 +21,18 @@ promise that it needs its own plugin.
 | Define a project and pin its scope | [Core](../packages/core/README.md): v1 snapshots, JSON validation, dependencies | Package the library with each consumer that needs it. No core service. Support systems, assemblies, processes and services; richer object hierarchies remain design work. |
 | Engineer throughout the lifecycle | Claims and evidence in [snapshot tests](../packages/core/index.test.mjs) | Proposed project templates: need → intended use; design → alternatives and criteria; production → as-built acceptance; operation → conditions; maintenance → change and reinspection; retirement → disposition and retained history. Link each transition to its decision, not just a PR. |
 | Build an assurance case | Core assumptions, limits, standards and acyclic links; Black Box decisions | Proposed case library links claims to arguments, counterevidence, objections and decisions. Cite applicable editions, institutional rules and regulatory clauses. Separate verification against specification from validation for intended use. No certification authority. Defer a case editor until the interchange is stable. |
-| Configure through conversation, file or UI | Core normalizeConfiguration accepts structured fields or JSON, file as JSON text | Conversation is primary. Proposed adapters use one validator; natural-language extraction, a Control UI editor, evidence timeline and dispute views need host integration. Display the normalized scope before action. |
+| Configure through conversation, file or UI | Core normalizeConfiguration accepts structured fields or JSON, file as JSON text | Conversation is primary. The [terminal name editor](../integration/editor.mjs) and synthetic conversation share one validator; natural-language extraction, a Control UI editor, evidence timeline and dispute views need host integration. Display the normalized scope before action. |
 | Plan and trigger independent review | [Review logic](../packages/checkride/index.mjs), [policy](../packages/checkride/policy.mjs) | Review Board owns Checkride. Manual, PR, milestone, significant-change threshold and student flags feed the same planner. Event subscriptions, depth selection and fresh host sessions require adapters; a predicate is not a subscription. |
 | Collect, dispute and explain findings | [Challenge fixture](../packages/checkride/smoke.mjs), [receipt bridge](../integration/bridge.mjs) | Board seals, reveals, cross-examines, verifies and reports dissent. Preserve reasoned challenges and unresolved instructor escalation. Add authorized conversation references, not raw transcripts. Independent verifier selection and access enforcement require trusted host evidence. |
 | Preserve decisions and reconstruct history | [Black Box](../packages/black-box/README.md): append, import/export, trace, replay and metrics | History plugin owns immutable events. Replaceable [providers](../packages/black-box/providers.mjs): SQLite default, memory for transient use. Additional backends need parity tests before adoption. |
-| Evaluate reviewers and improve methods | [Promotion predicate](../packages/black-box/promotion.mjs) and reviewer metrics | Exclude injected findings; keep overturned originals. Recursive self-improvement (RSI): observe → propose → trial → verify → promote. Eligibility for a review checklist is advisory. Separate trusted evaluator and approval process; no automatic writes to policy, permissions or scoring. Defer execution pending governance. |
-| Verify digital changes | [Proof flight](../packages/proof/flight.mjs), [invalidation](../packages/proof/records.mjs) | Proof owns contracts, dependencies, stale results and authorized reruns. Runner providers return observations, not authority. Browser and visual runners deferred until capture provenance, access and comparison rules are testable. |
+| Evaluate reviewers and improve methods | [Promotion predicate](../packages/black-box/promotion.mjs) and reviewer metrics | Exclude injected findings; keep overturned originals. Recursive self-improvement (RSI): observe → propose → trial → verify → promote. The [synthetic receipt check](../packages/black-box/evidence.mjs) binds five signatures to one run, checklist, criteria and canonical actors. Eligibility remains advisory. Separate trusted evaluator and approval process; no automatic writes to policy, permissions or scoring. Defer execution pending governance. |
+| Verify digital changes | [Proof flight](../packages/proof/flight.mjs), [invalidation](../packages/proof/records.mjs) | Proof owns contracts, dependencies, stale results and authorized reruns. Runner providers return observations, not authority. [Browser acceptance](../packages/proof/browser.mjs) and [visual checks](../packages/proof/visual.mjs) compare synthetic inputs. Live capture and authorization remain host responsibilities. |
 | Inspect physical specimens | [Bench inspection](../packages/proof/inspection.mjs) and core configuration pins | Keep drawing revision, individual specimen, assembly configuration, conditions, units, uncertainty and decision rule distinct. Request a new observation when scope changes. Instrument and unit adapters must retain original readings and transformations. |
 | Teach engineering judgment | [Challenge](../skills/iron-bird-challenge/SKILL.md) and [verification](../skills/iron-bird-verification/SKILL.md) skills | Use independently to produce a reasoned objection or verification plan. Explain method fit, assumptions, limits and what would change the conclusion. Informal work is not an enforced review. No grading. |
 | Separate roles and institutional constraints | [Reviewer](../templates/reviewer.md) and [implementation](../templates/implementation.md) agent templates | Templates suggest responsibilities and tool limits. Host enforces separation. Proposed project templates add terms, milestones, evidence needs and suggested roles, never instructor overrides. |
 | Extend disciplines | [Pack authoring](../packs/README.md), software, bench and external fixtures | Compose declarative packs independently; check scope and collisions. A pack supplies methods, not executable authority. Installation and distribution require separate compatibility evidence. |
 | Connect external systems | [Scenario harness](../integration/scenarios.mjs), [demo](demo.md) | Optional adapters translate PRs, documents, measurements and host receipts. Keep source identifiers and original values. Synthetic playback is not a live run; real OpenClaw isolation and PantherClaw dogfood remain separate release evidence. |
-| Distribute selections | Local packages and source assets only | Proposed bundles select versioned plugins, skills, templates and packs; no extra runtime or permission grants. Defer registry, deployment and licensing decisions pending compatibility, rights review and explicit approval. |
+| Distribute selections | [Local selector](../integration/bundle.mjs) | Pass selectBundle a JSON array of id/version pairs. Only exact synthetic catalog pins for contract 1 are compatible. No package loading, shared database or installation. Skills, templates and packs remain proposed; no extra runtime or permission grants. Defer registry, deployment and licensing decisions pending compatibility, rights review and explicit approval. |
 
 ### Implementation handoffs, not acceptance receipts
 
@@ -49,8 +49,8 @@ promise that it needs its own plugin.
 - #100–104: keep intended-use claims separate. Proof should ingest supplied
   analysis records with method, assumptions, inputs, provenance and limits;
   do not treat an analyst's assertion as a run. Unit adapters preserve
-  source values. Bundle selection and standalone/composed inspection parity
-  need independent checks.
+  source values. See [selection tests](../integration/bundle.test.mjs) and
+  [inspection parity](../integration/bench-parity.test.mjs) for separate local checks.
 - #105–106: deployment authorization and rights review before any Apache
   adoption are separate decisions, not consequences of passing tests.
 
@@ -208,3 +208,27 @@ Record package digest, host/SDK versions, command and sanitized observations.
 Label harness results separately from actual host discovery, invocation,
 session isolation and restart. Require the latter where claimed; never infer
 them from fixtures or change a live Gateway to satisfy this document.
+
+## Deployment authorization
+
+**Private demo: blocked.** No deployment is authorized. A merge, passing
+checks or a review recommendation cannot authorize a host change.
+
+Before any future deployment, keep a private decision record:
+
+- **Decision owner:** the project owner must explicitly approve the action.
+  Record the dated approval reference, its expiry and the authorized operator.
+  Obtain separate permission from the target administrator if different.
+- **Target:** identify the exact environment, host, operation, data scope
+  and permissions. Pin the source commit and artifact SHA-256.
+- **Evidence:** link the matching build, acceptance results, unresolved risks,
+  rollback plan and responsible operator. Separate synthetic observations
+  from actual host evidence. Keep credentials out of the record.
+
+No approval, incomplete evidence, expired or revoked permission, a different target
+or a changed artifact means **blocked**. Return to the owner for a fresh decision.
+Deployment permission never implies publication or a license change.
+
+Example: all tests pass for synthetic build A on a local fixture. The owner
+has not approved installing A on staging. Record **blocked** and stop before
+installation. Approval for staging would not cover production.

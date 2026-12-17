@@ -58,3 +58,19 @@ revision, then retry with a clean copy of that revision. Do not replace
 the recording to force a match. See the [reproduction guide](demo.md)
 for evidence requirements. This run proves neither reviewer isolation
 nor a physical inspection, deployment or release decision.
+
+## Rename a project from the keyboard
+
+Save this synthetic example as bench.json in a scratch directory:
+
+    {"schemaVersion":1,"id":"settings","projectId":"demo","revision":1,"name":"Bench"}
+
+From the repository root, substitute your paths:
+
+    node integration/editor.mjs /path/to/bench.json /path/to/new.json
+
+Enter Flight bench and press Enter. Check the preview and destination.
+Type SAVE and press Enter to create a normalized copy. Enter alone cancels
+at either prompt. The editor changes only the name, preserves the revision
+and never overwrites an existing file. Protected policy fields are refused.
+This terminal editor does not install a plugin or change a live project.

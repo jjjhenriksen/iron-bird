@@ -35,3 +35,51 @@ The adapter multiplies both value and expandedUncertainty by 25.4 for
 and conversions outside the inspection range or requiring rounding to
 whole nanometres throw TypeError. Scope and provenance checks remain
 with inspect; the plugin still expects millimetres.
+
+### Supplied analysis (standalone)
+Import `evaluateAnalysis(contractJSON, reportJSON)` from `./analysis.mjs`.
+Both arguments are JSON text; see `analysis.test.mjs` for a complete pair.
+Supply a trusted v1 contract with finite inclusive maximum, method, unit,
+author, source and ordered nonempty string lists for assumptions, inputs
+and limitations. The report replaces maximum with value, contractId and
+offset-aware recordedAt, has its own id and matches all other fields exactly.
+Numeric revisions must be exact positive safe integers in the original JSON
+on both sides. String pins match only identical strings. Use JavaScript
+Number precision for the maximum and value. Invalid criteria throw;
+missing or mismatched evidence blocks. Only a matching value above the limit
+is rejected. Acceptance compares a reported number, not the truth of the
+assumptions, authorship or analysis. No source is opened or run.
+
+## Synthetic visual evidence
+
+Import verifyMark from visual.mjs.
+verifyMark(contract, current) checks a 3×3 row-major grayscale Uint8Array
+against center-mark-v1 (white center, black surround). See visual.test.mjs.
+Pin the SHA-256 of the nine bytes, source, author and canonical UTC timestamp
+in the trusted contract. Supply the latest image from trusted storage.
+Call invalidate on replacement and issue a new contract revision to repin.
+Historical bytes alone cannot establish freshness. No camera, browser,
+identity verification or physical alignment is implied.
+
+## Recheck a synthetic flight receipt
+
+Use verifyFlightReceipt from receipt.mjs with the CR-001 contract, a trusted
+review and a separately obtained receipt (receipt.test.mjs). The coordinator
+must authenticate the runner, establish independent identities, supply a fresh
+run ID, hash the reviewed implementation and authorize the check. Proof compares
+those pins and the complete contract, then scores the ordered outputs itself.
+It neither executes external code nor authenticates a receipt. Retain the run
+with its result and invalidate on revision changes.
+
+## Browser acceptance: CR-001 A
+
+Use browserCase(projectId, revision) in browser.mjs. In an authorized browser
+load the reviewed build at 1280 × 720 CSS pixels, enter the supplied departure
+and arrival, submit and read the visible arrival-day label. Expect "+1 day".
+The trusted adapter must verify build identity and actual execution, retain
+the trace and pin its JSON extract by SHA-256 and fresh run ID. See
+browser.test.mjs for the extract shape. Pass that exact UTF-8 string to
+checkBrowser with the separate review. Missing execution or untrusted evidence
+blocks the check; observed wrong text fails. A function result cannot substitute.
+The tests exercise the comparator with synthetic records only. They neither
+launch a browser nor authenticate the adapter. Live acceptance remains open.

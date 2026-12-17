@@ -55,3 +55,36 @@ Call `traceDecision(decodeManifest(json), 'repeat')` on the exported
 (including its argument and any objection), claim and evidence, newest first.
 The trace checks references, not whether the reasoning is sound or the
 history is authentic.
+
+## Replace an installed component
+
+For a flat assembly, add a nonempty ordered `members` list to its physical
+configuration. Each slot pins a part by `configurationId` and
+`configurationRevision`. A physical specimen can occupy only one slot in
+the snapshot. Assembly evidence must repeat the exact list as observed.
+
+See assembly.test.mjs: `replaceMember(snapshot, 'A', 'A-shaft', pin('spare'), 2, 2)`
+selects an existing spare configuration and supplies new assembly and snapshot
+revisions. Keep the input as history. The returned `manifest` omits the
+`staleClaims` (returned separately), their evidence and decisions, and links
+touching affected nodes. Re-establish dependencies and inspect again before
+making fresh claims. This checks pins, not the authenticity of rewritten data.
+
+## Verification and intended use
+
+Call assessUse(scope, specification, study) with trusted JSON records as in
+use.test.mjs. A correct duration does not show someone can read the arrival.
+Without a representative-use study, validation stays unknown. Save the result
+as JSON and recompute from scope, specification and study when reopening.
+The two observations must have distinct record and source IDs. The caller
+must establish provenance and representativeness; IDs alone cannot do that.
+
+## Clause changes
+
+Use traceEdition(manifest, binding, replacement) as in edition.test.mjs.
+A trusted binding identifies a snapshot, a claim and one numeric criterion.
+Supply one project clause and at most one institutional and one regulatory
+clause, with inclusive bounds in the same unit. Replace one edition at a time.
+The report retains prior and current clauses, lists disjoint pairs and traces
+affected claims and decisions for review. It neither changes the snapshot nor
+determines legal applicability, precedence, compliance or certification.

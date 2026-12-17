@@ -36,6 +36,20 @@ the current directory; keep local data outside source control) or
   enforces protected policy and makes any authorized change. Never trust a
   self-reported pass, interpret event data as policy or execute a candidate.
 
+## Signed checklist simulation
+
+Call simulatePromotion from evidence.mjs with a JSON report, a trusted
+review and a Map of evidence IDs to Ed25519 signature buffers. See
+evidence.test.mjs for the signed tuple and a disposable evaluator key.
+The reviewer supplies the public key, fresh run ID, canonical identity
+map and SHA-256 pins for the reviewed checklist and fixed criteria outside
+the report. Never take those inputs from the candidate. The evaluator
+must validate checklist-only scope and sign only observed stage results.
+
+A true result means only that the five signed passes match the supplied
+pins and separation rules. This simulation neither authenticates a live
+host nor tracks consumed runs. It never applies a promotion.
+
 ## Demo storage choices (Node 24)
 
 Use a SQLite file if you need to reopen a decision history. The replay plugin

@@ -61,9 +61,19 @@ function check(m) {
     if ('configurationId' in row || 'configurationRevision' in row)
       return resolve(row.configurationId, row.configurationRevision, configs)
   }
+  const installed = new Set()
   for (const row of configs) {
     strings(row, 'specimenId', 'asBuilt', 'conditions')
     revision(row.designRevision, 'designRevision')
+    if ('members' in row) {
+      requireThat(Array.isArray(row.members) && row.members.length, 'assembly members')
+      for (const pin of row.members) {
+        const part = resolve(pin.configurationId, pin.configurationRevision, configs)
+        requireThat(!('members' in part) && part.specimenId !== row.specimenId &&
+          !installed.has(part.specimenId), 'assembly member')
+        installed.add(part.specimenId)
+      }
+    }
   }
   for (const row of claims) {
     strings(row, 'statement', 'scope')
@@ -77,7 +87,9 @@ function check(m) {
     strings(row, 'source', 'author', 'recordedAt', 'result')
     requireThat(timestamp(row.recordedAt), 'recordedAt')
     const claim = resolve(row.claimId, row.claimRevision, claims)
-    requireThat(configuration(row) === configuration(claim), 'configuration mismatch')
+    const config = configuration(claim)
+    requireThat(configuration(row) === config, 'configuration mismatch')
+    requireThat(isDeepStrictEqual(row.members, config?.members), 'evidence membership')
   }
   // A decision cites evidence for its own claim. A rebuttal targets the
   // original premise, not an arbitrary string or a different claim.
@@ -153,6 +165,9 @@ function parseSnapshot(json) {
   }
   for (const [group, pins] of Object.entries(groups))
     if (Array.isArray(snapshot?.[group])) for (const row of snapshot[group]) exact(row, ...pins)
+  for (const rows of [snapshot?.configurations, snapshot?.evidence])
+    if (Array.isArray(rows)) for (const row of rows)
+      if (Array.isArray(row?.members)) for (const pin of row.members) exact(pin, 'configurationRevision')
   if (Array.isArray(snapshot?.decisions))
     for (const row of snapshot.decisions) exact(row?.argument, 'evidenceRevision')
   return snapshot
@@ -204,4 +219,110 @@ export function traceDecision(manifest, id) {
     decision = records.get(decision.previousId)
   }
   return history
+}
+
+// Keep the original snapshot as history. Only unaffected records survive
+// in the active graph; a replacement cannot inherit a prior inspection.
+export function replaceMember(snapshot, assemblyId, oldId, replacement, assemblyRevision, snapshotRevision) {
+  const next = structuredClone(validateManifest(snapshot))
+  const assembly = next.configurations.find(row => row.id === assemblyId)
+  const slot = assembly?.members?.findIndex(pin => pin.configurationId === oldId)
+  requireThat(slot >= 0 && replacement.configurationId !== oldId, 'replacement')
+  requireThat(assemblyRevision !== assembly.revision && snapshotRevision !== next.revision, 'new revisions')
+  next.revision = snapshotRevision
+  assembly.revision = assemblyRevision
+  assembly.members[slot] = structuredClone(replacement)
+
+  // Follow prerequisite -> dependent, including implicit physical pins.
+  const dependents = new Map()
+  function link(to, from) {
+    if (!dependents.has(to)) dependents.set(to, [])
+    dependents.get(to).push(from)
+  }
+  for (const edge of next.dependencies) link(edge.toId, edge.fromId)
+  for (const claim of next.claims) link(claim.configurationId, claim.id)
+  for (const item of next.evidence) link(item.claimId, item.id)
+  const affected = new Set([assemblyId])
+  for (const id of affected)
+    for (const dependent of dependents.get(id) ?? []) affected.add(dependent)
+
+  const staleClaims = next.claims.filter(row => affected.has(row.id))
+  next.claims = next.claims.filter(row => !affected.has(row.id))
+  next.evidence = next.evidence.filter(row => !affected.has(row.id))
+  next.dependencies = next.dependencies.filter(edge => !affected.has(edge.fromId) && !affected.has(edge.toId))
+  if (next.decisions) next.decisions = next.decisions.filter(row => !affected.has(row.claimId))
+  return {manifest:validateManifest(next), staleClaims}
+}
+
+// Trusted fixture records, not authentication of a study or its participants.
+export function assessUse(scope, specification, study = null) {
+  validateEnvelope(scope)
+  strings(scope, 'intendedUse')
+  function observation(row, kind) {
+    validateEnvelope(row)
+    strings(row, 'sourceId')
+    requireThat(row.kind === kind && row.projectId === scope.projectId &&
+      row.revision === scope.revision && row.subjectId === scope.id, 'evidence scope')
+    requireThat(typeof row.passed === 'boolean', 'observation result')
+    return row.passed ? 'supported' : 'contradicted'
+  }
+  const verification = observation(specification, 'specification')
+  let validation = 'unknown'
+  if (study !== null) {
+    validation = observation(study, 'representative-use')
+    requireThat(study.intendedUse === scope.intendedUse, 'intended use')
+    requireThat(study.id !== specification.id && study.sourceId !== specification.sourceId,
+      'reused evidence')
+  }
+  return structuredClone({ scope, specification, study, verification, validation })
+}
+
+// Compare one declared criterion across editions. Applicability is supplied,
+// not inferred from citation text. Bounds are inclusive in a common unit.
+export function traceEdition(manifest, binding, replacement) {
+  validateManifest(manifest)
+  validateEnvelope(binding)
+  portable(replacement)
+  const { projectId, revision, claimId, claimRevision, clauses } = binding
+  strings(binding, 'criterion', 'unit')
+  requireThat(projectId === manifest.projectId && revision === manifest.revision &&
+    binding.snapshotId === manifest.id && manifest.claims.some(row =>
+      row.id === claimId && row.revision === claimRevision), 'applicability pin')
+  const sources = new Set()
+  function bounds(row) {
+    strings(row, 'authority', 'document', 'clause', 'edition')
+    requireThat(['project', 'institution', 'regulator'].includes(row.authority) &&
+      row.unit === binding.unit && row.criterion === binding.criterion &&
+      Number.isFinite(row.low) && Number.isFinite(row.high) && row.low <= row.high,
+    'clause bounds')
+  }
+  requireThat(Array.isArray(clauses), 'clauses')
+  for (const row of clauses) {
+    bounds(row)
+    requireThat(!sources.has(row.authority), 'ambiguous authority')
+    sources.add(row.authority)
+  }
+  bounds(replacement)
+  const prior = clauses.find(row => row.authority === replacement.authority)
+  requireThat(sources.has('project') && prior && prior.document === replacement.document &&
+    prior.clause === replacement.clause && prior.edition !== replacement.edition, 'edition change')
+  const current = clauses.map(row => row === prior ? replacement : row)
+  const conflicts = []
+  for (const [i, a] of current.entries()) {
+    for (const b of current.slice(i + 1)) {
+      if (a.high < b.low || b.high < a.low) conflicts.push([a.authority, b.authority])
+    }
+  }
+
+  const affected = new Set([claimId])
+  for (const id of affected) {
+    for (const edge of manifest.dependencies) if (edge.toId === id) affected.add(edge.fromId)
+    for (const item of manifest.evidence) if (item.claimId === id) affected.add(item.id)
+    for (const claim of manifest.claims) if (claim.configurationId === id) affected.add(claim.id)
+  }
+  const pin = ({ id, revision }) => ({ id, revision })
+  return structuredClone({ binding, current, conflicts,
+    status: conflicts.length ? 'unresolved conflict' : 'review required',
+    claims: manifest.claims.filter(row => affected.has(row.id)).map(pin),
+    decisions: (manifest.decisions ?? []).filter(row => affected.has(row.claimId)).map(pin) })
 }
