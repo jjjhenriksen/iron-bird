@@ -27,7 +27,19 @@ export function inspectionContract(projectId, revision, scope) {
   }
 }
 
-export function inspect(input, observation) {
+// Date.parse normalizes impossible dates. Check the supplied calendar day
+// before applying the offset, which can legitimately change the UTC day.
+function instant(text) {
+  if (!nonblank(text) ||
+      !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(text)) {
+    return NaN
+  }
+  const time = Date.parse(text)
+  const day = text.slice(0, 10)
+  return Number.isFinite(time) && new Date(day).toISOString().startsWith(day) ? time : NaN
+}
+
+export function inspect(input, observation, previous) {
   const contract = inspectionContract(input.projectId, input.revision, input)
   if (!isDeepStrictEqual(contract, input)) throw new TypeError('Unexpected CR-002 criteria')
   const request = why => result(contract, 'blocked', why + ' Supply a fresh inspection for ' +
@@ -39,9 +51,16 @@ export function inspect(input, observation) {
     return request('Scope, revision or units do not match.')
   }
   const { source, author, recordedAt, value, expandedUncertainty } = observation
-  if (!nonblank(source) || !nonblank(author) || !nonblank(recordedAt) ||
-      !/^\d{4}-\d\d-\d\dT.+(Z|[+-]\d\d:\d\d)$/.test(recordedAt) || !Number.isFinite(Date.parse(recordedAt))) {
-    return request('Missing inspection provenance.')
+  const time = instant(recordedAt)
+  if (!nonblank(source) || !nonblank(author) || !Number.isFinite(time)) {
+    return request('Missing or invalid inspection provenance.')
+  }
+  if (previous !== undefined) {
+    const prior = previous?.observation
+    if (!isDeepStrictEqual(previous?.contract, contract) || !nonblank(prior?.id) ||
+        prior.id === observation.id || !(time > instant(prior.recordedAt))) {
+      return request('Remeasurement requires the prior result for this contract, a distinct ID and a later instant.')
+    }
   }
   const reading = nm(value)
   const spread = nm(expandedUncertainty)
@@ -77,7 +96,7 @@ export function inspectionDemo(projectId = 'synthetic-bench') {
   const second = { ...first, id: 'inspection-2', recordedAt: '2026-12-16T13:00:00Z',
     value: 10.03, expandedUncertainty: 0.01 }
   const before = inspect(drawingB, first)
-  const after = inspect(drawingB, second)
+  const after = inspect(drawingB, second, before)
   const drawingC = inspectionContract(projectId, 2, { ...scope, specimenId: 'S2',
     designRevision: 'C', asBuilt: 'built to C', nominal: 10, tolerance: 0.02 })
   return { before, after, stale: invalidate([before, after], drawingC.dependencies),
