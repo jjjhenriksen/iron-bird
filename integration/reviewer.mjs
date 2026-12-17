@@ -44,7 +44,14 @@ export function reviewerLauncher(subagent, agentId, expectedPin) {
 export async function reviewerCandidate(handle) {
   const host = launches.get(handle)
   try {
-    const result = await host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
+    const wait = () => host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
+    let result = await wait()
+    // One more observation of this run, never another launch.
+    if (['timeout', 'pending'].includes(result.status) &&
+        result.terminalReply === undefined && result.stopReason === undefined &&
+        result.endedAt === undefined && !result.error && !result.pendingError &&
+        !result.yielded && !result.sourceReplyDelivered && !result.missingScope &&
+        !result.retryableTransportError) result = await wait()
     const reply = result.terminalReply
     if (result.status !== 'ok' || result.error || result.pendingError || result.yielded ||
         result.sourceReplyDelivered || result.missingScope || result.retryableTransportError ||

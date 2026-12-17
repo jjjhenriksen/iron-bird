@@ -74,3 +74,33 @@ test('ambiguous replies never fall back to history or expose diagnostics', async
   }
   assert.equal(reads, 0)
 })
+
+test('late candidates get at most one extra wait on the original run', async () => {
+  for (const status of ['pending', 'timeout']) {
+    for (const last of [ok, { status }, { status: 'error' }]) {
+      let launches = 0
+      const waits = []
+      const host = {
+        run(request) { launches++; return run(request) },
+        waitForRun(request) { waits.push(request); return waits.length === 1 ? { status } : last }
+      }
+      const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+      if (last === ok) assert.equal((await reviewerCandidate(handle)).text, visible.text)
+      else await assert.rejects(reviewerCandidate(handle), /candidate unavailable/)
+      assert.equal(launches, 1)
+      assert.deepEqual(waits, Array(2).fill({ runId: handle.runId, timeoutMs: 30000 }))
+    }
+  }
+})
+
+test('contradictory timeout or failure cannot be overwritten by later success', async () => {
+  for (const change of [{ terminalReply: visible }, { error: 'private' }, { status: 'error' },
+    { missingScope: true }, { yielded: true }, { endedAt: 1 }, { stopReason: 'length' },
+    { pendingError: true }, { sourceReplyDelivered: true }, { retryableTransportError: true }]) {
+    let calls = 0
+    const host = { run, waitForRun() { return ++calls === 1 ? { status: 'timeout', ...change } : ok } }
+    const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+    await assert.rejects(reviewerCandidate(handle), /candidate unavailable/)
+    assert.equal(calls, 1)
+  }
+})
