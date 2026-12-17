@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateEnvelope, validateManifest, encodeManifest, decodeManifest } from './index.mjs'
+import { validateEnvelope, validateManifest, encodeManifest, decodeManifest, traceDecision } from './index.mjs'
 
 const record = id => ({schemaVersion:1, projectId:'bench', id, revision:1})
 const pin = {configurationId:'build', configurationRevision:1}
@@ -85,4 +85,67 @@ test('JSON must not round fractional versions or pins into valid integers', () =
       assert.deepEqual(read(replace('10.0e-1')), bench)
     }
   }
+})
+
+function boreCase() {
+  const m = structuredClone(bench)
+  const premise = 'Nominal value alone establishes conformity'
+  const rule = 'The entire interval must lie within tolerance'
+  m.claims[0].assumptions = [premise, rule]
+  const first = {
+    ...record('initial'), author:'designer', source:'synthetic review', recordedAt:'2026-12-17T10:00Z',
+    decision:'Keep bore design', claimId:'width', claimRevision:1,
+    argument:{ premise, reasoning:'10.04 is below 10.05 mm', evidenceId:'inspection', evidenceRevision:1 }
+  }
+  m.decisions = [first, {
+    ...first, id:'repeat', revision:2, recordedAt:'2026-12-17T11:00Z',
+    previousId:'initial', previousRevision:1, decision:'Require remeasurement before acceptance',
+    argument:{ ...first.argument, premise:rule, reasoning:'The interval extends beyond tolerance' },
+    objection:{ premise, reason:'10.07 mm exceeds the upper limit' }
+  }]
+  return m
+}
+
+test('reject an objection that does not target the challenged premise', () => {
+  const m = boreCase()
+  m.decisions[1].objection.premise = 'Unrelated assumption'
+  assert.throws(() => decodeManifest(JSON.stringify(m)), /premise/)
+})
+
+test('reopen CR-002 from each channel and trace the challenged design decision', () => {
+  const m = boreCase()
+  for (const channel of ['file', 'conversation', 'ui']) {
+    const input = channel === 'file' ? JSON.stringify(m) : m
+    const reopened = decodeManifest(encodeManifest(normalizeConfiguration(channel, input)))
+    const history = traceDecision(reopened, 'repeat')
+    assert.deepEqual(history, m.decisions.toReversed().map(decision => ({
+      decision, claim:m.claims[0], evidence:m.evidence[0]
+    })))
+    assert.equal(history[0].decision.objection.premise, history[1].decision.argument.premise)
+    assert.throws(() => traceDecision(reopened, 'width'), /decision id/)
+  }
+})
+
+test('reject missing, forward, stale or unrelated assurance links', () => {
+  for (const change of [
+    m => m.decisions.shift(),
+    m => m.decisions.reverse(),
+    m => m.decisions[1].objection.premise = m.decisions[1].argument.premise,
+    m => m.decisions[1].previousRevision = '1',
+    m => m.decisions[1].claimRevision = 2,
+    m => m.decisions[1].argument.evidenceId = 'missing',
+    m => m.decisions[1].argument.evidenceRevision = 2,
+    m => m.decisions[1].argument.premise = 'not an assumption',
+    m => {
+      m.claims.push({...m.claims[0], id:'other'})
+      m.evidence[0].claimId = 'other'
+    }
+  ]) {
+    const m = boreCase()
+    change(m)
+    assert.throws(() => encodeManifest(m), TypeError)
+  }
+  const json = encodeManifest(boreCase())
+  for (const key of ['previousRevision', 'evidenceRevision'])
+    assert.throws(() => decodeManifest(json.replace('"' + key + '":1', '"' + key + '":1.0000000000000001')), TypeError)
 })
