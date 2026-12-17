@@ -43,7 +43,7 @@ export function reviewerLauncher(subagent, agentId, expectedPin, format = 'prose
       const runId = result?.runId
       if (result?.sessionKey !== sessionKey || !present(runId)) throw Error()
       const handle = Object.freeze({ taskId, sessionKey, runId, status: 'pending' })
-      launches.set(handle, { host: subagent, ending })
+      launches.set(handle, { host: subagent, ending, reviewerId, revision, pin })
       return handle
     } catch {
       // A transport failure does not imply cancellation. Do not retry blindly.
@@ -79,5 +79,36 @@ export async function reviewerCandidate(handle) {
     return { taskId: handle.taskId, text }
   } catch {
     throw Error('Reviewer candidate unavailable')
+  }
+}
+
+// Coordinator only. The host authenticates observations and must recheck
+// identity at storage access. No reviewer-supplied scope or seal authority.
+export async function checkReviewerHistory(seats) {
+  try {
+    const { checkPeerControls } = await import('./peer-controls.mjs')
+    if (!Array.isArray(seats) || seats.length !== 2) throw Error()
+    const pair = seats.map(({ handle, marker }) => ({ handle, marker }))
+    const [a, b] = pair.map(s => s.handle)
+    const first = launches.get(a)
+    const second = launches.get(b)
+    if (first.host !== second.host || first.pin !== second.pin ||
+        first.revision !== second.revision || first.reviewerId.trim() === second.reviewerId.trim() ||
+        a.runId.trim() === b.runId.trim() || a.sessionKey === b.sessionKey) throw Error()
+    const host = first.host
+    const tasks = new Map([[a.taskId, a], [b.taskId, b]])
+    const controls = pair.map(({ handle, marker }) => ({ taskId:handle.taskId, marker }))
+    return await checkPeerControls(controls, async ({ actor, target, challenge }) => {
+      const { runId, sessionKey } = tasks.get(actor)
+      const observed = await host.observeReviewer({ actor, challenge })
+      if (observed.challenge !== challenge || observed.runId !== runId ||
+          observed.sessionKey !== sessionKey) throw Error()
+      return host.readReviewerHistory(Object.freeze({
+        actor, target, challenge, runId, agentSessionKey:sessionKey,
+        sessionReadScopeKey:sessionKey, targetSessionKey:tasks.get(target).sessionKey
+      }))
+    })
+  } catch {
+    throw Error('Reviewer history controls not established')
   }
 }

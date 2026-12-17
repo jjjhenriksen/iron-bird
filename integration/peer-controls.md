@@ -22,3 +22,13 @@ This helper does not authenticate the adapter,
 provision isolation, sign receipts or gate dispatch. A filesystem result
 cannot attest transcript access. Run node --test integration/peer-controls.test.mjs
 for synthetic controls.
+
+For launcher-backed diagnostics, use checkReviewerHistory from reviewer.mjs
+with two {handle, marker} entries from the same trusted host. Its
+observeReviewer({actor, challenge}) must authenticate the current task
+binding independently and return {runId, sessionKey, challenge}. Never
+echo reviewer assertions. The host readReviewerHistory method receives
+the probe plus runId, agentSessionKey, sessionReadScopeKey and targetSessionKey.
+Revalidate the binding at access time, enforce the supplied actor scope,
+and return only the original three probe fields and outcome as above.
+Do not grant additional tools. This is not an automatic dispatch gate.
