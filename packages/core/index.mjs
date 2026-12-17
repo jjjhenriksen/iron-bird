@@ -326,3 +326,22 @@ export function traceEdition(manifest, binding, replacement) {
     claims: manifest.claims.filter(row => affected.has(row.id)).map(pin),
     decisions: (manifest.decisions ?? []).filter(row => affected.has(row.claimId)).map(pin) })
 }
+
+// One product family, inclusive numeric serial ranges. No nearest revision fallback.
+export function revisionAtSerial(ranges, serial) {
+  const valid = n => Number.isSafeInteger(n) && n >= 0
+  requireThat(Array.isArray(ranges) && valid(serial), 'serial query')
+  for (const row of ranges) {
+    requireThat(valid(row?.first) && valid(row.last) && row.first <= row.last, 'serial range')
+    revision(row.revision, 'revision')
+  }
+  let previous = -1
+  let selected
+  for (const row of ranges.toSorted((a, b) => a.first - b.first)) {
+    requireThat(row.first > previous, 'overlapping serial ranges')
+    if (row.first <= serial && serial <= row.last) selected = row.revision
+    previous = row.last
+  }
+  if (selected === undefined) throw new RangeError('No applicable revision')
+  return selected
+}
