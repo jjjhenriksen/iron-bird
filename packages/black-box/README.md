@@ -35,3 +35,21 @@ the current directory; keep local data outside source control) or
   Only advisory: the host authenticates identities, evidence and candidate scope,
   enforces protected policy and makes any authorized change. Never trust a
   self-reported pass, interpret event data as policy or execute a candidate.
+
+## Demo storage choices (Node 24)
+
+Use a SQLite file if you need to reopen a decision history. The replay plugin
+uses a fresh memory provider per call; it does not archive the supplied events.
+
+| Black Box provider | Append only | Atomic batch | Ordered replay | Durable: close and reopen |
+| --- | --- | --- | --- | --- |
+| SQLite file (default) | Yes | Yes | Yes | Same file retains events |
+| SQLite `:memory:` | Yes | Yes | Yes | No; starts empty |
+| `memoryProvider()` | Yes | Yes | Yes | No; starts empty |
+
+Run `node --test packages/black-box/storage.test.mjs` from the repository root.
+The shared checks compare declared capabilities with append order, project
+isolation, duplicate rejection without partial writes and reopened history.
+Durability here means a normal reopen, not crash recovery or tamper resistance.
+Other backends, including PostgreSQL, MySQL and DuckDB, are unsupported in
+this demo. These results make no production or distribution commitments.

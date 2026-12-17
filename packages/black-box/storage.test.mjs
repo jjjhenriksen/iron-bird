@@ -88,3 +88,36 @@ test('temporary SQLite connections never advertise restart replay', () => {
     } finally { next.close() }
   }
 })
+
+for (const mode of ['SQLite file', 'SQLite memory', 'memoryProvider']) {
+  test(mode + ': demo capabilities match replay before and after close', t => {
+    const durable = mode === 'SQLite file'
+    let path = ':memory:'
+    if (durable) {
+      const dir = mkdtempSync(import.meta.dirname + '/black-box-test-')
+      t.after(() => rmSync(dir, { recursive: true }))
+      path = dir + '/history.sqlite'
+    }
+    const open = () => mode === 'memoryProvider'
+      ? openBlackBox({ provider: memoryProvider() })
+      : openBlackBox({ path })
+    const events = [decision('2'), decision('1')]
+    const box = open()
+    try {
+      assert.deepEqual(box.capabilities, {
+        durable, appendOnly: true, atomicBatch: true, orderedReplay: true,
+      })
+      box.importJSON(JSON.stringify(events))
+      box.append(decision('2', 'other'))
+      const conflict = [decision('3'), { ...decision('2'), revision: 'C' }]
+      assert.throws(() => box.importJSON(JSON.stringify(conflict)), /Duplicate event/)
+      assert.deepEqual(box.replay('bench'), events)
+      assert.deepEqual(box.replay('other'), [decision('2', 'other')])
+    } finally { box.close() }
+    const reopened = open()
+    try {
+      assert.deepEqual(reopened.replay('bench'), durable ? events : [])
+      assert.deepEqual(reopened.replay('other'), durable ? [decision('2', 'other')] : [])
+    } finally { reopened.close() }
+  })
+}
