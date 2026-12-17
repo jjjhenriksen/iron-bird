@@ -24,6 +24,10 @@ theorem preserved (s : State) (decisions : List (Option Nat)) :
     rw [List.foldl_cons, ih]
     cases d <;> rfl
 
+-- Preservation alone would also hold if every decision were ignored.
+theorem recordsEligible (s : State) (id : Nat) :
+    (step s (some id)).recommendations = id :: s.recommendations := rfl
+
 def mutant (s : State) (d : Option Nat) : State :=
   match d with
   | none => s
@@ -37,6 +41,7 @@ theorem writeFails :
   have bad : (4 : Nat) = 3 := congrArg Protected.policy eq
   contradiction
 
+#print axioms recordsEligible
 #print axioms preserved
 #print axioms writeFails
 end Promotion
