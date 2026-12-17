@@ -23,6 +23,11 @@ give reviewers write tools. No implementation or merge operation is exposed.
    per task, including empty arrays. Use project-unique finding IDs and a
    sanitized external run reference (null for simulations). Seals are private
    in-memory snapshots, not signatures or durable storage.
+   Before reveal, call withdraw(sessionId) for a confirmed withdrawal, even
+   if that reviewer already sealed. This permanently aborts collection.
+   Start a new board with fresh sessions and collect every seal again.
+   The host must authenticate withdrawal and handle outstanding runs;
+   aborting the board does not cancel them or undo an earlier reveal.
 2. reveal() after all seals. challenge(findingId, actor, text) or
    rebut(findingId, reviewerId, text), then beginVerification().
 3. evidence(findingId, actor, text, optionalV1Record) returns a link ID.
