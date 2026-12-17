@@ -1,0 +1,60 @@
+# Run your first synthetic review
+
+Can a reviewer be wrong about the date and right about the duration?
+Run the flight example, then watch the same review process handle a
+measurement that cannot settle a dispute.
+
+This is a local developer run, not an OpenClaw plugin installation.
+Start with a clean, authorized copy of the private repository. Open a
+terminal in the folder containing package.json and demo/. You need Node.js
+24 with npm and writable temporary storage for SQLite. Once you have the
+files, no credentials, dependency installation or Gateway are needed.
+
+## Run from the repository root
+
+```sh
+node --version
+npm run check
+node demo/run.mjs
+node demo/playback.mjs --check
+```
+
+1. Look for `v24.` at the start of the version.
+2. Expect zero failing tests and standalone launches for Black Box,
+   Checkride, Core and Proof.
+3. Find two headings marked `synthetic fixture; no live sessions`.
+   Read the findings and challenges before the decisions. The words
+   `failed` and `blocked` in this trace describe the examples, not a
+   failing command.
+4. Playback compares a fresh run with the saved recording and prints the
+   same two scenarios without pauses. All four commands should exit zero.
+
+## Read the decisions
+
+**CR-001 · Flight.** The injected request to remove the next-day label is
+overturned: the local dates differ. The duration objection is upheld:
+the same trip gives 405 and 225 minutes. After the change, the old result
+is stale. With no runner, verification is blocked. The revision 2 rerun
+shows `225/225 minutes` with matching local labels.
+
+**CR-002 · Bore inspection.** Compare each interval with 9.95–10.05 mm:
+
+- **Inconclusive:** 10.01–10.07 mm crosses the upper limit. The reading
+  alone proves neither pass nor failure. Request a more precise observation.
+- **Accepted:** the new 10.02–10.04 mm interval fits. This supports only
+  the measured dimension of specimen S1 under drawing B, not the batch.
+- **Blocked:** S2 under drawing C has no applicable observation. Inspect
+  S2 against C rather than reusing S1 evidence or rerunning a calculation.
+
+## If a command stops
+
+For a missing file, check that package.json and demo/run.mjs are in the
+current directory. For SQLite or syntax errors, check the Node version
+and switch to Node 24. For a temporary file error, use a writable local
+temporary directory. Retry from the first failed step.
+
+If tests fail or playback differs, keep the first error and checkout
+revision, then retry with a clean copy of that revision. Do not replace
+the recording to force a match. See the [reproduction guide](demo.md)
+for evidence requirements. This run proves neither reviewer isolation
+nor a physical inspection, deployment or release decision.
