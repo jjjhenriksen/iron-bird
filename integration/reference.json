@@ -1,0 +1,10 @@
+[
+  {"name":"beam","unit":"m","expected":0.002,"absolute":1e-12,
+   "input":{"support":"simply-supported","loading":"central-point","model":"linear-elastic-constant-EI","loadN":24,"spanM":2,"rigidityNm2":2000,"limitM":0.003}},
+  {"name":"divider","unit":"V","expected":6,"absolute":1e-10,
+   "input":{"supplyV":12,"upperOhm":2000,"lowerOhm":6000,"loadOhm":3000,"tolerance":0}},
+  {"name":"heating","unit":"s","expected":11.090354888959125,"absolute":1e-9,
+   "input":{"ambientK":290,"initialK":298,"limitK":310,"steadyRiseK":24,"tauS":8}},
+  {"name":"torque","unit":"N·m","expected":1,"absolute":1e-10,
+   "input":{"weightN":25,"limitNm":4,"poses":[{"name":"left","xM":-0.12,"yM":-0.16},{"name":"down","xM":0,"yM":-0.2}]}}
+]
