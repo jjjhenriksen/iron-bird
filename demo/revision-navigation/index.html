@@ -9,6 +9,8 @@
   .ib nav [aria-current] { color: var(--ib-text); font-weight: bold }
   .ib .signature { display: inline-block; background: var(--ib-oxblood); padding: var(--ib-s2) }
   .ib #context { overflow-wrap: anywhere }
+  .ib button, .ib select { font: inherit; min-height: 44px; padding: 4px 10px }
+  .ib button { background: var(--ib-brass); color: var(--ib-hull); border: none; cursor: pointer }
 </style>
 <body class="ib">
 <main>
@@ -21,9 +23,17 @@
   <section class="surface" aria-labelledby="heading">
     <h1 id="heading"></h1>
     <p id="record"></p>
+    <form id="fork" hidden>
+      <p>Save a separate retry draft for this tab. A1 stays unchanged.</p>
+      <label>Retry limit&nbsp;<select id="limit">
+        <option value="240">240 ms</option><option value="300">300 ms</option>
+      </select></label>
+      <button type="submit">Fork A1 and save B2</button>
+    </form>
+    <p role="status" id="notice"></p>
   </section>
   <nav id="revisions" aria-label="Select a fixture revision"></nav>
-  <p>Read-only fixture. No live review, merge, or archive actions.</p>
+  <p>Synthetic fixture. No live review, merge, or archive actions.</p>
 </main>
 <script type="module" src="view.mjs"></script>
 </body>

@@ -28,3 +28,14 @@ write an archive, or register Control UI surfaces.
 
 Captured in headless Chrome 159 at 640 × 620 on macOS. Verified view, scope,
 record text, keyboard focus and reload; not a screen-reader or live host check.
+
+### Fork a synthetic draft
+
+In a fresh browser session on A1 Authoring choose 240 or 300 ms and activate
+**Fork A1 and save B2**. This stores a fixed A1 → B1 copy → B2 edit history
+in session storage. Open Checkride, reload and return to A1. B2 has no
+review results; A1 keeps its original status. A new isolated session has
+no B2. Storage is not authenticated or shared project persistence.
+
+[Before](fork-before.png) · [Keyboard control](fork-control.png) ·
+[B2 review after reload](fork-review.png). Chrome 159, synthetic records.
