@@ -50,3 +50,11 @@ to either record stop the report rather than attaching old calculations to
 new criteria. Restore the originals for the demo. Use compose directly for
 custom packs; it does not evaluate them. Snapshot hashes detect drift, not
 authorship. Review calculations and regression examples before updating pins.
+
+### Thermal duty cycle
+
+A heater draws 10 W for one second and zero for three seconds. Predict
+its average power before running `node thermal.mjs` from this directory.
+Then compare 20 W at 12.5% duty. Both average 2.5 W, but does that imply
+the same peak temperature? No: cycle timing, heat capacity and cooling
+matter. This synthetic calculation is not a safety assessment.
