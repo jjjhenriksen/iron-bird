@@ -89,7 +89,7 @@ CR-002.1 | Proof [#29](https://github.com/jjjhenriksen/iron-bird/issues/29) | Lo
 CR-002.2 | Integration [#47](https://github.com/jjjhenriksen/iron-bird/issues/47) | Local: dispute nominal pass; 10.04 ± 0.03 gives 10.01–10.07 mm. Preserve rationale; neither verified nor proven defective. No automated measurement.
 CR-002.3 | Proof [#31](https://github.com/jjjhenriksen/iron-bird/issues/31) | Local: distinct later S1 observation 10.03 ± 0.01 gives 10.02–10.04 mm; accept this bore only, not batch or fitness.
 CR-002.4 | Proof [#30](https://github.com/jjjhenriksen/iron-bird/issues/30) and Integration [#47](https://github.com/jjjhenriksen/iron-bird/issues/47) | Local: tighter C leaves B history intact but stale; refuse S1 transfer, request S2 inspection and preserve unrelated checks.
-CR-002.5 | Integration [#104](https://github.com/jjjhenriksen/iron-bird/issues/104) | Demo gap: compare separate exports with combined results without Git, CI, classroom or release authority. Passing the combined fixture alone is insufficient.
+CR-002.5 | Integration [#104](https://github.com/jjjhenriksen/iron-bird/issues/104) | Local (3f3ab95): run `node --test integration/bench-parity.test.mjs`. Git-free Proof, Checkride and Black Box exports match the combined replay on IDs, units, provenance, objection and dispositions. Swapping an evidence reference fails comparison. This checks synthetic package records, not physical measurements or installed plugins.
 
 ## Independent delivery and remaining work
 
@@ -107,7 +107,7 @@ A Review Board: challenge | Checkride [#82](https://github.com/jjjhenriksen/iron
 A Review Board: planning | Integration [#83](https://github.com/jjjhenriksen/iron-bird/issues/83) | Load alone and produce a review plan without requiring the other plugins.
 
 The following are **open acceptance checks**, not delivered features.
-Only the export comparison here is demo scope. Product work needs separate
+Product work needs separate
 planning; release decisions confer no authority. See each issue for exclusions.
 
 Source | Horizon | Lead and issue | Outcome | Acceptance check
@@ -131,7 +131,6 @@ A language | Product | Foundation [#100](https://github.com/jjjhenriksen/iron-bi
 A Proof | Product | Proof [#101](https://github.com/jjjhenriksen/iron-bird/issues/101) | Evaluate supplied analysis records against a contract | Import a synthetic analysis with assumptions, provenance and units; block a revision mismatch without executing the source.
 A adapters | Product | Proof [#102](https://github.com/jjjhenriksen/iron-bird/issues/102) | Retain source values during unit translation | Convert a synthetic inch reading and uncertainty to millimetres; preserve original values, units and source and refuse unknown units.
 A bundles | Product | Integration [#103](https://github.com/jjjhenriksen/iron-bird/issues/103) | Compose a distribution without conferring authority | Select two compatible components without a shared database; reject incompatible versions and verify no extra grants.
-CR-002.5 | Demo | Integration [#104](https://github.com/jjjhenriksen/iron-bird/issues/104) | Compare standalone and combined inspection exports | Run the Git-free bench case alone per component and together; reconcile IDs, units, provenance, objection and disposition and detect a changed reference.
 Open | Release | Coordinator [#105](https://github.com/jjjhenriksen/iron-bird/issues/105) | Document the deployment authorization boundary | Record required decision owner, target and evidence; absent authorization must leave deployment blocked. Do not deploy.
 Open | Release | Coordinator [#106](https://github.com/jjjhenriksen/iron-bird/issues/106) | Review distribution rights before Apache adoption | Inventory component rights and unresolved notices; missing clearance blocks adoption. No license changes or publication.
 
