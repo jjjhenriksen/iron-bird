@@ -107,6 +107,11 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       const findingIds = collect(rows, task.reviewerId, sessionId)
       seals.set(sessionId, { ...task, runId, receipt, findingIds, sealedAt:new Date(now).toISOString() })
     },
+    withdraw(sessionId) {
+      expect('sealed collection')
+      check(sessions.some(task => task.sessionId === sessionId), 'unknown session')
+      phase = 'aborted'
+    },
     reveal() {
       expect('sealed collection')
       check(seals.size === sessions.length, 'missing seals')

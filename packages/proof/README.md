@@ -4,6 +4,11 @@ Node 24, no install. Run `node smoke.mjs` or `node --test` here.
 Import from index.mjs. flightDemo(projectId) and inspectionDemo(projectId)
 are synthetic examples, not evidence of an external run or measurement.
 
+- Import checkMach from `./mach-envelope.mjs`. For a model validated
+  from Mach 0.2 through 0.8, `checkMach(0.81, { minimumMach:0.2, maximumMach:0.8 })`
+  flags extrapolation above the upper limit. Mach 0.8 is in range.
+  Compare finite JavaScript numbers without rounding. This checks only
+  one coordinate, not model accuracy or fitness for use.
 - verifyFlight(flightContract(projectId, revision), {authorized: true, runner})
   invokes the caller's trusted synchronous runner with {id, departure, arrival,
   revision}. Return {minutes, days} (integer local date delta). The caller
@@ -36,6 +41,15 @@ and conversions outside the inspection range or requiring rounding to
 whole nanometres throw TypeError. Scope and provenance checks remain
 with inspect; the plugin still expects millimetres.
 
+### One-sided force readings
+
+Import `assessForceBound` from `./censored.mjs`. For example,
+`assessForceBound({ relation:'>=', newtons:20 }, { minimumN:19, maximumN:21 })`
+accepts the minimum but leaves the maximum inconclusive: the force might
+be 22 N. Supply inclusive bounds (`>=` or `<=`) in whole newtons only.
+The caller must establish the bound; saturation alone does not establish
+a calibrated limit. There is no overall verdict.
+
 ### Supplied analysis (standalone)
 Import `evaluateAnalysis(contractJSON, reportJSON)` from `./analysis.mjs`.
 Both arguments are JSON text; see `analysis.test.mjs` for a complete pair.
@@ -49,6 +63,15 @@ Number precision for the maximum and value. Invalid criteria throw;
 missing or mismatched evidence blocks. Only a matching value above the limit
 is rejected. Acceptance compares a reported number, not the truth of the
 assumptions, authorship or analysis. No source is opened or run.
+
+### Sampled bridge holds
+
+For a timestamped synthetic hold, include `sampleTimesMs` in the hold
+record. Use strictly increasing integer milliseconds from zero through
+the end event, with at most 2000 ms between samples. Missing coverage
+blocks reliance even if the observer marks the hold continuous. This
+checks timing, not the load between readings. Summary-only records retain
+the observer-based check; they do not establish sampled coverage.
 
 ## Synthetic visual evidence
 
@@ -83,3 +106,22 @@ checkBrowser with the separate review. Missing execution or untrusted evidence
 blocks the check; observed wrong text fails. A function result cannot substitute.
 The tests exercise the comparator with synthetic records only. They neither
 launch a browser nor authenticate the adapter. Live acceptance remains open.
+
+### Checking a reviewer count
+
+Use `recount(snapshot, pin, x, claimed)` from `./recount.mjs` with a nonempty
+JSON array of finite numeric [x,y] pairs and a trusted lowercase SHA-256
+digest of its UTF-8 text. The result compares the claim with the number
+of matching rows, including duplicates. Equality is exact after conversion
+to JavaScript numbers. The checker rejects source numbers that change
+when converted back to decimal. Supply an already validated numeric query;
+normalize units first and do not use for tolerance bands. A match does not
+establish independence, calibration accuracy or completeness of the source.
+
+## Keep a local flight demo result
+
+From this directory, run `node offline.mjs` to print JSON. To save it, use
+`node offline.mjs > flight-result.json` with a fresh filename. The shell
+writes the file; Proof does not require Black Box. The synthetic result
+includes the failed 405-minute calculation and the passing 225-minute
+correction. `archived: false` means there is no archive receipt.

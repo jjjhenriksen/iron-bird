@@ -54,3 +54,29 @@ test('reject unrelated rules and stale applicability', () => {
     { criterion: 'length' }, { unit: 'in' }, { low: 14 }])
     assert.throws(() => traceEdition(snapshot, binding, { ...next, ...patch }), TypeError)
 })
+
+test('converging edition impacts list D once and leave unrelated E alone', () => {
+  const claims = ['A','B','C','D','E'].map(id => ({ ...snapshot.claims[0], id, statement:id }))
+  const edge = (fromId, toId) => ({
+    ...record(fromId + '-' + toId), fromId, toId, fromRevision:1, toRevision:1
+  })
+  // Every ordered subset of the four edges, including the empty graph.
+  function check(dependencies, unused) {
+    const manifest = { ...snapshot, claims, dependencies, evidence:[], decisions:[] }
+    const before = structuredClone(manifest)
+    const ids = new Set(dependencies.map(row => row.id))
+    const expected = ['A']
+    if (ids.has('B-A')) expected.push('B')
+    if (ids.has('C-A')) expected.push('C')
+    if ((ids.has('B-A') && ids.has('D-B')) || (ids.has('C-A') && ids.has('D-C'))) expected.push('D')
+    const result = traceEdition(manifest, { ...binding, claimId:'A' }, next)
+    assert.deepEqual(result.claims.map(row => row.id).sort(), expected, [...ids].join(', '))
+    assert.deepEqual(manifest, before)
+    let count = 1
+    for (const link of unused) {
+      count += check([...dependencies, link], unused.filter(row => row !== link))
+    }
+    return count
+  }
+  assert.equal(check([], [edge('B','A'), edge('C','A'), edge('D','B'), edge('D','C')]), 65)
+})
