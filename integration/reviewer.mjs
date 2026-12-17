@@ -119,7 +119,7 @@ export async function checkReviewerHistory(seats) {
 }
 
 // Synthetic coordinator diagnostic only. No reviewer chooses a session or policy.
-export async function checkMarkerRequests(host, agentId) {
+async function markerPair(host, agentId) {
   const snapshot = 'Synthetic marker-only access test. No external resources.'
   const pin = createHash('sha256').update(snapshot).digest('hex')
   const pair = []
@@ -133,7 +133,31 @@ export async function checkMarkerRequests(host, agentId) {
     if (text !== scope) throw Error('Invalid marker request')
     pair.push({ handle, marker: launches.get(handle).ending })
   }
-  return checkReviewerHistory(pair)
+  return pair
+}
+
+export async function checkMarkerRequests(host, agentId) {
+  return checkReviewerHistory(await markerPair(host, agentId))
+}
+
+export async function checkObservedMarkerRequests(host, agentId) {
+  if (typeof host?.reviewerInputs !== 'function') throw Error('Missing reviewer input source')
+  const pair = await markerPair(host, agentId)
+  let inputEvents = 0
+  try {
+    for (const { handle, marker } of pair) {
+      const peer = pair.find(seat => seat.marker !== marker)
+      const events = await host.reviewerInputs(handle.taskId)
+      inputEvents += checkReviewerInputs(handle, events).inputEvents
+      for (const event of events) {
+        if (event.prompt.includes(peer.marker)) throw Error()
+      }
+    }
+  } catch {
+    throw Error('Paired input evidence unconfirmed')
+  }
+  const controls = await checkReviewerHistory(pair)
+  return { ...controls, inputEvents, listedTools: 0 }
 }
 
 // Trusted coordinator only. Counts supplied events, not distinct model calls.
