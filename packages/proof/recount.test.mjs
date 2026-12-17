@@ -22,3 +22,10 @@ test('reject stale pins and malformed data even outside the selected group', () 
     assert.throws(() => recount(sample, pin, x, n), /coordinate or count/)
   }
 })
+
+test('never confirm a count by rounding distinct source coordinates together', () => {
+  const check = text => recount(text, hash(text), 1, 2)
+  assert.equal(check('[[1.0,2],[10e-1,3]]').matches, true)
+  assert.throws(() => check('[[1,2],[1.00000000000000001,3]]'), /precision/)
+  assert.throws(() => check('[[1,2],[1,1e-400]]'), /precision/)
+})
