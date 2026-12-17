@@ -49,3 +49,14 @@ Number precision for the maximum and value. Invalid criteria throw;
 missing or mismatched evidence blocks. Only a matching value above the limit
 is rejected. Acceptance compares a reported number, not the truth of the
 assumptions, authorship or analysis. No source is opened or run.
+
+## Synthetic visual evidence
+
+Import verifyMark from visual.mjs.
+verifyMark(contract, current) checks a 3×3 row-major grayscale Uint8Array
+against center-mark-v1 (white center, black surround). See visual.test.mjs.
+Pin the SHA-256 of the nine bytes, source, author and canonical UTC timestamp
+in the trusted contract. Supply the latest image from trusted storage.
+Call invalidate on replacement and issue a new contract revision to repin.
+Historical bytes alone cannot establish freshness. No camera, browser,
+identity verification or physical alignment is implied.
