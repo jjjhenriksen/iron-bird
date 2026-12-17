@@ -161,7 +161,11 @@ test('a three-claim loop cannot replace an independent inspection dependency', (
     dependencies:[edge('A','B'), edge('B','C'), edge('C','inspection')]
   }
   assert.deepEqual(decodeManifest(encodeManifest(chain)), chain)
-  const loop = { ...chain, dependencies:[edge('A','B'), edge('B','C'), edge('C','A')] }
-  assert.throws(() => validateManifest(loop), /dependency cycle/)
-  assert.throws(() => decodeManifest(JSON.stringify(loop)), /dependency cycle/)
+  const back = edge('C','A')
+  const inspection = edge('C','inspection')
+  for (const exits of [[back], [inspection, back], [back, inspection]]) {
+    const loop = { ...chain, dependencies:[edge('A','B'), edge('B','C'), ...exits] }
+    assert.throws(() => validateManifest(loop), /dependency cycle/)
+    assert.throws(() => decodeManifest(JSON.stringify(loop)), /dependency cycle/)
+  }
 })
