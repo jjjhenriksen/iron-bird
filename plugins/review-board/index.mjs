@@ -45,8 +45,43 @@ function plan(policy, input) {
     status: 'planned', isolationEvidence: 'unattested', archived: false }
 }
 
+const challengeFields = record({ projectId, checkrideId:projectId, revision,
+  findingId:projectId, reason:projectId })
+const active = new WeakMap()
+
+// In-process coordinator API only. Never enroll a supplied plan, packet or board.
+export function createActiveBoard(spec, policy, workspace, expiresAt) {
+  const { projectId, revision, scope, pin } = policy
+  nonblank(workspace)
+  nonblank(pin)
+  check(Number.isSafeInteger(expiresAt) && expiresAt > Date.now(), 'invalid expiry')
+  check(spec.projectId === projectId && spec.revision === revision && spec.scope === scope,
+    'outside authorized snapshot')
+  const board = createCheckride(spec, policy)
+  active.set(board, { workspace, projectId, revision, pin, checkrideId:spec.id, expiresAt })
+  return { board, revoke: () => active.delete(board) }
+}
+
+function challenge(api, args) {
+  exact(args, challengeFields)
+  const { projectId, checkrideId, revision, findingId, reason } = args
+  for (const value of [projectId, checkrideId, findingId, reason]) nonblank(value)
+  const { reviewHost, pluginConfig } = api
+  const { actor, workspace } = reviewHost.authenticate()
+  nonblank(actor)
+  nonblank(workspace)
+  const { pin } = pluginConfig
+  check(projectId === pluginConfig.projectId && revision === pluginConfig.revision, 'wrong project')
+  const binding = { workspace, projectId, checkrideId, revision, pin }
+  const board = reviewHost.resolveChallenge({ actor, ...binding })
+  const known = active.get(board)
+  check(known && Date.now() < known.expiresAt &&
+    Object.keys(binding).every(key => known[key] === binding[key]), 'inactive board')
+  return board.challenge(findingId, actor, reason)
+}
+
 export default definePluginEntry({
-  id: manifest.id, name: manifest.name, description: 'Plan a pinned Checkride without running it.',
+  id: manifest.id, name: manifest.name, description: 'Plan a Checkride or challenge an active review.',
   register(api) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
@@ -56,6 +91,22 @@ export default definePluginEntry({
         const details = plan(structuredClone(api.pluginConfig), structuredClone(args))
         const text = 'Planned ' + details.assignments.length + ' assignments. No sessions started; not archived.'
         return { content: [{ type: 'text', text }], details }
+      }
+    })
+    if (typeof api.reviewHost?.authenticate !== 'function' ||
+        typeof api.reviewHost.resolveChallenge !== 'function') return
+    api.registerTool({
+      name: 'iron_bird_review_challenge', label: 'Challenge finding',
+      description: 'Dispute a revealed finding without deciding it.',
+      parameters: challengeFields,
+      async execute(_callId, args) {
+        try {
+          const eventId = challenge(api, structuredClone(args))
+          return { content: [{ type:'text', text:'Challenge recorded: ' + eventId }], details:{ eventId } }
+        } catch {
+          // No oracle for findings, board state or host authorization failures.
+          throw new Error('Challenge unavailable')
+        }
       }
     })
   }

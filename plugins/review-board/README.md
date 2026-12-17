@@ -24,3 +24,31 @@ iron_bird_review_plan returns assignments, not an active board. It starts
 no sessions, verifies no isolation and archives nothing. A plan cannot
 authorize a challenge. That requires an authenticated actor and authorized
 resolver for the original active board after reveal, through this same entry.
+
+## Challenge a finding in an active review
+
+The manifest lists both tools, but only the planner registers by default.
+The optional reviewHost below is an Iron Bird in-process adapter contract,
+not a claim that the Gateway provides these APIs. Never populate it from
+pluginConfig, user input or a pack.
+
+A trusted coordinator calls the same entry module's named export
+createActiveBoard(spec, policy, workspace, expiresAt) with the protected
+snapshot policy (including pin), workspace ID and absolute millisecond expiry.
+Keep the returned board and revoke function private. Seal and reveal on that
+board. Revoke on loss of authorization or completion; phase checks also deny
+late calls. Handles are process-local: plans, exports and objects from a
+previous module instance are not restorable handles.
+
+Supply api.reviewHost with two synchronous, request-scoped operations:
+authenticate() returns the verified { actor, workspace } for this invocation;
+resolveChallenge({ actor, workspace, projectId, checkrideId, revision, pin })
+must authorize that actor for this exact review on every call and return the
+original board or null. Without both capabilities the tool is unavailable.
+No actor is accepted from tool arguments.
+
+During examination iron_bird_review_challenge accepts only projectId,
+checkrideId, revision, findingId and reason. Success returns details.eventId
+for the linked dispute, not a disposition or archival receipt. Denials reveal
+no findings. The standalone test uses synthetic receipts and simulated host
+authority even with the real SDK helper; it does not demonstrate live isolation.
