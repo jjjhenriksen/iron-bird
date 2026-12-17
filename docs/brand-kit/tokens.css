@@ -1,0 +1,10 @@
+:root {
+ color-scheme:dark;
+ --ib-oxblood:#6b1d2f; --ib-brass:#d9b46d; --ib-steel:#333b46; --ib-hull:#1e252e;
+ --ib-silver:#c8d2da; --ib-white:#f3f5f7;
+ --ib-accepted:#9ce1b7; --ib-caution:#ffd792; --ib-failed:#ffa6a5; --ib-focus:#a9ceff;
+ --ib-bg:var(--ib-hull); --ib-surface:var(--ib-steel); --ib-text:var(--ib-white);
+ --ib-muted:var(--ib-silver); --ib-link:var(--ib-brass); --ib-edge:#87939f;
+ --ib-body:system-ui,sans-serif; --ib-mono:ui-monospace,SFMono-Regular,monospace;
+ --ib-s1:4px; --ib-s2:8px; --ib-s3:12px; --ib-s4:16px; --ib-s5:24px; --ib-s6:32px;
+}
