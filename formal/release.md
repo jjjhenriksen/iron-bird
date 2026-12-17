@@ -18,3 +18,13 @@ Run `node --test packages/checkride/duties.test.mjs` for analogous alias
 tests. This is not a release role or a grant of authority. The release
 guard here is a specification, not evidence of an implemented release
 gate, host authentication, student merge rights or deployment approval.
+
+For the independence predicate only, Checkride now exposes
+`preflightRelease(workId, candidate, designersByWork, principalByActor)`
+in the same module. Supply a trusted Map from pinned work IDs to nonempty
+arrays of original designer actor IDs and a trusted Map from actor IDs to
+canonical principals. The check repeats the comparison for each designer
+of that item, rejects unresolved identities, and returns only
+`{ separated:true }` on success. The test command above covers the alias,
+coauthor and unrelated-work cases. This is an opt-in preflight; it neither
+checks authorization nor proves the caller supplied complete authorship.

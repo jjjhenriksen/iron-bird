@@ -20,3 +20,16 @@ export function preflightDuties(assignments, principalByActor) {
   }
   return { separated:true }
 }
+
+// Trusted caller pins the work item and supplies complete original authorship.
+// No release authorization, even on success.
+export function preflightRelease(workId, candidate, designersByWork, principalByActor) {
+  requireThat(designersByWork instanceof Map && principalByActor instanceof Map, 'trusted maps required')
+  const designers = designersByWork.get(identity(workId))
+  requireThat(Array.isArray(designers) && designers.length > 0, 'missing design attribution')
+  const resolve = actor => identity(principalByActor.get(identity(actor)))
+  const releaser = resolve(candidate)
+  for (const designer of designers)
+    requireThat(resolve(designer) !== releaser, 'distinct principals required')
+  return { separated:true }
+}
