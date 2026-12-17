@@ -191,6 +191,8 @@
     "packages/core/use.test.mjs"
   ],
   "Reject stale or out-of-scope evidence and unsupported acceptance": [
+    "formal/Closure.lean",
+    "formal/Closure.md",
     "formal/Disposition.lean",
     "formal/Disposition.md",
     "integration/drawing.mjs",
