@@ -43,3 +43,32 @@ test('unresolved escalation shows only structured summaries; resolution removes 
   assert.deepEqual(b.instructorInbox(), [])
   assert.throws(() => b.escalate('label','student','again'))
 })
+
+for (const status of ['unknown','inconclusive','disputed','stale','blocked','conditionally accepted']) {
+  test(status + ': retain unresolved limits through escalation and JSON export', () => {
+    const { board:b } = flightBoard()
+    const eid = b.evidence('label','proof','Partial timetable')
+    const reason = 'Destination offset unconfirmed'
+    const limits = { nextEvidence:'Obtain dated arrival record' }
+    const submit = (details, text = reason) => b.verify('label','proof',status,text,[eid],details)
+    if (status === 'conditionally accepted') {
+      assert.throws(() => submit(limits))
+      assert.throws(() => submit({ ...limits, conditions:' ' }))
+      limits.conditions = 'Simulation only until offset confirmed'
+    }
+    assert.throws(() => submit(limits, ' '))
+    assert.throws(() => submit({ ...limits, nextEvidence:' ' }))
+    assert.throws(() => submit(undefined))
+    submit({ ...limits, transcript:'restricted' })
+    b.escalate('label','student','Review arrival date')
+    const expected = { findingId:'label', status, reason, ...limits }
+    const [item] = b.instructorInbox()
+    const packet = JSON.parse(JSON.stringify(b.report()))
+    assert.deepEqual(packet.conclusions[0], expected)
+    assert.equal(item.status, status)
+    for (const key of ['reason', ...Object.keys(limits)]) assert.equal(item[key], expected[key])
+    assert.doesNotMatch(JSON.stringify([item,packet]), /restricted/)
+    assert.deepEqual(packet.events.filter(e => e.type === 'disposition').map(e => e.payload),
+      [{ findingId:'label', text:reason, outcome:status, evidenceIds:[eid], ...limits }])
+  })
+}
