@@ -126,3 +126,12 @@ for (const [when, offset, valid] of [
     assert.deepEqual(calls, [0, 2])
   })
 }
+
+test('bridge refuses lossy UTF-8 snapshots before dispatch', async () => {
+  let calls = 0
+  for (const text of ['\ud800', '\udfff']) {
+    await assert.rejects(collect(board(), text, task => { calls++; return host(task) }), /snapshot/)
+  }
+  assert.equal(calls, 0)
+  await collect(board(), '\ufffd\ud83d\ude80', host)
+})
