@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iron Bird · Revision navigation</title>
+<link rel="stylesheet" href="../../docs/brand-kit/tokens.css">
+<link rel="stylesheet" href="../../docs/brand-kit/kit.css">
+<style>
+  .ib nav [aria-current] { color: var(--ib-text); font-weight: bold }
+  .ib .signature { display: inline-block; background: var(--ib-oxblood); padding: var(--ib-s2) }
+  .ib #context { overflow-wrap: anywhere }
+</style>
+<body class="ib">
+<main>
+  <header>
+    <span class="signature"><img src="../../docs/brand-kit/assets/bird-reverse.svg" width="48" alt=""></span>
+    <p>Iron Bird · Synthetic revision navigation</p>
+  </header>
+  <nav id="views" aria-label="Suite views"></nav>
+  <p class="meta" id="context"></p>
+  <section class="surface" aria-labelledby="heading">
+    <h1 id="heading"></h1>
+    <p id="record"></p>
+  </section>
+  <nav id="revisions" aria-label="Select a fixture revision"></nav>
+  <p>Read-only fixture. No live review, merge, or archive actions.</p>
+</main>
+<script type="module" src="view.mjs"></script>
+</body>
+</html>
