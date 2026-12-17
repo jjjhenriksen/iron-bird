@@ -322,6 +322,7 @@
   "Do not weaken protected instructor policy through customization": [
     "templates/implementation.md",
     "templates/projects/README.md",
+    "templates/projects/aerospace.json",
     "templates/projects/civil.json",
     "templates/projects/education.json",
     "templates/projects/index.mjs",

@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "model": "Identify model revision, solver, assumptions, inputs, units and validation limits.",
+    "envelope": "List modeled conditions, configuration, bounds and excluded regions. Mark unsupported extrapolation.",
+    "test-card": "Draft a simulation card with case ID, model revision, input point, expected response, tolerance and stop criteria. No flight authority."
+  },
+  "roles": {
+    "modeler": "Model owner: explain assumptions and sensitivity to uncertain inputs.",
+    "envelope-reviewer": "Independent reviewer: challenge boundary cases and mismatched configurations."
+  },
+  "methods": {
+    "boundary-check": "Compare interior, boundary and excluded points on paper. Never extend the envelope from a prediction.",
+    "performance-review": "Compare predictions with separately sourced observations only for matching configurations, units and conditions. Record residuals and uncertainty."
+  },
+  "milestones": {
+    "model-review": "Review applicability before interpreting predictions.",
+    "card-review": "Check the simulation card against the envelope and flag missing evidence. Review is not operational clearance."
+  },
+  "evidence": {
+    "simulated": "Label simulated performance with case ID, input point, model revision and output units. A plan is not a run.",
+    "observed": "Record observed performance only from independent measurement records with source, specimen, conditions and uncertainty. Otherwise mark unknown.",
+    "discrepancy": "Retain disagreements and identify the next evidence needed. Grant no flight authority."
+  },
+  "integrations": { "simulation-log": "Optional local simulation log for review only." }
+}
