@@ -17,3 +17,15 @@ test('reject invalid inputs rather than clamping duty', () => {
     assert.throws(() => averageWatts(watts, 25), RangeError)
   }
 })
+
+test('average matches energy summed over eight one-second steps', () => {
+  for (const watts of [0, 1, 10, 20]) {
+    for (let on = 0; on <= 8; on++) {
+      let joules = 0
+      for (let second = 0; second < 8; second++) {
+        if (second < on) joules += watts
+      }
+      assert.equal(averageWatts(watts, on * 12.5), joules / 8)
+    }
+  }
+})
