@@ -27,3 +27,14 @@ test('no rounding or implicit alignment for unsupported orientations', () => {
     assert.throws(() => compareCouponAxes(coupon, { materialDeg: 0, loadDeg }), TypeError)
   }
 })
+
+test('full turn distinguishes fixed load from common rotation', () => {
+  const transverse = { materialDeg: 0, loadDeg: 90 }
+  for (let materialDeg = 0; materialDeg < 360; materialDeg++) {
+    const fixed = { materialDeg, loadDeg: 0 }
+    assert.equal(compareCouponAxes(coupon, fixed).aligned, [0, 180].includes(materialDeg))
+    assert.equal(compareCouponAxes(transverse, fixed).aligned, [90, 270].includes(materialDeg))
+    assert.equal(compareCouponAxes(coupon, { materialDeg, loadDeg: materialDeg }).aligned, true)
+    assert.equal(compareCouponAxes(transverse, { materialDeg, loadDeg: materialDeg + 90 }).aligned, true)
+  }
+})
