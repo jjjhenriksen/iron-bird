@@ -60,3 +60,13 @@ in the trusted contract. Supply the latest image from trusted storage.
 Call invalidate on replacement and issue a new contract revision to repin.
 Historical bytes alone cannot establish freshness. No camera, browser,
 identity verification or physical alignment is implied.
+
+## Recheck a synthetic flight receipt
+
+Use verifyFlightReceipt from receipt.mjs with the CR-001 contract, a trusted
+review and a separately obtained receipt (receipt.test.mjs). The coordinator
+must authenticate the runner, establish independent identities, supply a fresh
+run ID, hash the reviewed implementation and authorize the check. Proof compares
+those pins and the complete contract, then scores the ordered outputs itself.
+It neither executes external code nor authenticates a receipt. Retain the run
+with its result and invalidate on revision changes.
