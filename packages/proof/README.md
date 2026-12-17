@@ -59,6 +59,15 @@ missing or mismatched evidence blocks. Only a matching value above the limit
 is rejected. Acceptance compares a reported number, not the truth of the
 assumptions, authorship or analysis. No source is opened or run.
 
+### Sampled bridge holds
+
+For a timestamped synthetic hold, include `sampleTimesMs` in the hold
+record. Use strictly increasing integer milliseconds from zero through
+the end event, with at most 2000 ms between samples. Missing coverage
+blocks reliance even if the observer marks the hold continuous. This
+checks timing, not the load between readings. Summary-only records retain
+the observer-based check; they do not establish sampled coverage.
+
 ## Synthetic visual evidence
 
 Import verifyMark from visual.mjs.
@@ -92,3 +101,22 @@ checkBrowser with the separate review. Missing execution or untrusted evidence
 blocks the check; observed wrong text fails. A function result cannot substitute.
 The tests exercise the comparator with synthetic records only. They neither
 launch a browser nor authenticate the adapter. Live acceptance remains open.
+
+### Checking a reviewer count
+
+Use `recount(snapshot, pin, x, claimed)` from `./recount.mjs` with a nonempty
+JSON array of finite numeric [x,y] pairs and a trusted lowercase SHA-256
+digest of its UTF-8 text. The result compares the claim with the number
+of matching rows, including duplicates. Equality is exact after conversion
+to JavaScript numbers. The checker rejects source numbers that change
+when converted back to decimal. Supply an already validated numeric query;
+normalize units first and do not use for tolerance bands. A match does not
+establish independence, calibration accuracy or completeness of the source.
+
+## Keep a local flight demo result
+
+From this directory, run `node offline.mjs` to print JSON. To save it, use
+`node offline.mjs > flight-result.json` with a fresh filename. The shell
+writes the file; Proof does not require Black Box. The synthetic result
+includes the failed 405-minute calculation and the passing 225-minute
+correction. `archived: false` means there is no archive receipt.
