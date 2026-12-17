@@ -43,7 +43,9 @@ Supply a trusted v1 contract with finite inclusive maximum, method, unit,
 author, source and ordered nonempty string lists for assumptions, inputs
 and limitations. The report replaces maximum with value, contractId and
 offset-aware recordedAt, has its own id and matches all other fields exactly.
-Use JSON numbers within JavaScript Number precision. Invalid criteria throw;
+Numeric revisions must be exact positive safe integers in the original JSON
+on both sides. String pins match only identical strings. Use JavaScript
+Number precision for the maximum and value. Invalid criteria throw;
 missing or mismatched evidence blocks. Only a matching value above the limit
 is rejected. Acceptance compares a reported number, not the truth of the
 assumptions, authorship or analysis. No source is opened or run.

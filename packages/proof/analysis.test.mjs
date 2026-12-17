@@ -41,3 +41,24 @@ test('#101 parse JSON only and refuse incomplete criteria', () => {
   }
   assert.throws(() => evaluateAnalysis('{}', JSON.stringify(record)), TypeError)
 })
+
+// Substitute after serialization so the fixture itself cannot round the pin.
+const raw = (data, token) => JSON.stringify(data).replace('"revision":2', '"revision":' + token)
+const compare = (left, right) => evaluateAnalysis(raw(contract, left), raw(record, right))
+
+test('#101 block lossy report revisions', () => {
+  for (const token of ['2.0000000000000001', '19999999999999999e-16']) {
+    assert.equal(compare('2', token).status, 'blocked')
+  }
+})
+
+test('#101 refuse lossy contract revisions', () => {
+  assert.throws(() => compare('2.0000000000000001', '2'), TypeError)
+})
+
+test('#101 preserve exact numeric and string pins without coercion', () => {
+  for (const token of ['2', '2.00', '20e-1']) assert.equal(compare('2', token).status, 'accepted')
+  assert.equal(compare('"B"', '"B"').status, 'accepted')
+  assert.equal(compare('2', '"2"').status, 'blocked')
+  assert.equal(compare('2', '3').status, 'blocked')
+})

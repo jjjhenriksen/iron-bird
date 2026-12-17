@@ -6,10 +6,25 @@ const lists = ['assumptions', 'inputs', 'limitations']
 const labels = ['method', 'unit', 'author', 'source']
 const pins = ['schemaVersion', 'projectId', 'revision', ...lists, ...labels]
 
+// A rounded Number can look integral. Check that shifting the decimal
+// point discards only zeroes in the original JSON token.
+function exactRevision(source, value) {
+  if (!Number.isSafeInteger(value) || value <= 0) return false
+  const [mantissa, exponent = '0'] = source.split(/[eE]/)
+  const [whole, fraction = ''] = mantissa.split('.')
+  const places = fraction.length - Number(exponent)
+  return places <= 0 || !/[1-9]/.test((whole + fraction).slice(-places))
+}
+
 function parse(text) {
   if (typeof text !== 'string') return null
   try {
-    return JSON.parse(text)
+    return JSON.parse(text, (key, value, { source }) => {
+      if (key === 'revision' && typeof value === 'number' && !exactRevision(source, value)) {
+        return undefined // Missing required pin fails shape validation on either side.
+      }
+      return value
+    })
   } catch {
     return null
   }
