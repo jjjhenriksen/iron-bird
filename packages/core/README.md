@@ -55,3 +55,17 @@ Call `traceDecision(decodeManifest(json), 'repeat')` on the exported
 (including its argument and any objection), claim and evidence, newest first.
 The trace checks references, not whether the reasoning is sound or the
 history is authentic.
+
+## Replace an installed component
+
+For a flat assembly, add a nonempty ordered `members` list to its physical
+configuration. Each slot pins a part by `configurationId` and
+`configurationRevision`. A physical specimen can occupy only one slot in
+the snapshot. Assembly evidence must repeat the exact list as observed.
+
+See assembly.test.mjs: `replaceMember(snapshot, 'A', 'A-shaft', pin('spare'), 2, 2)`
+selects an existing spare configuration and supplies new assembly and snapshot
+revisions. Keep the input as history. The returned `manifest` omits the
+`staleClaims` (returned separately), their evidence and decisions, and links
+touching affected nodes. Re-establish dependencies and inspect again before
+making fresh claims. This checks pins, not the authenticity of rewritten data.
