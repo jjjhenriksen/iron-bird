@@ -38,3 +38,24 @@ give reviewers write tools. No implementation or merge operation is exposed.
    report() freezes the run, includes source records and is NOT an inbox.
    Archive its events array in order (Black Box importJSON accepts the
    JSON-encoded array). No grade, release permission or automatic merge.
+
+## Host receipts for an independent review
+
+For a formal run the trusted coordinator must set protected policy.pin to the
+SHA-256 hex of the exact snapshot before dispatch. Omission is for standalone
+fixtures only (report.isolationEvidence = "unattested"). Reject unattested
+reports for live acceptance. Instead of a run string, pass this third argument
+to seal for each pinned task, from the host only:
+
+    { taskId: task.sessionId, reviewerId, revision, pin, fresh: true,
+      isolated: true, readOnly: true, runHash, sessionHash,
+      peerAccess: "denied", denialHash, deniedAt }
+
+Hash trimmed host run and external session IDs and the task-specific peer
+read denial audit record separately (lowercase SHA-256 hex, unique per field
+within the board). Use the same clock for board and denial: deniedAt is UTC
+ISO with milliseconds, from board creation through seal inclusive. Retain
+sanitized audit evidence binding the actual denial to this task and session.
+The board checks references before collecting findings. "host-receipts" means
+structural validation only: the host must authenticate records, prevent reuse
+across boards and enforce isolation until reveal. Hashes do not prove a live run.

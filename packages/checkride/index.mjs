@@ -6,6 +6,30 @@ export { triggers, allowed } from './policy.mjs'
 const resolved = ['overturned', 'upheld']
 const outcomes = [...resolved, 'inconclusive', 'unknown', 'stale', 'blocked', 'disputed', 'conditionally accepted']
 
+function digest(value) {
+  check(typeof value === 'string' && /^[a-f0-9]{64}$/.test(value), 'expected SHA-256 hex')
+  return value
+}
+
+// Audit references come from the trusted host, never from a reviewer.
+function validateReceipt(input, task, pin, issuedAt, sealedAt, seals) {
+  const { taskId, reviewerId, revision, fresh, isolated, readOnly, peerAccess,
+    runHash, sessionHash, denialHash, deniedAt, pin:observed } = input ?? {}
+  check(taskId === task.sessionId && reviewerId === task.reviewerId &&
+    revision === task.revision && observed === pin, 'receipt does not match pinned task')
+  check(fresh === true && isolated === true && readOnly === true && peerAccess === 'denied',
+    'missing isolation evidence')
+  const time = typeof deniedAt === 'string' ? Date.parse(deniedAt) : NaN
+  check(time >= issuedAt && time <= sealedAt && new Date(time).toISOString() === deniedAt,
+    'denial outside collection window')
+  const refs = { runHash, sessionHash, denialHash }
+  for (const [key, value] of Object.entries(refs)) {
+    digest(value)
+    for (const seal of seals.values()) check(seal.receipt[key] !== value, 'reused ' + key)
+  }
+  return { taskId, reviewerId, revision, pin, fresh, isolated, readOnly, peerAccess, ...refs, deniedAt }
+}
+
 // Only the trusted coordinator receives this object. Reviewers receive one task each.
 export function createCheckride({ schemaVersion, id, projectId, revision, scope, reviewers, injected = [] }, policy) {
   const roster = admit(reviewers, policy)
@@ -13,6 +37,9 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
   if (!Number.isSafeInteger(revision) || revision <= 0) nonblank(revision)
   const base = { schemaVersion, projectId: nonblank(projectId), revision }
   const packet = { ...base, id: nonblank(id), scope: nonblank(scope) }
+  const pin = 'pin' in policy ? digest(policy.pin) : null
+  const issuedAt = Date.now()
+  packet.isolationEvidence = pin ? 'host-receipts' : 'unattested'
   const sessions = [...roster].map(reviewerId => {
     const sessionId = randomUUID()
     return { ...base, id: sessionId, sessionId, reviewerId, checkrideId: id, scope }
@@ -55,16 +82,19 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
 
   return Object.freeze({
     get sessions() { return structuredClone(sessions) },
-    seal(sessionId, rows, runId = null) {
+    seal(sessionId, rows, reference = null) {
       expect('sealed collection')
       const task = sessions.find(s => s.sessionId === sessionId)
       check(task && !seals.has(sessionId), 'unknown or already sealed session')
-      if (runId !== null) {
+      const now = Date.now()
+      const receipt = pin ? validateReceipt(reference, task, pin, issuedAt, now, seals) : null
+      const runId = receipt ? receipt.runHash : reference
+      if (!receipt && runId !== null) {
         nonblank(runId)
         check(![...seals.values()].some(s => s.runId === runId), 'duplicate run')
       }
       const findingIds = collect(rows, task.reviewerId, sessionId)
-      seals.set(sessionId, { ...task, runId, findingIds, sealedAt:new Date().toISOString() })
+      seals.set(sessionId, { ...task, runId, receipt, findingIds, sealedAt:new Date(now).toISOString() })
     },
     reveal() {
       expect('sealed collection')
