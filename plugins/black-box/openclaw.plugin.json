@@ -2,5 +2,6 @@
   "id": "iron-bird-black-box",
   "name": "Iron Bird Black Box",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "controlUi": { "entry": "dist/control-ui/index.js", "styles": ["dist/control-ui/panel.css"] },
   "contracts": { "tools": ["iron_bird_history_replay"] }
 }

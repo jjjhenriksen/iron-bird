@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,7 +14,7 @@ test('discover and invoke only the staged Black Box artifact', t => {
   function digest() {
     const hash = createHash('sha256')
     for (const file of readdirSync(cwd, { recursive: true }).sort()) {
-      if (file !== 'history') hash.update(file).update(readFileSync(join(cwd, file)))
+      if (statSync(join(cwd, file)).isFile()) hash.update(file).update(readFileSync(join(cwd, file)))
     }
     return hash.digest('hex')
   }
