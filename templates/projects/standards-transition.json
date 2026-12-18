@@ -1,0 +1,17 @@
+{
+  "artifacts": {
+    "standards-transition": "Compare fictional ST-A clause 4 (10 s delay) with ST-B clause 5 (8 s for indoor units)."
+  },
+  "roles": {
+    "standards-transition": "The standards analyst records applicability. The decision owner reviews affected requirements and dissent."
+  },
+  "methods": {
+    "standards-transition": "Map the changed clause to unit U1 and record its installation category before considering adoption."
+  },
+  "milestones": {
+    "standards-transition": "Keep ST-A until review. A documented indoor installation makes ST-B eligible for decision, not automatic adoption."
+  },
+  "evidence": {
+    "standards-transition": "Attach the edition crosswalk and U1 site record. A missing site category leaves applicability uncertain even if ST-B is newer."
+  }
+}
