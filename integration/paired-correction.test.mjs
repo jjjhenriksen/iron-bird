@@ -190,3 +190,20 @@ test('neither assigned reviewer may implement the correction', async () => {
   }
   assert.deepEqual(outcomes, ['blocked', 'blocked'])
 })
+
+test('reviewers cannot direct or rerun a paired correction, even together', async () => {
+  const base = await fixture()
+  const [a, b] = JSON.parse(base.manifest).tasks.map(task => task.reviewerId)
+  for (const [student, runner] of [[a, b], [b, a], [a, 'runner'], [b, 'runner'],
+    ['student', a], ['student', b]]) {
+    const f = structuredClone(base)
+    const direction = f.events.at(-3)
+    const rerun = f.events.at(-1)
+    direction.actor = direction.payload.record.student = f.pins.student = student
+    rerun.actor = rerun.payload.record.runner = f.pins.runner = runner
+    const { root, link } = witness(f)
+    const result = check(root, link, f.manifest, reopen(f.events))
+    assert.equal(result.review.status, 'matched')
+    assert.equal(result.status, 'blocked')
+  }
+})

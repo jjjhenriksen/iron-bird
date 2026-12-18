@@ -27,8 +27,9 @@ export function verifyPairedCorrection(expectedSha256, link, manifest, archive) 
 
   // Compare both assigned reviewers, including seats without findings.
   // Exact IDs only: the host must resolve aliases before assigning roles.
-  if (JSON.parse(manifest).tasks.some(task => task.reviewerId === pins.implementer)) {
-    const correction = { mode: 'synthetic', status: 'blocked', reason: 'Reviewer cannot implement correction' }
+  const team = new Set([pins.student, pins.implementer, pins.runner])
+  if (JSON.parse(manifest).tasks.some(task => team.has(task.reviewerId))) {
+    const correction = { mode: 'synthetic', status: 'blocked', reason: 'Reviewer cannot direct, implement or rerun correction' }
     return { mode: 'synthetic', authenticated: false, status: correction.status, review, correction }
   }
 
