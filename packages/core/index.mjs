@@ -138,6 +138,8 @@ function check(m) {
 function parseSnapshot(json) {
   const rounded = new WeakMap()
   const snapshot = JSON.parse(json, function (key, value, {source}) {
+    if (key === 'schemaVersion' && value === 0)
+      requireThat(source === '0', 'schemaVersion')
     if (Number.isSafeInteger(value) && value > 0 && /[.eE]/.test(source)) {
       const [mantissa, exponent = '0'] = source.split(/[eE]/)
       const decimals = mantissa.split('.')[1]?.length ?? 0
@@ -344,4 +346,14 @@ export function revisionAtSerial(ranges, serial) {
   }
   if (selected === undefined) throw new RangeError('No applicable revision')
   return selected
+}
+
+// Synthetic v0 snapshots used v1 records but omitted empty collections.
+export function upgradeSnapshot(json) {
+  if (typeof json !== 'string') throw TypeError('Expected snapshot JSON')
+  const row = parseSnapshot(json)
+  if (row?.schemaVersion === 1) return validateManifest(row)
+  requireThat(row?.schemaVersion === 0, 'snapshot version')
+  return validateManifest({ claims: [], configurations: [], evidence: [], dependencies: [],
+    ...row, schemaVersion: 1 })
 }
