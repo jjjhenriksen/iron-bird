@@ -40,6 +40,7 @@
     "demo/concurrent-measurement.test.mjs",
     "demo/dependencies.html",
     "demo/dissent.mjs",
+    "demo/duplicate-directions.test.mjs",
     "demo/handoff.mjs",
     "demo/handoff.test.mjs",
     "demo/playback.mjs",
