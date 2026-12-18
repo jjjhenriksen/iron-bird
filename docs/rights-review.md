@@ -45,3 +45,18 @@ Exclude or replace uncleared material and repeat the comparison. For example,
 a matching SVG with no artwork permission still blocks the candidate.
 Only the owner can decide whether to adopt a license after review.
 Publication and deployment require separate authorization.
+
+## Repeatable private inventory
+
+On Node 24 with Git, run `node scripts/rights.mjs > PRIVATE-NEW-PATH`
+(use a fresh private output path). Exit 2 means the report was generated
+but redistribution is blocked. Other errors mean no usable review.
+Run `node --test scripts/rights.test.mjs` to compare with the Git tree.
+
+The report pins HEAD and each path and blob, including this review. Source
+categories are leads for the checks above, not claims about authorship.
+The revision and path locate each source; use `git log --follow REV -- PATH`
+to trace changes. Rights holders, grants, terms and notice locations remain
+unverified for every entry. No category clears automatically. Untracked
+files, generated archives and off-repo media need separate review against
+the actual release candidate. No license or distribution authorization changes.
