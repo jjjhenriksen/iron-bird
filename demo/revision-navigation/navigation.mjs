@@ -1,5 +1,5 @@
 export const views = Object.freeze({
-  authoring: 'Authoring', checkride: 'Checkride', replay: 'Black Box',
+  authoring: 'Authoring', checkride: 'Checkride', replay: 'Black Box', proof: 'Proof',
 })
 
 function one(params, key) {

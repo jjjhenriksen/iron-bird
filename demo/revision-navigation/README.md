@@ -39,3 +39,15 @@ no B2. Storage is not authenticated or shared project persistence.
 
 [Before](fork-before.png) · [Keyboard control](fork-control.png) ·
 [B2 review after reload](fork-review.png). Chrome 159, synthetic records.
+
+### Inspect a stale reading
+
+On A1, Tab to Proof, press Enter, then Tab to Inspect reading and press
+Enter. Escape returns focus to Inspect reading. Repeat in Black Box.
+Both show E-182, A1, missing uncertainty and the changed runner. This
+synthetic observation cannot support a new decision. A2, missing A1 and
+Checkride have no inspector for it.
+
+[Before](inspect-before.png) · [Proof](inspect-proof.png) ·
+[Black Box](inspect-replay.png). Keyboard and matching text checked in
+Chrome 159 at 360 × 680. No live integration or screen reader tested.
