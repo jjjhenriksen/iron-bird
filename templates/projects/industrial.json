@@ -1,0 +1,18 @@
+{
+  "artifacts": {
+    "process-map": "Map stations, queues, rework loops and inspection points.",
+    "throughput": "Record the shift window, downtime and unique finished units."
+  },
+  "roles": {
+    "industrial": "Process analyst: reconcile station counts and work in progress."
+  },
+  "methods": {
+    "industrial": "Compare good units per elapsed hour with first-pass yield. Count rework separately."
+  },
+  "milestones": {
+    "industrial": "Resolve missing shift boundaries and duplicate unit IDs before comparing lines."
+  },
+  "evidence": {
+    "industrial": "Link quality records to the lot, rejects and rework. Preserve the original disposition."
+  }
+}
