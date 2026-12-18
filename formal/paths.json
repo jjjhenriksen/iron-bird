@@ -504,6 +504,7 @@
     "packages/black-box/derivative.test.mjs"
   ],
   "Respect reviewer capacity and release only the matching lease": [
+    "formal/leases.test.mjs",
     "packages/checkride/slots.mjs",
     "packages/checkride/slots.test.mjs"
   ],
