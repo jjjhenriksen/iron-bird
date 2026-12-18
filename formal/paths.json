@@ -700,7 +700,9 @@
     "packages/core/storage.test.mjs",
     "packages/core/traveler.md",
     "packages/core/traveler.mjs",
-    "packages/core/traveler.test.mjs"
+    "packages/core/traveler.test.mjs",
+    "plugins/field-investigation/baseline.mjs",
+    "plugins/field-investigation/baseline.test.mjs"
   ],
   "Reject incomplete latency and resource measurements": [
     "scripts/latency.md",
