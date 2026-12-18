@@ -79,6 +79,7 @@
     "formal/paths.json"
   ],
   "Preserve pins and role boundaries across interface and dispatch transitions": [
+    "formal/aliases.test.mjs",
     "formal/receipt-binding.md",
     "formal/receipt-binding.smt2",
     "integration/bench-parity.test.mjs",
