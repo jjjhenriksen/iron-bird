@@ -175,3 +175,18 @@ test('committed mismatched pins block and stale minutes fail on replay', async (
   const { root, link } = witness(f)
   assert.equal(check(root, link, f.manifest, reopen(f.events)).status, 'failed')
 })
+
+test('neither assigned reviewer may implement the correction', async () => {
+  const outcomes = []
+  for (const index of [0, 1]) {
+    const f = await fixture()
+    const { reviewerId } = JSON.parse(f.manifest).tasks[index]
+    const build = f.events.at(-2)
+    build.actor = build.payload.record.implementer = f.pins.implementer = reviewerId
+    const { root, link } = witness(f)
+    const result = check(root, link, f.manifest, reopen(f.events))
+    assert.equal(result.review.status, 'matched')
+    outcomes.push(result.status)
+  }
+  assert.deepEqual(outcomes, ['blocked', 'blocked'])
+})
