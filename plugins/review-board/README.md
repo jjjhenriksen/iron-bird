@@ -27,7 +27,7 @@ resolver for the original active board after reveal, through this same entry.
 
 ## Challenge a finding in an active review
 
-The manifest lists both tools, but only the planner registers by default.
+Only the planner registers by default.
 The optional reviewHost below is an Iron Bird in-process adapter contract,
 not a claim that the Gateway provides these APIs. Never populate it from
 pluginConfig, user input or a pack.
@@ -52,3 +52,25 @@ checkrideId, revision, findingId and reason. Success returns details.eventId
 for the linked dispute, not a disposition or archival receipt. Denials reveal
 no findings. The standalone test uses synthetic receipts and simulated host
 authority even with the real SDK helper; it does not demonstrate live isolation.
+
+## Launch reviewers (opt-in)
+
+A trusted operator can set `allowLaunch: true` and restrict
+`iron_bird_review_launch` to the authorized coordinator through OpenClaw's
+tool policy. It is optional and not registered without a subagent runtime.
+The day-zero planner preset does not opt in. Each required specialist ID
+must be a real, separately configured OpenClaw agent ID on the host. The
+launch roster must match the configured required roster exactly (2–8);
+the planner still accepts additional specialists.
+
+Use the plan arguments plus the exact UTF-8 snapshot string (up to 16 KiB).
+A mismatched snapshot or roster starts nothing. Each acknowledged launch
+has a fresh reviewer session and yields hashes, not raw run/session IDs.
+If any launch is unconfirmed, stop and reconcile with the Gateway rather
+than retrying. An in-process guard prevents reuse of a review ID for the
+same project, revision and pin, with at most 64 attempts per registration.
+It does not survive a restart or establish host authorization.
+
+Dispatch acknowledgment is not a reply, an isolation receipt, a sealed
+finding, or an archived review. The launcher does not grant history access
+or change any role policy. Use synthetic data for qualification.

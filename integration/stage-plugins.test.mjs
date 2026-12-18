@@ -32,7 +32,7 @@ test('fresh private builds match byte for byte and never overlay a destination',
   const bytes = readFileSync(join(root, 'inventory.json'))
   assert.equal(hash(bytes), pin)
   const files = JSON.parse(bytes).sha256
-  assert.equal(Object.keys(files).length, 19)
+  assert.equal(Object.keys(files).length, 21)
   for (const [path, digest] of Object.entries(files)) {
     assert.equal(hash(readFileSync(join(root, path))), digest)
   }
