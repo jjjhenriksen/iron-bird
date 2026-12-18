@@ -17,11 +17,24 @@ From the repository root, use Node.js 24 with writable temporary storage.
 No install, credentials or Gateway required.
 
 ```sh
-node demo/run.mjs
+node demo/challenge.mjs
 ```
+
+**Pause at the first prompt.** Decide what you would change before reading
+on. Type `challenge` to dispute the proposed removal of `+1 day` and follow
+the prompts, or type `stop` to exit without running revision 2.
 
 **Private prototype · Synthetic examples.** No live reviewers, proof of
 reviewer isolation or authorization for physical tests.
+
+### Replay both reviews
+
+Ready for the answers? This separate, read-only replay prints the flight
+and bore verdicts immediately. It does not use your interactive choices.
+
+```sh
+node demo/run.mjs
+```
 
 ### What to look for
 
