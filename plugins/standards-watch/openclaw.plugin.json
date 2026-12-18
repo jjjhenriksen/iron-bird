@@ -1,0 +1,6 @@
+{
+  "id": "iron-bird-standards-watch",
+  "name": "Iron Bird Standards Watch",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_watch_standards"] }
+}

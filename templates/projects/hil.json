@@ -1,0 +1,17 @@
+{
+  "artifacts": {
+    "hil": "Plan a simulated sensor dropout on virtual bench V1 with controller C2. No physical equipment."
+  },
+  "roles": {
+    "hil": "Bench designer specifies the stimulus; verifier compares the independent output trace."
+  },
+  "methods": {
+    "hil": "Use integer milliseconds on the same simulated clock. Require shutdown within 50 ms inclusive."
+  },
+  "milestones": {
+    "hil": "Rerun with a fresh trace after configuration changes, missing observations or late shutdown."
+  },
+  "evidence": {
+    "hil": "Keep the plan, injection tick and shutdown tick separate. An injected dropout alone leaves shutdown unobserved."
+  }
+}
