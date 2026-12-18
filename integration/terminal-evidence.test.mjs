@@ -25,3 +25,16 @@ test('rejects stale, incomplete, nonterminal and byte-mismatched observations', 
     { ...reply, completionId:undefined }, { ...reply, yielded:true },
     { ...reply, terminalReply:{ ...reply.terminalReply, text:text.trimEnd() } }]) await assert.rejects(collect(r))
 })
+
+test('invalid run or session IDs never reach either terminal source', async () => {
+  for (const field of ['runId', 'sessionKey']) {
+    for (const value of [undefined, null, 1, '', ' ', ' padded', 'trailing ', '\ud800']) {
+      const calls = []
+      await assert.rejects(collectTerminalEvidence({ ...handle, [field]:value }, {
+        wait() { calls.push('wait'); return reply },
+        observe() { calls.push('observe'); return event }
+      }))
+      assert.deepEqual(calls, [])
+    }
+  }
+})
