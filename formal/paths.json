@@ -192,6 +192,7 @@
     "formal/Reveal2.cfg",
     "formal/Roster.lean",
     "formal/Roster.md",
+    "formal/continuity.smt2",
     "formal/count.md",
     "formal/count.smt2",
     "formal/denial-window.md",
