@@ -1,0 +1,17 @@
+# Change Impact
+
+Build with `node plugins/change-impact/build.mjs NEW_DIRECTORY`. The private
+artifact includes Proof's records module. No other Iron Bird plugin is needed.
+
+Supply `iron_bird_preview_change_impact` with a synthetic projectId, component
+{id, revision}, nextRevision and records. Each record needs projectId, unique
+id, revision, kind (requirement, test or approval), status, reason and
+dependencies (project-local id/revision pairs). Supply every intermediate link.
+Unlisted dependencies are external leaves; omitted links cannot be inferred.
+
+Example: in `impact.test.mjs`, adhesive A → B makes strength, load and signoff
+stale. Scale calibration keeps its original status. Each affected row names
+one cause. The preview uses Proof invalidation for direct pins and follows
+dependent records once each. As in formal/Disposition.md, stale cannot
+authorize acceptance. Unchanged means unaffected by this delta, not verified.
+Inspect links and request rechecks; nothing is written, approved or run.
