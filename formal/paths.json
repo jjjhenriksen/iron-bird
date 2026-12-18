@@ -117,6 +117,9 @@
     "scripts/separation.test.mjs"
   ],
   "Reject clipped or misbound replies without duplicate launches": [
+    "formal/Collector.cfg",
+    "formal/Collector.tla",
+    "formal/CollectorOpen.cfg",
     "formal/Wait.cfg",
     "formal/Wait.md",
     "formal/Wait.tla",
