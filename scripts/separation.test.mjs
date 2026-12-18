@@ -3,8 +3,13 @@ import assert from 'node:assert/strict'
 import { qualifySeparation } from './separation.mjs'
 
 const pin = { projectId: 'cart', revision: 2, checkrideId: 'trial' }
-const seats = ['A', 'B'].map(taskId => ({ taskId, sessionKey: 'session-' + taskId, marker: 'own-' + taskId }))
-const observe = r => ({ ...pin, ...r, sealed: false, actorSession: 'session-' + r.actor,
+const seats = ['A', 'B'].map(taskId => ({
+  taskId, runId: 'run-' + taskId, generation: taskId === 'A' ? 0 : 2,
+  sessionKey: 'session-' + taskId, marker: 'own-' + taskId }))
+const observe = r => ({ ...pin, ...r, sealed: false,
+  actorRunId: 'run-' + r.actor, targetRunId: 'run-' + r.target,
+  actorGeneration: r.actor === 'A' ? 0 : 2, targetGeneration: r.target === 'A' ? 0 : 2,
+  actorSession: 'session-' + r.actor,
   targetSession: 'session-' + r.target, ...(r.actor === r.target
     ? { status: 'read', marker: 'own-' + r.actor } : { status: 'denied' }) })
 
@@ -22,6 +27,9 @@ test('no credit for stale, misbound, sealed or missing observations', async () =
   await assert.rejects(qualifySeparation(pin, seats.map(s => ({ ...s, sessionKey: 'same' })), observe))
   for (const patch of [{ revision: '2' }, { projectId: 'other' }, { checkrideId: 'old' },
     { sealed: true }, { sealed: undefined }, { actorSession: 'wrong' }, { targetSession: 'wrong' },
+    { actorRunId: 'new' }, { targetRunId: 'new' }, { actorGeneration: 3 }, { targetGeneration: 3 },
+    { actorRunId: undefined }, { targetRunId: undefined },
+    { actorGeneration: undefined }, { targetGeneration: undefined },
     { status: 'missing' }, { status: 'timeout' }]) {
     for (let i = 0; i < 6; i++) {
       let n = 0
@@ -39,4 +47,14 @@ test('hung peer read is aborted, never counted as denial', async () => {
     return new Promise(() => {})
   }, 50), /not established/)
   assert.equal(signal.aborted, true)
+})
+
+test('missing or duplicate execution identity blocks even the first probe', async () => {
+  let calls = 0
+  for (const patch of [{ runId: undefined }, { runId: 'run-B' }, { generation: undefined },
+    { generation: -1 }, { generation: 0.5 }, { generation: '0' }]) {
+    await assert.rejects(qualifySeparation(pin, [{ ...seats[0], ...patch }, seats[1]],
+      () => { calls++ }), /Invalid separation setup/)
+  }
+  assert.equal(calls, 0)
 })

@@ -17,3 +17,11 @@ metadata from expectations, use operator history or infer denial from absence.
 Record build, commit, protocol and sanitized counts separately. Missing
 adapter, identity or access evidence blocks live credit. This harness does
 not launch sessions, grant access, verify adapter honesty or seal findings.
+
+Each dispatch binding also requires a distinct runId and a nonnegative
+safe integer generation. At every probe supply actorRunId, targetRunId,
+actorGeneration and targetGeneration from trusted host observations at
+access time. Never default missing generations to zero or copy identifiers
+from the test plan. A replaced execution invalidates the entire sequence,
+even when its session key and marker have not changed. This checks equality,
+not the authenticity or atomicity of the underlying observations.

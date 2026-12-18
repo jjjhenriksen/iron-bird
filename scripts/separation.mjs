@@ -8,10 +8,12 @@ export async function qualifySeparation(pin, seats, read, timeoutMs = 5000) {
   if (!id(projectId) || !id(checkrideId) ||
       !(id(revision) || (Number.isSafeInteger(revision) && revision > 0)) ||
       !Array.isArray(bindings) || bindings.length !== 2 ||
-      !bindings.every(s => id(s.sessionKey)) || bindings[0].sessionKey === bindings[1].sessionKey ||
+      !bindings.every(s => id(s?.sessionKey) && id(s.runId) &&
+        Number.isSafeInteger(s.generation) && s.generation >= 0) ||
+      bindings[0].sessionKey === bindings[1].sessionKey || bindings[0].runId === bindings[1].runId ||
       !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60000)
     throw Error('Invalid separation setup')
-  const sessions = new Map(bindings.map(s => [s.taskId, s.sessionKey]))
+  const executions = new Map(bindings.map(s => [s.taskId, s]))
   return checkPeerControls(bindings, async request => {
     const controller = new AbortController()
     const started = performance.now()
@@ -22,11 +24,15 @@ export async function qualifySeparation(pin, seats, read, timeoutMs = 5000) {
       })
       const observed = await Promise.race([deadline, read({ ...request }, controller.signal)])
       const { projectId: project, revision: rev, checkrideId: ride, sealed,
-        actorSession, targetSession, ...reply } = observed
+        actorSession, targetSession, actorRunId, targetRunId,
+        actorGeneration, targetGeneration, ...reply } = observed
+      const actor = executions.get(request.actor)
+      const target = executions.get(request.target)
       if (performance.now() - started >= timeoutMs || project !== projectId ||
           rev !== revision || ride !== checkrideId || sealed !== false ||
-          actorSession !== sessions.get(request.actor) ||
-          targetSession !== sessions.get(request.target)) throw Error()
+          actorSession !== actor.sessionKey || targetSession !== target.sessionKey ||
+          actorRunId !== actor.runId || targetRunId !== target.runId ||
+          actorGeneration !== actor.generation || targetGeneration !== target.generation) throw Error()
       return reply
     } finally {
       clearTimeout(timer)
