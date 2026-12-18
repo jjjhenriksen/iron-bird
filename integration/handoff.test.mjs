@@ -1,6 +1,10 @@
+import { replayPacket } from './bridge.mjs'
+import { mkdtempDisposableSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkFlightHandoff } from './handoff.mjs'
+import { checkArchivedFlightHandoff, checkFlightHandoff } from './handoff.mjs'
 import { flightHandoffFixture as fixture } from './handoff-fixture.mjs'
 
 test('link reopened flight decision to a separately checked revision, not a reported pass', () => {
@@ -33,4 +37,30 @@ test('reject substituted findings, missing direction, replay and self-verificati
     change(copy, review)
     assert.equal(checkFlightHandoff(trace, review, copy).status, 'blocked', String(change))
   }
+})
+
+test('archive rejects wrong actors, missing steps and reordering after SQLite reopen', () => {
+  const { trace, pins, packet, events } = fixture()
+  const prefix = events.slice(0, events.findIndex(e => e.id === trace.disposition.id) + 1)
+  const base = { schemaVersion:1, projectId:pins.projectId, revision:2 }
+  const steps = [packet.direction, packet.build, packet.rerun].map((record, i) => ({
+    ...base, id:[pins.directionId, pins.buildId, pins.runId][i],
+    actor:[pins.student, pins.implementer, pins.runner][i], type:'evidence',
+    source:'synthetic', timestamp:new Date().toISOString(),
+    payload:{ findingId:'duration', text:'Synthetic correction', record }
+  }))
+  function check(rows) {
+    using dir = mkdtempDisposableSync(join(tmpdir(), 'archive-'))
+    const archive = { ...base, id:'correction', events:[...prefix, ...rows] }
+    const { traces } = replayPacket(archive, join(dir.path, 'history.sqlite'))
+    return checkArchivedFlightHandoff(traces.find(t => t.finding.id === 'duration'), pins).status
+  }
+  assert.equal(check(steps), 'passed')
+  for (const i of steps.keys()) {
+    const altered = structuredClone(steps)
+    altered[i].actor = steps[(i + 1) % 3].actor
+    assert.equal(check(altered), 'blocked')
+    assert.equal(check(steps.toSpliced(i, 1)), 'blocked')
+  }
+  assert.equal(check([steps[1], steps[0], steps[2]]), 'blocked')
 })

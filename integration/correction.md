@@ -20,3 +20,13 @@ One extra byte blocks launch. Changing the digest in the archived rerun
 blocks replay even with correct numbers. Only the fixed test fixture runs;
 never execute archive data. A separate process does not authenticate the
 synthetic roles, prove reviewer independence or establish live execution.
+
+For a reopened duration trace call checkArchivedFlightHandoff(trace, pins).
+It requires the selected finding first, unique event IDs, and the selected
+disposition immediately followed by direction, build and rerun evidence at
+revision 2. It checks the project, finding, actor and event pins and passes
+only those embedded records to checkFlightHandoff. A later event requires
+a separately reviewed trace boundary; do not silently trim history.
+Run node --test integration/handoff.test.mjs for wrong actors, omissions
+and order changes. Trusted trace selection and independent pins remain
+assumptions; matching a recorded actor is not authenticating a person.

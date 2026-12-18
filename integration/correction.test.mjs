@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { validateEnvelope } from '../packages/core/index.mjs'
 import { flightContract, verifyFlight } from '../packages/proof/index.mjs'
 import { flightHandoffFixture } from './handoff-fixture.mjs'
-import { checkFlightHandoff } from './handoff.mjs'
+import { checkArchivedFlightHandoff } from './handoff.mjs'
 import { replayPacket } from './bridge.mjs'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -69,12 +69,7 @@ function reopen({ archive, pins }) {
   const { exported, traces } = replayPacket(archive, join(dir.path, 'history.sqlite'))
   assert.deepEqual(exported, archive.events)
   const trace = traces.find(t => t.finding.id === 'duration')
-  const steps = trace.events.slice(-3)
-  assert.deepEqual(steps.map(e => [e.id, e.actor, e.revision]), [
-    [pins.directionId, pins.student, 2], [pins.buildId, pins.implementer, 2], [pins.runId, pins.runner, 2]
-  ])
-  const [direction, build, rerun] = steps.map(e => e.payload.record)
-  return checkFlightHandoff(trace, pins, { direction, build, rerun })
+  return checkArchivedFlightHandoff(trace, pins)
 }
 
 test('synthetic directed correction survives SQLite reopen and Proof recheck', () => {
