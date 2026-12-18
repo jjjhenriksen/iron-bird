@@ -1,5 +1,5 @@
 ---
-name: iron-bird-sufficiency
+name: iron-bird-evidence-sufficiency
 description: Identify the observation missing from a bridge claim using a standalone worksheet.
 ---
 
