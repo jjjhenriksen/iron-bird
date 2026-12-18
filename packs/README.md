@@ -58,3 +58,27 @@ its average power before running `node thermal.mjs` from this directory.
 Then compare 20 W at 12.5% duty. Both average 2.5 W, but does that imply
 the same peak temperature? No: cycle timing, heat capacity and cooling
 matter. This synthetic calculation is not a safety assessment.
+
+## Author a measurement exercise outside this folder
+
+Save the following as lift.json anywhere. Run Node 24 with
+`node /path/to/packs/sdk.mjs lift.json` from that directory.
+
+```json
+{
+  "header": {"schemaVersion":1,"projectId":"wind","revision":1,"id":"lift"},
+  "packs": [{
+    "schemaVersion":1,"projectId":"wind","revision":1,"id":"balance",
+    "term":"Lift","milestone":"After tare","criterion":"Net lift must exceed 3 N",
+    "evidence":"Record gross and tare forces","specialist":"Aero","why":"Avoid counting preload"
+  }],
+  "units":["N"],
+  "inputs":[{"name":"gross","value":5,"unit":"N"},{"name":"tare","value":2,"unit":"N"}]
+}
+```
+
+Import loadExercise(file) or parseExercise(jsonText) from sdk.mjs. Both
+return the validated data without rewriting the source. Use distinct unit
+symbols and input names. Changing tare to kg without declaring it reports
+`$.inputs[1].unit: undeclared unit` and exits 1. This checks declarations,
+not dimensional correctness or the answer. No pack code is executed.
