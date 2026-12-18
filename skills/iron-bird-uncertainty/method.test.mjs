@@ -1,15 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { assertWorksheetEnvelope } from '../worksheet-envelope.test-support.mjs'
 
 const doc = readFileSync(new URL('SKILL.md', import.meta.url), 'utf8')
 const row = JSON.parse(doc.split('```json')[1].split('```')[0])
 
 test('portable worksheet preserves scope, limits and next decision', () => {
-  assert.equal(row.schemaVersion, 1)
-  assert.equal(row.synthetic, true)
-  assert.ok(row.id && row.projectId && row.revision && row.source && row.dissent && row.next)
-  assert.deepEqual(JSON.parse(JSON.stringify(row)), row)
+  assertWorksheetEnvelope(row)
 })
 
 function decide({ reading: x, expanded: u, limits: [low, high] }) {
