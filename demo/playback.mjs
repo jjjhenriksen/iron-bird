@@ -7,7 +7,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 const recording = JSON.parse(readFileSync(new URL('./recording.json', import.meta.url)))
 assert.equal(recording.schemaVersion, 1)
 // Reproduce and review the capture before changing this pin. Playback needs no Git history.
-assert.equal(recording.revision, '907c1aeb94117e85e45e52c4ed5afb9232f7fa7c', 'Unexpected capture revision')
+assert.equal(recording.revision, '884f73ed4009006b4d352fc9ce44b0a565c0030d', 'Unexpected capture revision')
 const output = execFileSync(process.execPath, [fileURLToPath(new URL('./run.mjs', import.meta.url))],
   { encoding: 'utf8' })
 assert.equal(recording.stdout, output, 'Playback differs from the current CLI')
