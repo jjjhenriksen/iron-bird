@@ -51,3 +51,22 @@ the SDK provided by the harness. Compare with these synthetic controls:
 Record tool, expected and actual result, revision and pin privately.
 Report untested host behavior as **not run**. Staging does not install,
 configure or authorize anything.
+
+## Install and activate Review Board in a fresh profile
+
+With OpenClaw 2026.12.10 on PATH, review the local source and its declared
+capabilities before confirming both in one action. From the reviewed
+checkout, using the separately retained inventory pin:
+
+```sh
+node integration/day-zero-review.mjs "$out" "$pin" "$parent/day-zero" --confirm-source-and-capabilities
+```
+
+This uses the native installer and validated configuration commands, accepts
+only a new profile directory, and leaves existing OpenClaw state alone. If
+install or validation fails, inspect the disposable directory; do not reuse
+it as a fresh destination. Successful configuration is not Gateway readiness
+or a live review. To start the isolated instance, use that profile's
+`state` directory as `OPENCLAW_STATE_DIR` and its `state/openclaw.json` as
+`OPENCLAW_CONFIG_PATH`; use loopback, token authentication and an unused port.
+The preset only plans synthetic time and dates assignments.
