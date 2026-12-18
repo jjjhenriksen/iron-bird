@@ -20,9 +20,16 @@ export function triageBoard(spec, roster) {
     }
     const disputes = []
     for (const [requirement, findings] of groups) {
-      const positions = new Set(findings.map(row => row.position))
-      if (positions.has('met') && positions.has('unmet'))
-        disputes.push({ requirement, findings, status: 'human review required' })
+      const met = new Set(), unmet = new Set()
+      for (const { actor, position } of findings) {
+        if (position === 'met') met.add(actor)
+        if (position === 'unmet') unmet.add(actor)
+      }
+      if (!met.size || !unmet.size) continue
+      const within = [...met].some(actor => unmet.has(actor))
+      const across = !within || met.size > 1 || unmet.size > 1
+      const conflictScope = within ? (across ? 'both' : 'within-seat') : 'across-seats'
+      disputes.push({ requirement, findings, conflictScope, status: 'human review required' })
     }
     const { projectId, revision, checkrideId } = board.sessions[0]
     return { summary: { synthetic: true, projectId, revision, checkrideId, disputes }, board }

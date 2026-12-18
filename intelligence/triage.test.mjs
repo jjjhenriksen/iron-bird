@@ -25,7 +25,7 @@ test('nothing before last seal; two to one retains dissent and challenge rights'
   assert.throws(review.reveal, { message: 'missing seals' })
   review.seal(c, [finding('c', 'met')])
   const { summary, board } = review.reveal()
-  assert.deepEqual(summary.disputes, [{ requirement: 'R1', status: 'human review required',
+  assert.deepEqual(summary.disputes, [{ requirement: 'R1', conflictScope: 'across-seats', status: 'human review required',
     findings: ['a','b','c'].map((id, i) => ({ id, actor: required[i],
       position: i ? 'met' : 'unmet', text: 'evidence-' + id })) }])
   assert.ok(board.challenge('a', 'test', 'Recheck load'))
@@ -72,4 +72,20 @@ test('sealed requirements and dissent survive Black Box reopen', () => {
       ({ id, actor, text: payload.text, position: payload.triage.position })),
     summary.disputes[0].findings)
   } finally { reopened.close() }
+})
+
+test('uncertain bystanders do not turn one seat’s contradiction into a split', () => {
+  for (const [other, expected] of [['uncertain', 'within-seat'], ['met', 'both'], ['unmet', 'both']]) {
+    const review = fixture()
+    const [a,b,c] = review.sessions.map(s => s.sessionId)
+    review.seal(b, [finding('b', other)])
+    review.seal(c, [finding('c', 'uncertain'), finding('different', 'met', 'R2')])
+    assert.throws(review.reveal, /missing seals/)
+    review.seal(a, [finding('first', 'met'), finding('second', 'unmet')])
+    const { disputes } = review.reveal().summary
+    assert.equal(disputes.length, 1)
+    assert.equal(disputes[0].conflictScope, expected)
+    assert.equal(disputes[0].status, 'human review required')
+    assert.deepEqual(disputes[0].findings.map(f => f.id).sort(), ['b','c','first','second'])
+  }
 })
