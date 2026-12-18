@@ -2,5 +2,5 @@
   "id": "iron-bird-evidence-exchange",
   "name": "Iron Bird Evidence Exchange",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-  "contracts": { "tools": ["iron_bird_export_evidence"] }
+  "contracts": { "tools": ["iron_bird_export_evidence", "iron_bird_import_evidence"] }
 }

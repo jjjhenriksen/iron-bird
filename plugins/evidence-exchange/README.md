@@ -1,4 +1,4 @@
-# Evidence Exchange: synthetic export
+# Evidence Exchange: synthetic export and import
 
 Run `node --test plugins/evidence-exchange/export.test.mjs` on Node 24.
 Call `exportEvidence({ projectId, revision, ids, records })` from index.mjs
@@ -15,4 +15,14 @@ Following the offline checksum procedure in #511, retain manifestSha256
 outside the bundle on a trusted channel. Compare that pin before relying on
 the manifest, then compare each file SHA-256 and require exactly the listed
 files. A replacement bundle with its own pin proves nothing about origin.
-No filesystem writes, import, live registration or authentication.
+No filesystem writes, live registration or authentication.
+
+## Check incoming synthetic lab evidence
+
+Call iron_bird_import_evidence or importEvidence with the exported bundle
+and independently retained projectId, revision, expectedManifestSha256 and
+provenance (ordered list of id, actor and source objects). Use exact v1
+export bytes. The receiver rebuilds the manifest with file hashes and rejects
+any difference. A digest copied from the sender alone is not a trust anchor.
+Review the returned records before use: approved is always false. No identity
+authentication, storage, live exchange or approval occurs.

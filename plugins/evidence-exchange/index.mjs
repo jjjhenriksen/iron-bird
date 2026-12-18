@@ -56,9 +56,51 @@ export function exportEvidence(input) {
   return { bundle: { manifest, files }, manifestSha256: hash(manifest) }
 }
 
+const incoming = shape({
+  projectId: text, revision, expectedManifestSha256: text,
+  provenance: { type: 'array', minItems: 1, items: shape({ id: text, actor: text, source: text }) },
+  bundle: shape({ manifest: text, files: { type: 'object', additionalProperties: text } })
+})
+
+export function importEvidence(input) {
+  if (!exact(input, incoming) || !exact(input.bundle, incoming.properties.bundle))
+    throw TypeError('Expected bundle and independent import criteria')
+  const { projectId, revision, provenance, expectedManifestSha256, bundle } = input
+  const { manifest, files } = bundle
+  if (!valid(manifest) || hash(manifest) !== expectedManifestSha256)
+    throw Error('Manifest digest mismatch')
+  if (!Array.isArray(provenance) || !files || typeof files !== 'object' || Array.isArray(files) ||
+      Object.keys(files).length !== provenance.length) throw Error('Unexpected file inventory')
+
+  // Never resolve paths from the sender. Reconstruct the v1 bytes from receiver criteria.
+  const records = provenance.map((row, i) => {
+    const path = 'evidence-' + (i + 1) + '.txt'
+    if (!exact(row, incoming.properties.provenance.items) || !Object.hasOwn(files, path))
+      throw Error('Missing file or invalid provenance')
+    return { projectId, revision, id: row.id, actor: row.actor, source: row.source,
+      mode: 'synthetic', content: files[path] }
+  })
+  const expected = exportEvidence({ projectId, revision, ids: records.map(row => row.id), records })
+  if (expected.bundle.manifest !== manifest) throw Error('Scope, provenance or file digest mismatch')
+  return { projectId, revision, manifestSha256: expectedManifestSha256, records, approved: false }
+}
+
 export default {
   id: 'iron-bird-evidence-exchange',
   register(api) {
+    api.registerTool({
+      name: 'iron_bird_import_evidence',
+      label: 'Validate synthetic lab evidence',
+      description: 'Compare with independently supplied pins and provenance. No approval or storage.',
+      parameters: incoming,
+      async execute(_callId, args) {
+        const details = importEvidence(args)
+        return { content: [{ type: 'text', text:
+          'Synthetic import: ' + details.records.length + ' records for ' +
+          JSON.stringify([details.projectId, details.revision]) +
+          '. Unapproved. Review the declared sources and actors; identity is not authenticated.' }], details }
+      }
+    })
     api.registerTool({
       name: 'iron_bird_export_evidence',
       label: 'Export synthetic evidence',
