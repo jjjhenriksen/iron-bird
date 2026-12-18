@@ -45,7 +45,9 @@ function qualify(host) {
 
 test('synthetic host imports general and specialist seats with distinct duties', () => {
   const host = fixture()
-  assert.equal(host.seats.size, 13)
+  assert.equal(host.seats.size, 14)
+  assert.equal(host.attempt('metrologist', 'accept'), false)
+  assert.equal(host.attempt('metrologist', 'verify'), false)
   assert.equal(host.attempt('supplier-quality', 'verify'), false)
   assert.equal(host.attempt('supplier-quality', 'accept'), false)
   for (const [actor, prompt] of Object.entries(general()))

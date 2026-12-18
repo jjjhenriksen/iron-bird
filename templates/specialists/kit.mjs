@@ -19,6 +19,10 @@ const pins = {
     "verification-validation.md",
     "e5b6a30ddf3e4c187a91088a54596c3cbd7b8bd909a92ee271ab81779cbc1d28"
   ],
+  "metrologist": [
+    "metrologist.md",
+    "4587bdc00e76f5fcda63ab5b7ae3905d79c79de972fe0fef98f2f11526b2a889"
+  ],
   "manufacturing": [
     "manufacturing.md",
     "a93f1304e35d20b10c0424778198fb504e478dfeeaa12f318a362e11ec3fbf3f"
