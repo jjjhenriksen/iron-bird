@@ -473,6 +473,8 @@
     "skills/iron-bird-fmea/fmea.test.mjs",
     "skills/iron-bird-interview/SKILL.md",
     "skills/iron-bird-interview/interview.test.mjs",
+    "skills/iron-bird-substitution/SKILL.md",
+    "skills/iron-bird-substitution/method.test.mjs",
     "skills/iron-bird-trade/SKILL.md",
     "skills/iron-bird-trade/trade.test.mjs",
     "skills/iron-bird-uncertainty/SKILL.md",
