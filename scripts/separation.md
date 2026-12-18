@@ -80,3 +80,6 @@ test. Compare those committed records using the same trusted object registry.
 Never derive the pin from observed seats, a later configuration lookup or
 an interned missing path. Older adapters without the map now fail before
 any probe. Identity equality checks consistency with the pin, not its source.
+
+The two resolved dispatches must have distinct taskRunId values even when
+their requester store is shared. Duplicate task runs block before any read.
