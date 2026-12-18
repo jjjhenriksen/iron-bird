@@ -96,6 +96,7 @@
     "integration/cause-sheet.test.mjs",
     "integration/change-plan.mjs",
     "integration/change-plan.test.mjs",
+    "integration/composition.test.mjs",
     "integration/conversation-plan.mjs",
     "integration/conversation-plan.test.mjs",
     "integration/conversation.mjs",
