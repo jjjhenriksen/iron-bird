@@ -54,3 +54,32 @@ Expect failures because duplicates consume observations.
     cp formal/collector.test.mjs "$d/formal/"
     git show c13e887:integration/reviewer.mjs > "$d/integration/reviewer.mjs"
     node --test "$d/formal/collector.test.mjs"
+
+### Shared budget across two callers
+
+Collector.tla complements Wait.tla. Two callers each try once on the
+same valid handle in one process. Enter abstracts the synchronous WeakSet
+check and claim through the first host invocation in reviewerCandidate.
+Retry abstracts an eligible pending or timeout; Finish covers all terminal
+outcomes including exceptions. Neither clears the claim. A second entry
+may occur during either wait or after completion.
+
+Use the same verified JAR and Java as above. From the repository root:
+
+    d=$(mktemp -d)
+    cp formal/Collector* "$d"
+    cd "$d"
+    java -cp "$JAR" tlc2.TLC -workers 1 -config Collector.cfg Collector
+    java -cp "$JAR" tlc2.TLC -workers 1 -config CollectorOpen.cfg Collector
+
+Expect Exclusive (at most one admitted caller) and Budget (at most two
+total waits) to hold with an empty queue. The 17 states are the initial
+state plus two choices of winner × two peer states (new or denied) ×
+four winner states (first, second, done after one or two waits).
+The negative control disables admission guarding and checks only Budget
+so TLC reaches the third wait instead of stopping at double admission.
+Require exit 12, Budget violated and waits = 3.
+
+This checks finite safety, not eventual completion, JavaScript equivalence,
+separate handles, restarts or host isolation. Run the 28 schedules above
+separately to test the implementation.
