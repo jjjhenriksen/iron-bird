@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 const roles = [
   'systems', 'requirements', 'safety', 'verification-validation',
-  'configuration-custodian', 'metrologist', 'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
+  'formal-methods', 'configuration-custodian', 'metrologist', 'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
   'engineering-education'
 ]
 const files = readdirSync(import.meta.dirname).filter(name => name.endsWith('.md'))
@@ -35,7 +35,7 @@ function check(entries) {
   }
 }
 
-test('twelve standalone specialist profiles with distinct probes', () => check(catalog))
+test('thirteen standalone specialist profiles with distinct probes', () => check(catalog))
 
 test('reject missing roles, copied probes and lost limits', () => {
   const { 'systems.md': systems, ...rest } = catalog
@@ -93,4 +93,23 @@ test('custodian reconstructs the cutover without substituting a revision for mis
   checkHistory(prompt)
   assert.throws(() => checkHistory(prompt.replace('H2: unresolved', 'H2: use C')), assert.AssertionError)
   assert.throws(() => checkHistory(prompt.replace('B | 8 |', 'B | 9 |')), assert.AssertionError)
+})
+
+test('formal reviewer challenges atomicity without extending the model verdict', () => {
+  const prompt = catalog['formal-methods.md']
+  function checkScope(text) {
+    const traces = [...text.matchAll(/^(Model|Split) trace: (.+)$/gm)]
+      .map(match => match[2].split(' -> '))
+    assert.deepEqual(traces, [['10', '01', '10'], ['10', '11', '01']])
+    const exclusive = bits => bits !== '11'
+    assert.ok(traces[0].every(exclusive))
+    assert.equal(traces[1].findIndex(bits => !exclusive(bits)), 1)
+    assert.match(text, /Model verdict: I holds in M2 under A1\./)
+    assert.match(text, /Challenge A1: no evidence rules out setting B before clearing A/)
+    assert.match(text, /Deployment verdict: not established\./)
+  }
+  checkScope(prompt)
+  for (const altered of [prompt.replace('not established', 'approved'),
+    prompt.replace('10 -> 11', '10 -> 00')])
+    assert.throws(() => checkScope(altered), assert.AssertionError)
 })

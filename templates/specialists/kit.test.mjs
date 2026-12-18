@@ -24,7 +24,7 @@ test('offline archive installs only the intended kit and rejects drift', async t
       'author, reviewer and verifier', 'Prompts do not enforce permissions'])
       assert.ok(prompt.includes(field), field)
   }
-  assert.equal(Object.keys(kit).length, 12)
+  assert.equal(Object.keys(kit).length, 13)
   for (const [role, prompt] of Object.entries(kit)) {
     assert.equal(prompt.split('\n')[0].toLowerCase().replaceAll(' and ', ' ')
       .replace(/^# | reviewer$/g, '').replaceAll(' ', '-'), role)
