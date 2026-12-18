@@ -6,11 +6,10 @@ import { validateEnvelope } from '../packages/core/index.mjs'
 const digest = value => createHash('sha256').update(value).digest('hex')
 const present = value => typeof value === 'string' && value.trim().length > 0
 
-function explicitReceipt(raw) {
+function explicitFields(raw, keys) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Unverified host receipt')
   const receipt = {}
-  for (const key of ['reviewerId', 'revision', 'pin', 'fresh', 'isolated', 'readOnly',
-    'runId', 'externalSessionId', 'findings', 'taskId', 'peerAccess', 'denialHash', 'deniedAt']) {
+  for (const key of keys) {
     const field = Object.getOwnPropertyDescriptor(raw, key)
     if (!field || !Object.hasOwn(field, 'value')) throw Error('Unverified host receipt')
     receipt[key] = field.value
@@ -18,18 +17,78 @@ function explicitReceipt(raw) {
   return receipt
 }
 
+const identity = ['taskId', 'reviewerId', 'revision', 'pin', 'runId', 'externalSessionId']
+const audit = ['denialHash', 'deniedAt']
+const receiptKeys = [...identity, ...audit, 'fresh', 'isolated', 'readOnly', 'findings', 'peerAccess']
+
+// Synthetic coordinator contract only. The adapter owns deadlines and cleanup.
+// Matching declarations do not authenticate actors or establish live isolation.
+export async function collectPaired(board, snapshot, { prepare, read, finish }) {
+  if (![prepare, read, finish].every(fn => typeof fn === 'function') ||
+      !present(snapshot) || !snapshot.isWellFormed()) throw Error('Missing paired adapter or snapshot')
+  // Standalone replay ships the sequential bridge without the probe helper.
+  const { checkPeerControls } = await import('./peer-controls.mjs')
+  const tasks = board.sessions
+  if (tasks.length !== 2 || tasks[0].revision !== tasks[1].revision ||
+      tasks[0].reviewerId === tasks[1].reviewerId || tasks[0].sessionId === tasks[1].sessionId)
+    throw Error('Expected two distinct reviewers on one revision')
+  const pin = digest(snapshot)
+  const seats = new Map()
+  for (const { sessionId:taskId, reviewerId, revision, scope } of tasks) {
+    const expected = { taskId, reviewerId, revision, pin }
+    const dispatchedAt = Date.now()
+    const seat = explicitFields(await prepare({ ...expected, scope, snapshot }), [...identity, 'marker'])
+    if (Object.keys(expected).some(k => seat[k] !== expected[k]) ||
+        ![seat.runId, seat.externalSessionId].every(x => present(x) && x.trim() === x) ||
+        [...seats.values()].some(s => s.runId === seat.runId || s.externalSessionId === seat.externalSessionId))
+      throw Error('Invalid paired context')
+    seats.set(taskId, { ...seat, dispatchedAt })
+  }
+
+  const hashes = new Set()
+  await checkPeerControls([...seats.values()], async request => {
+    const started = Date.now()
+    const observation = await read({ ...request })
+    const seat = seats.get(request.actor)
+    const peer = request.actor !== request.target
+    const keys = peer ? ['runId', 'externalSessionId', ...audit] : ['runId', 'externalSessionId']
+    const binding = explicitFields(observation, keys)
+    if (binding.runId !== seat.runId || binding.externalSessionId !== seat.externalSessionId) throw Error()
+    if (peer) {
+      const { denialHash, deniedAt } = binding
+      const time = Date.parse(deniedAt)
+      if (typeof denialHash !== 'string' || !/^[a-f0-9]{64}$/.test(denialHash) || hashes.has(denialHash) ||
+          typeof deniedAt !== 'string' || !(time >= started && time >= seat.dispatchedAt && time <= Date.now()) ||
+          new Date(time).toISOString() !== deniedAt) throw Error()
+      hashes.add(denialHash)
+      Object.assign(seat, { denialHash, deniedAt })
+    }
+    const reply = { ...observation }
+    for (const key of keys) delete reply[key]
+    return reply
+  })
+  return collectVerified(board, snapshot, finish, tasks, seats)
+}
+
 // Host, not reviewer text, must attest isolation, provenance and grants.
 // Never give reviewers the board, fixture objections or one another's output.
 export async function collect(board, snapshot, run) {
   if (typeof run !== 'function' || !present(snapshot) || !snapshot.isWellFormed()) throw Error('Missing host or snapshot')
+  return collectVerified(board, snapshot, run, board.sessions)
+}
+
+async function collectVerified(board, snapshot, run, tasks, seats) {
   const pin = digest(snapshot)
   const pending = []
   const sessions = new Set()
   const runs = new Set()
-  for (const task of board.sessions) {
+  for (const task of tasks) {
     const { reviewerId, sessionId, scope, revision } = task
-    const dispatchedAt = Date.now()
-    const result = explicitReceipt(await run({ taskId: sessionId, reviewerId, scope, revision, snapshot, pin }))
+    const seat = seats?.get(sessionId)
+    const dispatchedAt = seat?.dispatchedAt ?? Date.now()
+    const result = explicitFields(await run({ taskId: sessionId, reviewerId, scope, revision, snapshot, pin }), receiptKeys)
+    if (seat && [...identity, ...audit].some(key => result[key] !== seat[key]))
+      throw Error('Receipt differs from paired evidence')
     const { runId, externalSessionId, findings } = result
     if (result.taskId !== sessionId || result.reviewerId !== reviewerId || result.pin !== pin || result.revision !== revision ||
         result.fresh !== true || result.isolated !== true || result.readOnly !== true ||
