@@ -26,3 +26,18 @@ different actors supplied opposing positions. The first check alone gives
 met, both checks hold. Uncertain findings stay visible but establish neither
 pattern. These are exact actor IDs, not verified people. All three cases
 need human review.
+
+## Replay the original disagreements
+
+Keep the coordinator's `receipt` from `review.reveal()` separately from the
+Black Box export. After `board.beginVerification()`, use the original finding
+events from `board.report().events` in order, without later challenges or
+dispositions. Import those findings alone into an empty Black Box. After
+reopening, call `replayTriage(receipt, box.exportJSON(receipt.projectId))`
+from this module. Use the exact export string: even reformatting fails the
+SHA-256 check. On mismatch, recover the original snapshot and trusted receipt;
+do not generate a new digest from the suspect data.
+
+Replay returns only the synthetic summary, not a board or authority to act.
+The digest detects changes relative to the retained receipt. It cannot
+authenticate the reviewers or detect replacement of both inputs.
