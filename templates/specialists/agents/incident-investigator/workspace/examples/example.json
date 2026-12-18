@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "incident-investigator",
+  "agentId": "demo-incident-investigator",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Receiver L3 shows frames 41 and 43 but no 42."
+}
