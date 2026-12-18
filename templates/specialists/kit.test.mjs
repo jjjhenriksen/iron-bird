@@ -15,7 +15,7 @@ test('offline archive installs only the intended kit and rejects drift', async t
   const [pack] = JSON.parse(npm(import.meta.dirname, 'pack', '--json', '--pack-destination', cwd))
   assert.equal(manifest.private, true)
   assert.deepEqual(pack.files.map(f => f.path).sort(),
-    ['README.md','package.json', ...manifest.files].sort())
+    ['README.txt','package.json', ...manifest.files].sort())
   writeFileSync(join(cwd, 'package.json'), '{"private":true}')
   npm(cwd, 'install', './' + pack.filename)
   execFileSync(process.execPath, ['--input-type=module', '-e',
