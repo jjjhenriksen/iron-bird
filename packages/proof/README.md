@@ -125,3 +125,16 @@ From this directory, run `node offline.mjs` to print JSON. To save it, use
 writes the file; Proof does not require Black Box. The synthetic result
 includes the failed 405-minute calculation and the passing 225-minute
 correction. `archived: false` means there is no archive receipt.
+
+### Checking a cited inspection decision
+
+Call `checkInspectionClaim(contract, observation, claim, previous)` with
+independently resolved CR-002 records, including the prior result for a
+remeasurement. The claim supplies contractId, contractRevision, verdict and
+a quote (projectId, id, revision, specimenId, designRevision, dimension,
+asBuilt, conditions, unit, value, expandedUncertainty). A source match
+requires that exact measurement tuple and a usable in-scope observation.
+Decision support additionally requires the pinned contract and the verdict
+recomputed from the source, never the quote. The evaluated status and reason
+describe the source even if the citation fails. This checks consistency,
+not provenance authenticity, physical conformity or batch acceptance.
