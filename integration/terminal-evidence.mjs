@@ -22,6 +22,7 @@ export function correlate(handle, { reply, event } = {}) {
 export async function collectTerminalEvidence(handle, { wait, observe }) {
   if (typeof wait !== 'function' || typeof observe !== 'function') throw Error('Missing terminal sources')
   const { runId, sessionKey } = handle
+  if (!id(runId) || !id(sessionKey)) throw Error('Invalid terminal binding')
   const binding = Object.freeze({ runId, sessionKey })
   const reply = structuredClone(await wait(binding))
   if (reply?.status !== 'ok' || reply.stopReason !== 'stop' ||
