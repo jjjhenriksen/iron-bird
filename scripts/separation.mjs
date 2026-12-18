@@ -27,6 +27,7 @@ export async function qualifySeparation(pin, seats, read, timeoutMs = 5000) {
         requesterStores.get(s.taskId) === s.dispatch.requesterStore &&
         id(s.sessionKey) && id(s.runId) &&
         Number.isSafeInteger(s.generation) && s.generation >= 0) ||
+      bindings[0].dispatch.taskRunId === bindings[1].dispatch.taskRunId ||
       bindings[0].owner === bindings[1].owner ||
       bindings[0].sessionKey === bindings[1].sessionKey || bindings[0].runId === bindings[1].runId ||
       !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60000)

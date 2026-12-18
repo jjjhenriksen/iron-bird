@@ -177,3 +177,15 @@ test('independent task pins reject consistently wrong stores before probing', as
   }
   assert.equal(calls, 0)
 })
+
+test('duplicate task runs block before reads even when both observations agree', async () => {
+  const shared = seats.map(s => ({ ...s, dispatch: { ...s.dispatch, taskRunId: 'shared' } }))
+  let calls = 0
+  await assert.rejects(qualifySeparation(pin, shared, r => {
+    calls++
+    const result = observe(r)
+    result.actorDispatch.taskRunId = result.targetDispatch.taskRunId = 'shared'
+    return result
+  }), /Invalid separation setup/)
+  assert.equal(calls, 0)
+})
