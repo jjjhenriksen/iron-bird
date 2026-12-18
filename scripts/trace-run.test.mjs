@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { trace } from './trace-run.mjs'
@@ -22,4 +23,16 @@ test('no credit for skipped, failing, duplicate or unexpected cases', () => {
     assert.deepEqual(report(rows.with(0, { ...rows[0], status })).uncovered, ['#447'])
   assert.throws(() => report([...rows, rows[0]]), /duplicate/)
   assert.throws(() => report([{ ...rows[0], name: 'unknown' }]), /Unmapped/)
+})
+
+test('mapped files emit exactly the planned top-level observations', () => {
+  const env = { ...process.env }
+  delete env.NODE_TEST_CONTEXT // Start an independent test runner.
+  const files = mapping.map(row => row.file)
+  assert.ok(files.length && !files.includes('scripts/trace-run.test.mjs'))
+  const output = execFileSync(process.execPath,
+    ['--test', '--test-reporter=./scripts/trace-reporter.mjs', ...files],
+    { env, encoding: 'utf8', timeout: 60000 })
+  const actual = output.trim().split('\n').map(line => JSON.parse(line))
+  assert.deepEqual(report(actual).uncovered, [])
 })
