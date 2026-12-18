@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { triageBoard } from './triage.mjs'
+import { replayTriage, triageBoard } from './triage.mjs'
 
 const required = ['loads', 'test', 'design']
 function fixture() {
@@ -55,7 +55,7 @@ test('sealed requirements and dissent survive Black Box reopen', () => {
   review.seal(b, [finding('b', 'met')])
   assert.throws(review.reveal, /missing seals/)
   review.seal(c, [finding('c', 'met')])
-  const { board, summary } = review.reveal()
+  const { board, summary, receipt } = review.reveal()
   board.beginVerification()
   const { events } = board.report()
   using dir = mkdtempDisposableSync(join(tmpdir(), 'triage-'))
@@ -64,7 +64,14 @@ test('sealed requirements and dissent survive Black Box reopen', () => {
   try { box.importJSON(JSON.stringify(events)) } finally { box.close() }
   const reopened = openBlackBox({ path })
   try {
-    const saved = JSON.parse(reopened.exportJSON('wing'))
+    const archive = reopened.exportJSON('wing')
+    const saved = JSON.parse(archive)
+    assert.deepEqual(replayTriage(receipt, archive), summary)
+    for (const patch of [{ projectId: 'other' }, { revision: '2' }, { checkrideId: 'prior' }])
+      assert.throws(() => replayTriage({ ...receipt, ...patch }, archive), /receipt mismatch/)
+    for (const altered of [archive.replace('unmet', 'met'), JSON.stringify(saved.slice(1)),
+      JSON.stringify(saved.toReversed()), archive + ' '])
+      assert.throws(() => replayTriage(receipt, altered), /receipt mismatch/)
     assert.deepEqual(saved, events)
     assert.deepEqual(saved.map(e => e.payload.triage), ['unmet', 'met', 'met']
       .map(position => ({ requirement: 'R1', position })))
@@ -82,7 +89,11 @@ test('uncertain bystanders do not turn one seat’s contradiction into a split',
     review.seal(c, [finding('c', 'uncertain'), finding('different', 'met', 'R2')])
     assert.throws(review.reveal, /missing seals/)
     review.seal(a, [finding('first', 'met'), finding('second', 'unmet')])
-    const { disputes } = review.reveal().summary
+    const { summary, receipt, board } = review.reveal()
+    const { disputes } = summary
+    board.beginVerification()
+    const archive = JSON.stringify(board.report().events)
+    assert.deepEqual(replayTriage(JSON.parse(JSON.stringify(receipt)), archive), summary)
     assert.equal(disputes.length, 1)
     assert.equal(disputes[0].conflictScope, expected)
     assert.equal(disputes[0].status, 'human review required')
