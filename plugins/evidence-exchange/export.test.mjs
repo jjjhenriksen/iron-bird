@@ -10,8 +10,9 @@ const second = { ...first, id: '../b', source: 'simulation', content: '4 °C' }
 const request = { projectId: 'rig', revision: 1, ids: ['../b', 'a'], records: [first, second] }
 
 test('tool returns only selected records, in requested order, with exact UTF-8 pins', async () => {
-  let tool
-  plugin.register({ registerTool(value) { tool = value } })
+  const tools = []
+  plugin.register({ registerTool(value) { tools.push(value) } })
+  const tool = tools.find(value => value.name === 'iron_bird_export_evidence')
   assert.equal(tool.name, 'iron_bird_export_evidence')
   const other = { ...first, content: 'excluded', actor: 'excluded' }
   const records = [{ ...other, projectId: 'peer' }, { ...other, revision: '1' },
@@ -40,4 +41,51 @@ test('no default, partial, ambiguous or expanded scope', () => {
 test('reject selected records without synthetic provenance or with undeclared fields', () => {
   for (const patch of [{ mode: 'live' }, { actor: '' }, { source: null }, { content: {} }, { extra: 'x' }])
     assert.throws(() => exportEvidence({ ...request, records: [first, { ...second, ...patch }] }), /synthetic/)
+})
+
+function lab() {
+  const { bundle, manifestSha256 } = exportEvidence(request)
+  return { projectId: 'rig', revision: 1, bundle, expectedManifestSha256: manifestSha256,
+    provenance: [second, first].map(({ id, actor, source }) => ({ id, actor, source })) }
+}
+
+function receiver() {
+  const tools = new Map()
+  plugin.register({ registerTool(tool) { tools.set(tool.name, tool) } })
+  return args => tools.get('iron_bird_import_evidence').execute('local', args)
+}
+
+test('lab round trip preserves declared provenance and grants no approval', async () => {
+  const input = lab()
+  const { details, content } = await receiver()(input)
+  assert.deepEqual(details.records, [second, first])
+  assert.equal(details.approved, false)
+  assert.match(content[0].text, /Unapproved/)
+  assert.deepEqual(input, lab())
+})
+
+test('valid digest cannot override independent target or provenance', async () => {
+  for (const patch of [{ projectId: 'peer' }, { revision: '1' }, { revision: 2 }])
+    await assert.rejects(receiver()({ ...lab(), ...patch }), /Scope/)
+  for (const patch of [{ actor: 'other' }, { source: 'other' }, { id: 'other' }, { actor: '' }]) {
+    const input = lab()
+    Object.assign(input.provenance[0], patch)
+    await assert.rejects(receiver()(input))
+  }
+})
+
+test('reject changed manifest, content, extra or missing files and repinned approval', async () => {
+  const receive = receiver()
+  const input = lab()
+  input.bundle.manifest += ' '
+  await assert.rejects(receive(input), /Manifest digest/)
+  for (const change of [f => { f['evidence-2.txt'] += ' ' }, f => { f.extra = 'x' },
+    f => { delete f['evidence-1.txt'] }]) {
+    const bad = lab()
+    change(bad.bundle.files)
+    await assert.rejects(receive(bad))
+  }
+  input.bundle.manifest = JSON.stringify({ ...JSON.parse(input.bundle.manifest), approved: true })
+  input.expectedManifestSha256 = digest(input.bundle.manifest)
+  await assert.rejects(receive(input), /Scope/)
 })
