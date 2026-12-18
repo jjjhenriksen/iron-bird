@@ -459,6 +459,11 @@
     "skills/learning.test.mjs"
   ],
   "Do not weaken protected instructor policy through customization": [
+    "templates/README.md",
+    "templates/kit.mjs",
+    "templates/kit.test.mjs",
+    "templates/package.json",
+    "templates/verifier.md",
     "templates/implementation.md",
     "templates/projects/README.md",
     "templates/projects/aerospace.json",
