@@ -1,5 +1,14 @@
 # Iron Bird Requirements
 
+*Make evidence load-bearing.*
+
+The design changed. Does the old check still count? Compare the design and
+requirement revisions before relying on a passing result.
+
+Synthetic example · `iron_bird_trace_requirement`
+
+## Use and limits
+
 Build on Node 24 from the repository root into a new directory:
 
     node plugins/requirements/build.mjs "$(mktemp -d)/iron-bird-requirements"
