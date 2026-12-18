@@ -1,3 +1,4 @@
+import { draftState, key, roleKey } from './resume.mjs'
 import { readingFor } from './reading.mjs'
 import { root, forkHistory, restore } from './fork.mjs'
 import { navigationHref, resolveNavigation, views } from './navigation.mjs'
@@ -14,14 +15,14 @@ const records = [
     replay: 'Transient replay · No supplied events for recovered A2.' },
 ]
 
-const key = 'iron-bird:retry-bench:A1-fork:v1'
-let saved
-try {
-  saved = sessionStorage.getItem(key)
-  if (saved !== null) records.push(restore(saved))
-} catch {
-  saved = undefined
-}
+const draft = draftState({ getItem: k => sessionStorage.getItem(k) })
+if (draft.record) records.push(draft.record)
+
+// Do not display cached draft contents while restoring browser history.
+window.addEventListener('pagehide', () => { document.querySelector('main').hidden = true })
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload()
+})
 
 const state = resolveNavigation(location.search, records)
 const byId = id => document.getElementById(id)
@@ -63,16 +64,48 @@ if (reading) {
   button.onclick = () => dialog.showModal()
 }
 
-if (state.projectId === root.projectId && saved === undefined) {
+if (!location.search) {
+  document.title = 'Project home · Iron Bird'
+  byId('heading').textContent = 'Retry bench'
+  byId('context').textContent = 'Synthetic · Project home'
+  byId('views').replaceChildren()
+  byId('revisions').replaceChildren()
+  if (draft.record) {
+    byId('record').textContent = 'Learner · B2 saved in this tab. Review your retry limit. Not submitted.'
+    addLink('revisions', 'Resume B2 correction', navigationHref(draft.record, 'authoring'))
+    const revoke = document.createElement('button')
+    revoke.textContent = 'Simulate access loss'
+    revoke.onclick = () => {
+      try {
+        sessionStorage.setItem(roleKey, 'viewer')
+        location.reload()
+      } catch {
+        byId('notice').textContent = 'Could not simulate access loss.'
+      }
+    }
+    byId('revisions').append(revoke)
+  } else {
+    byId('record').textContent = draft.status === 'empty'
+      ? 'Learner · Start a retry correction from A1.'
+      : 'Draft unavailable. No correction shown.'
+    addLink('revisions', 'Open A1', navigationHref(records[0], 'authoring'))
+  }
+} else if (state.projectId === root.projectId) {
+  addLink('revisions', 'Project home', './index.html')
+}
+
+if (draft.status === 'restricted') {
+  byId('notice').textContent = 'Viewer · Draft access revoked in this tab.'
+} else if (draft.status === 'unavailable') {
   byId('notice').textContent = 'Fork unavailable. Check tab storage or use a fresh tab.'
 }
-if (state.record === records[0] && state.view === 'authoring' && saved === null) {
+if (state.record === records[0] && state.view === 'authoring' && draft.status === 'empty') {
   byId('fork').hidden = false
   byId('fork').onsubmit = event => {
     event.preventDefault()
     try {
-      if (sessionStorage.getItem(key) !== null) {
-        byId('notice').textContent = 'A fork already exists. Reload to open it.'
+      if (draftState(sessionStorage).status !== 'empty') {
+        byId('notice').textContent = 'Cannot save this fork. Reload to check access and saved drafts.'
         return
       }
       const history = forkHistory(byId('limit').value)

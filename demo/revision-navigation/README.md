@@ -64,3 +64,20 @@ both final steps say **Not run**, never a pass.
 [Missing rerun](timeline-missing.png). Chrome 159, 320 × 680.
 These separate synthetic examples load on demand. No real findings, host
 access control, live review, archive writes or screen-reader qualification.
+
+### Resume a paused correction
+
+Open [Project home](http://127.0.0.1:8765/demo/revision-navigation/index.html)
+in a fresh tab. Use Tab and Enter to open A1. Focus the limit selector,
+type 3 to select 300 ms and activate **Fork A1 and save B2**. Bookmark
+the B2 URL. Follow **Project home**, reload, and choose **Resume B2
+correction**. Expect the same 300 ms draft in Authoring, not a submission.
+
+Return home and activate **Simulate access loss**. Expect no continuation,
+no draft text on Back, and unresolved B2 even with the bookmarked URL.
+The synthetic viewer can still inspect public A1. This models tab-local
+UI behavior only: sessionStorage retains the synthetic data and is editable.
+No host authorization, secure erasure or cross-tab revocation is implied.
+
+Chrome 159, keyboard, 320 × 680: [initial](resume-before.png),
+[resume](resume-after.png), [restricted](resume-blocked.png).
