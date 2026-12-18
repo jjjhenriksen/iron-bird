@@ -115,6 +115,8 @@
     "integration/patch-preview.test.mjs",
     "integration/pr-plan.mjs",
     "integration/pr-plan.test.mjs",
+    "integration/project-requirements-717.mjs",
+    "integration/project-requirements-717.test.mjs",
     "integration/runtime-dispatch.mjs",
     "integration/runtime-dispatch.test.mjs",
     "integration/scenarios.mjs",
