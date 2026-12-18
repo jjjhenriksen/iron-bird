@@ -456,6 +456,8 @@
     "plugins/proof/index.mjs",
     "plugins/proof/openclaw.plugin.json",
     "plugins/proof/package.json",
+    "plugins/proof/panel.css",
+    "plugins/proof/panel.mjs",
     "plugins/proof/plugin.test.mjs",
     "plugins/review-board/README.md",
     "plugins/review-board/build.mjs",

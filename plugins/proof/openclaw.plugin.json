@@ -2,5 +2,9 @@
   "id": "iron-bird-proof",
   "name": "Iron Bird Proof",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "controlUi": {
+    "entry": "dist/control-ui/panel.mjs",
+    "styles": ["dist/control-ui/panel.css"]
+  },
   "contracts": { "tools": ["iron_bird_verify_contract"] }
 }

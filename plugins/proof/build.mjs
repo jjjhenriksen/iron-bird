@@ -13,3 +13,8 @@ copyFileSync(new URL('index.mjs', import.meta.url), join(output, 'dist/index.mjs
 for (const file of ['inspection.mjs', 'records.mjs']) {
   copyFileSync(new URL('../../packages/proof/' + file, import.meta.url), join(output, 'dist', file))
 }
+const ui = join(output, 'dist/control-ui')
+mkdirSync(ui)
+for (const file of ['panel.mjs', 'panel.css']) {
+  copyFileSync(new URL(file, import.meta.url), join(ui, file))
+}

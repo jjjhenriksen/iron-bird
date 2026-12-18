@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -24,7 +24,7 @@ function artifact(t) {
   const digest = () => {
     const hash = createHash('sha256')
     for (const file of readdirSync(dir, { recursive: true }).sort()) {
-      if (file !== 'dist') hash.update(file).update('\0').update(readFileSync(join(dir, file)))
+      if (statSync(join(dir, file)).isFile()) hash.update(file).update('\0').update(readFileSync(join(dir, file)))
     }
     return hash.digest('hex')
   }
@@ -122,4 +122,52 @@ test('discover and invoke standalone Proof without sibling plugins', async t => 
   await assert.rejects(run({ contract: { ...contract, schemaVersion: 2 }, observation }), TypeError)
   await assert.rejects(repeat({ ...next, expandedUncertainty: -1 }), TypeError)
   assert.equal(digest(), initial)
+})
+
+test('packaged session panel keeps synthetic scope and uncertainty beside chat', async t => {
+  const { entry, manifest } = artifact(t)
+  const asset = file => new URL('../' + file, entry)
+  const panel = (await import(asset(manifest.controlUi.entry))).default
+  assert.equal(panel.id, manifest.id)
+  assert.match(readFileSync(asset(manifest.controlUi.styles[0]), 'utf8'), /summary:focus-visible/)
+  const panels = new Set()
+  const deactivate = panel.activate({ ui: { registerPanel(value) {
+    panels.add(value)
+    return () => panels.delete(value)
+  } } })
+  assert.equal(panels.size, 1)
+  const [spec] = panels
+  const doc = { createElement: tag => ({
+    tag, children: [], ownerDocument: doc,
+    setAttribute() {},
+    append(child) {
+      this.children.push(child)
+      child.remove = () => { this.children = this.children.filter(item => item !== child) }
+    }
+  }) }
+  const text = node => [node.textContent, ...node.children.map(text)].join(' ')
+  const container = doc.createElement('div')
+  const chat = doc.createElement('textarea')
+  container.append(chat)
+  const context = sessionKey => ({ props: { sessionKey } })
+  const view = spec.mount(container, context('private-A'))
+  const prior = container.children[1]
+  const { before, pending } = (await import('../../packages/proof/inspection.mjs')).inspectionDemo()
+  assert.equal(before.status, 'inconclusive')
+  assert.equal(pending.status, 'blocked')
+  const output = text(prior)
+  for (const range of [before.interval, before.allowed]) assert.ok(output.includes(range.join('–')))
+  assert.match(output, /Synthetic.*S1.*Inconclusive.*S2.*Not run · Blocked/s)
+  assert.doesNotMatch(output, /private-A|accepted|passed/i)
+  view.update(context('private-A'))
+  assert.equal(container.children[1], prior)
+  view.update(context('private-B'))
+  assert.notEqual(container.children[1], prior)
+  view.update(context(''))
+  assert.doesNotMatch(text(container), /CR-002/)
+  view.dispose()
+  view.update(context('private-A'))
+  assert.deepEqual(container.children, [chat])
+  deactivate()
+  assert.equal(panels.size, 0)
 })
