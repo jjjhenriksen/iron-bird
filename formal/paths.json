@@ -175,6 +175,7 @@
     "integration/trial-720.mjs",
     "integration/trial-720.test.mjs",
     "integration/test-stand.test.mjs",
+    "formal/trial-admission.test.mjs",
     "formal/Crash.cfg",
     "formal/Crash.md",
     "formal/Crash.tla",
