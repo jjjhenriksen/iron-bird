@@ -203,6 +203,8 @@
     "formal/denial-window.smt2",
     "formal/seal-traces.md",
     "formal/seal-traces.test.mjs",
+    "integration/paired-manifest.mjs",
+    "integration/paired-manifest.test.mjs",
     "integration/peer-controls.md",
     "integration/peer-controls.mjs",
     "integration/peer-controls.test.mjs",
