@@ -55,8 +55,16 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
   }
   function collect(rows, actor, sessionId) {
     check(Array.isArray(rows), 'expected findings')
-    const pending = Array.from(rows, ({ id, text }) => event('finding', actor,
-      { text:nonblank(text), injected:!sessionId, sessionId }, nonblank(id)))
+    const pending = Array.from(rows, ({ id, text, triage }) => {
+      const payload = { text:nonblank(text), injected:!sessionId, sessionId }
+      if (sessionId && triage !== undefined) {
+        const { requirement, position } = triage ?? {}
+        check(typeof requirement === 'string' && requirement && requirement.trim() === requirement &&
+          ['met', 'unmet', 'uncertain'].includes(position), 'invalid triage labels')
+        payload.triage = { requirement, position }
+      }
+      return event('finding', actor, payload, nonblank(id))
+    })
     const keys = new Set(findings.keys())
     for (const row of pending) {
       check(!keys.has(row.id), 'duplicate finding')

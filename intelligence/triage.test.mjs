@@ -1,3 +1,7 @@
+import { openBlackBox } from '../packages/black-box/index.mjs'
+import { mkdtempDisposableSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { triageBoard } from './triage.mjs'
@@ -37,4 +41,35 @@ test('opposite positions on different requirements do not conflict; withdrawal b
   const stopped = fixture()
   stopped.withdraw(stopped.sessions[0].sessionId)
   assert.throws(stopped.reveal, /sealed collection/)
+})
+
+test('sealed requirements and dissent survive Black Box reopen', () => {
+  const review = fixture()
+  const [a,b,c] = review.sessions.map(s => s.sessionId)
+  for (const invalid of [finding('a', 'approved'), finding('a', 'met', ' R1')])
+    assert.throws(() => review.seal(a, [invalid]), /invalid triage labels/)
+  const first = finding('a', 'unmet')
+  review.seal(a, [first])
+  first.position = 'met'
+  first.requirement = 'other'
+  review.seal(b, [finding('b', 'met')])
+  assert.throws(review.reveal, /missing seals/)
+  review.seal(c, [finding('c', 'met')])
+  const { board, summary } = review.reveal()
+  board.beginVerification()
+  const { events } = board.report()
+  using dir = mkdtempDisposableSync(join(tmpdir(), 'triage-'))
+  const path = join(dir.path, 'history.sqlite')
+  const box = openBlackBox({ path })
+  try { box.importJSON(JSON.stringify(events)) } finally { box.close() }
+  const reopened = openBlackBox({ path })
+  try {
+    const saved = JSON.parse(reopened.exportJSON('wing'))
+    assert.deepEqual(saved, events)
+    assert.deepEqual(saved.map(e => e.payload.triage), ['unmet', 'met', 'met']
+      .map(position => ({ requirement: 'R1', position })))
+    assert.deepEqual(saved.map(({ id, actor, payload }) =>
+      ({ id, actor, text: payload.text, position: payload.triage.position })),
+    summary.disputes[0].findings)
+  } finally { reopened.close() }
 })
