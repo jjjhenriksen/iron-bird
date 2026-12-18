@@ -615,6 +615,8 @@
     "integration/calculation.md",
     "integration/calculation.mjs",
     "integration/calculation.test.mjs",
+    "integration/install-plan.mjs",
+    "integration/install-plan.test.mjs",
     "integration/intake.md",
     "integration/intake.mjs",
     "integration/intake.test.mjs",
