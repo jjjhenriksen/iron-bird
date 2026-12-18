@@ -80,6 +80,8 @@
     "formal/paths.json"
   ],
   "Preserve pins and role boundaries across interface and dispatch transitions": [
+    "formal/Separation.lean",
+    "formal/Separation.md",
     "formal/aliases.test.mjs",
     "formal/receipt-binding.md",
     "formal/receipt-binding.smt2",
