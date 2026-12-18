@@ -1,0 +1,17 @@
+{
+  "artifacts": {
+    "supplier": "Start change S1: replace seal A with B lot 7 on pump P2 revision C. Retain the original bill of materials."
+  },
+  "roles": {
+    "supplier": "Purchasing records the lot. An independent engineer reviews compatibility and residual objections."
+  },
+  "methods": {
+    "supplier": "Compare the candidate drawing and fluid compatibility report against P2-C. A matching diameter alone is insufficient."
+  },
+  "milestones": {
+    "supplier": "Hold S1 without both checks for B-7. Accept only for this synthetic review; retain A until separately authorized."
+  },
+  "evidence": {
+    "supplier": "Attach drawing comparison D1 and fluid report F1 with scope, result, author and date. Example: D1 passes but F1 is absent. Hold and request F1."
+  }
+}

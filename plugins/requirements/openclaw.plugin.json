@@ -1,0 +1,8 @@
+{
+  "id": "iron-bird-requirements",
+  "name": "Iron Bird Requirements",
+  "version": "0.1.0",
+  "contractVersions": ["1.0.0"],
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_trace_requirement"] }
+}
