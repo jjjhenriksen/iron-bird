@@ -11,3 +11,6 @@ for (const file of ['package.json', 'openclaw.plugin.json', 'README.md']) {
 }
 copyFileSync(new URL('index.mjs', import.meta.url), join(output, 'dist/index.mjs'))
 copyFileSync(new URL('checker.mjs', import.meta.url), join(output, 'dist/checker.mjs'))
+copyFileSync(new URL('smt.mjs', import.meta.url), join(output, 'dist/smt.mjs'))
+for (const file of ['Guard.lean', 'lean.mjs'])
+  copyFileSync(new URL(file, import.meta.url), join(output, 'dist', file))
