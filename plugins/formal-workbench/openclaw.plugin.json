@@ -1,0 +1,6 @@
+{
+  "id": "iron-bird-formal-workbench",
+  "name": "Iron Bird Formal Workbench",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_check_interlock"] }
+}
