@@ -125,6 +125,8 @@
     "integration/scenarios.test.mjs",
     "integration/work-orders.mjs",
     "integration/work-orders.test.mjs",
+    "integration/terminal-evidence.mjs",
+    "integration/terminal-evidence.test.mjs",
     "scripts/gateway-dispatch.md",
     "scripts/gateway-dispatch.mjs",
     "scripts/gateway-dispatch.test.mjs",
