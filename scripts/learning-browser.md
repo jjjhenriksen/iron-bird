@@ -1,0 +1,20 @@
+# Synthetic measurement transfer in Chrome
+
+From the pinned repository root with Node 24, locally resolvable
+playwright-core (tested with 1.60.0) and sandboxed Chrome, run
+`node scripts/learning-browser.mjs`. No downloads or student data.
+Missing prerequisites block this optional check; failure is not a pass.
+
+Expect restored attempt counts 0, 1, 2, 2, 3, 0. Only 3 shows mastery.
+The guided bore answer uses a hint and rubric revision 1. The load and
+temperature cases use revision 2 with unchanged criteria. A wrong upper
+bound (+4 instead of -4) stays locked. A separate branch from the same
+pre-temperature snapshot submits -4 on first exposure, not as a retry.
+A fresh blank context must see no progress.
+
+Chrome runs the real rubric, hint and mastery modules against a test-only
+form. The harness supplies grading, family labels and exposure history.
+Playwright transfers localStorage in memory between disposable contexts;
+the unlock is recomputed from restored observations. This does not test
+a shipped learner UI, flight prerequisites, server storage, identity or
+resistance to editing browser data. Run separately from npm run check.
