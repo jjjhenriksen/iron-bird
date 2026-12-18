@@ -1,0 +1,7 @@
+{
+  "id": "iron-bird-field-investigation",
+  "name": "Iron Bird Field Investigation",
+  "version": "0.1.0",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_field_baseline", "iron_bird_field_cohort"] }
+}
