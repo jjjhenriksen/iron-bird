@@ -35,3 +35,26 @@ export function checkFlightHandoff(trace, pins, packet) {
   const proof = verifyFlightReceipt(contract, pins, packet.rerun)
   return { mode:'synthetic', status:proof.status, direction, build, proof }
 }
+
+// The synthetic correction protocol ends with exactly three evidence events.
+// Read the records from the trace itself, never from a parallel submission.
+export function checkArchivedFlightHandoff(trace, pins) {
+  const blocked = { mode:'synthetic', status:'blocked', reason:'Archived correction mismatch' }
+  const rows = trace?.events
+  if (!pins || !Array.isArray(rows) || rows.length < 5 ||
+      !isDeepStrictEqual(rows[0], trace.finding) || !trace.finding ||
+      !trace.disposition || !isDeepStrictEqual(rows.at(-4), trace.disposition) ||
+      new Set(rows.map(row => row?.id)).size !== rows.length) return blocked
+
+  const steps = rows.slice(-3)
+  const expected = [[pins.directionId, pins.student], [pins.buildId, pins.implementer],
+    [pins.runId, pins.runner]]
+  for (const [i, [id, actor]] of expected.entries()) {
+    const row = steps[i]
+    if (row?.type !== 'evidence' || row.projectId !== pins.projectId ||
+        row.revision !== 2 || row.id !== id || row.actor !== actor ||
+        row.payload?.findingId !== trace.finding.id || !row.payload.record) return blocked
+  }
+  const [direction, build, rerun] = steps.map(row => row.payload.record)
+  return checkFlightHandoff(trace, pins, { direction, build, rerun })
+}
