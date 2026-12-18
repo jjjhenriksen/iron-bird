@@ -27,15 +27,19 @@ export async function qualify(adapter, revision) {
     const { host, agentId, gatewayBuild } = adapter
     if (!id(revision) || !/^[a-f0-9]{40}$/.test(revision) || !id(gatewayBuild) ||
         !id(agentId) || typeof host?.run !== 'function' ||
-        typeof host.waitForRun !== 'function' || typeof adapter.terminalEvent !== 'function') {
+        typeof host.waitForRun !== 'function' || typeof adapter.dispatchEvent !== 'function' ||
+        typeof adapter.terminalEvent !== 'function') {
       throw Error()
     }
     const jobs = []
     let prior
     for (const role of ['prior', 'current']) {
-      let pending, observed
+      let pending, observed, promptSha256
       const transport = {
-        run: request => host.run(request),
+        run(request) {
+          promptSha256 = hash(request.message)
+          return host.run(request)
+        },
         async waitForRun(request) {
           if (request.runId !== pending.handle.runId) throw Error()
           const reply = structuredClone(await host.waitForRun(request))
@@ -50,10 +54,16 @@ export async function qualify(adapter, revision) {
         }
       }
       stage = role + ' launch'
-      const task = { taskId: randomUUID(), reviewerId: 'statistics', revision, snapshot, pin, x: 0.5 }
+      const reviewerId = role === 'prior' ? 'metrology' : 'statistics'
+      const task = { taskId: randomUUID(), reviewerId, revision, snapshot, pin, x: 0.5 }
       pending = await launchBoundObservations(transport, agentId, pin, task, 'citations')
       const { handle, viewPin } = pending
       if (!id(handle.runId)) throw Error()
+      stage = 'dispatch correlation'
+      const dispatch = structuredClone(await adapter.dispatchEvent(handle.runId))
+      if (dispatch?.runId !== handle.runId || dispatch.sessionKey !== handle.sessionKey ||
+          dispatch.taskId !== handle.taskId || dispatch.reviewerId !== reviewerId ||
+          dispatch.promptSha256 !== promptSha256) throw Error()
       if (prior) {
         stage = 'stale control'
         if (handle.runId === prior.reply.runId || handle.sessionKey === prior.reply.sessionKey ||
@@ -65,7 +75,7 @@ export async function qualify(adapter, revision) {
       const result = await pending.collect()
       const { event } = observed
       jobs.push({
-        role, task: hash(handle.taskId), viewPin, count: result.count,
+        role, reviewerId, promptSha256, task: hash(handle.taskId), viewPin, count: result.count,
         launchRun: hash(handle.runId), launchSession: hash(handle.sessionKey),
         terminalRun: hash(event.runId), terminalSession: hash(event.sessionKey),
         completion: hash(event.completionId), textSha256: event.textSha256

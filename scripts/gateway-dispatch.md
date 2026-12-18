@@ -1,7 +1,7 @@
 # Gateway dispatch qualification (466)
 
 Local control, Node 24: `node --test scripts/gateway-dispatch.test.mjs`.
-The fixture fabricates both streams. It cannot demonstrate Gateway behavior.
+The fixture fabricates all streams. It cannot demonstrate Gateway behavior.
 
 ## Operator-only protocol
 
@@ -17,6 +17,14 @@ adapter with these named exports:
 - `agentId` and `gatewayBuild`: actual authorized reviewer and build identity.
 - `host.run(request)`: forward the unchanged launcher request once to the
   Gateway subagent runtime. Return its actual sessionKey and runId.
+- `dispatchEvent(runId)`: fetch the unique independent Gateway admission
+  record before waiting. Return observed runId, sessionKey, taskId,
+  reviewerId and promptSha256 (lowercase hex SHA-256 of exact UTF-8
+  message including marker). Reject ambiguity. Do not echo the request,
+  infer fields from the query or reconstruct from the terminal result.
+  Missing support blocks qualification. Check the receipt against the
+  retained admission records: prior = metrology, current = statistics.
+  These are synthetic assignment labels, not distinct model identities.
 - `host.waitForRun({runId, timeoutMs})`: return the runtime observation;
   a successful terminal delivery needs status ok, visible terminalReply
   with original text, and observed runId, sessionKey and completionId.
