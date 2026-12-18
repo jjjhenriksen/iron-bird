@@ -1,0 +1,6 @@
+{
+  "id": "iron-bird-assurance",
+  "name": "Iron Bird Assurance",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_inspect_case"] }
+}

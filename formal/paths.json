@@ -374,6 +374,12 @@
     "packs/sdk.test.mjs"
   ],
   "Expose only declared operations without expanding caller authority": [
+    "plugins/assurance/README.md",
+    "plugins/assurance/build.mjs",
+    "plugins/assurance/case.test.mjs",
+    "plugins/assurance/index.mjs",
+    "plugins/assurance/openclaw.plugin.json",
+    "plugins/assurance/package.json",
     "plugins/black-box/README.md",
     "plugins/black-box/build.mjs",
     "plugins/black-box/index.mjs",
