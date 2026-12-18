@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { tenantRegistry } from '../administration/tenants.mjs'
 import { createCheckride } from '../packages/checkride/index.mjs'
 import { collectPaired, replayPacket } from './bridge.mjs'
 import { verifyPairedManifest as verify } from './paired-manifest.mjs'
@@ -126,4 +127,46 @@ test('even a separately pinned malformed manifest cannot supply missing evidence
     const text = JSON.stringify(m)
     assert.throws(() => verify(hash(text), text, archive), Error, name)
   }
+})
+
+test('registry distinguishes identical paired exports by source and request', async () => {
+  const { manifest, archive, expected:manifestSha256 } = await fixture()
+  const registry = tenantRegistry()
+  const a = registry.provision('North', 'flight')
+  const b = registry.provision('south', 'flight')
+  for (const host of [a,b]) for (const event of JSON.parse(archive)) host.append(event)
+  const north = a.issue('learner', 'same')
+  const south = b.issue('learner', 'same')
+  const expected = { tenant:'north', namespace:a.origin.namespace, requestId:'one',
+    executionId:JSON.parse(manifest).executionId, projectId:'sample', revision:1,
+    archiveSha256:hash(archive), manifestSha256 }
+  const own = registry.exportPaired(north, 'one', manifest)
+  const peer = registry.exportPaired(south, 'one', manifest)
+  assert.notEqual(a.origin.namespace, b.origin.namespace)
+  assert.equal(own.archive, registry.evidence.exportJSON(north, 'sample'))
+  assert.equal(peer.archive, own.archive)
+  const matched = { status:'matched', mode:'synthetic', authenticated:false, events:5 }
+  assert.deepEqual(verify(manifestSha256, manifest, peer.archive), matched)
+  assert.deepEqual(registry.verifyPaired(expected, own), matched)
+  assert.deepEqual(registry.verifyPaired({ ...expected, ...b.origin }, peer), matched)
+  assert.throws(() => registry.verifyPaired(own.receipt, own), /Unexpected/)
+  for (const packet of [peer, registry.exportPaired(north, 'two', manifest),
+    { ...peer, receipt:{ ...expected } }])
+    assert.throws(() => registry.verifyPaired(expected, packet), /Unexpected/)
+  for (const key of Object.keys(expected)) {
+    const wrong = { ...expected, [key]:key === 'revision' ? 2 : 'other' }
+    assert.throws(() => registry.verifyPaired(wrong, own), /Unexpected/, key)
+    delete wrong[key]
+    assert.throws(() => registry.verifyPaired(wrong, own), /Unexpected/, key)
+  }
+  for (const key of ['manifest','archive'])
+    assert.throws(() => registry.verifyPaired(expected, { ...own, [key]:own[key] + ' ' }),
+      /inconsistent/)
+  assert.throws(() => tenantRegistry().verifyPaired(expected, own), /Unexpected/)
+  assert.throws(() => registry.exportPaired(north, '', manifest), /Invalid/)
+  const retired = a.retire()
+  for (const session of [{}, north])
+    assert.throws(() => registry.exportPaired(session, 'one', manifest), /Forbidden/)
+  a.restore(retired)
+  assert.throws(() => registry.exportPaired(north, 'one', manifest), /Forbidden/)
 })
