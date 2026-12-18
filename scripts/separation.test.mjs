@@ -58,3 +58,29 @@ test('missing or duplicate execution identity blocks even the first probe', asyn
   }
   assert.equal(calls, 0)
 })
+
+test('bilateral samples detect a persistent change but cannot exclude rollback', async () => {
+  for (const seat of seats) {
+    for (const rollback of [false, true]) {
+      let generation = seat.generation
+      const trace = []
+      const result = qualifySeparation(pin, seats, r => {
+        const reply = observe(r)
+        if (r.actor === seat.taskId) reply.actorGeneration = generation
+        if (r.target === seat.taskId) reply.targetGeneration = generation
+        if (r.actor !== r.target) {
+          trace.push(generation)
+          if (r.actor === 'A') {
+            trace.push(++generation)
+            if (rollback) generation = seat.generation
+          }
+        }
+        return reply
+      })
+      if (rollback) assert.deepEqual(await result, { ownReads: 4, peerDenials: 2 })
+      else await assert.rejects(result, /not established/)
+      const g = seat.generation
+      assert.deepEqual(trace, [g, g + 1, rollback ? g : g + 1])
+    }
+  }
+})

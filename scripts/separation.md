@@ -22,6 +22,25 @@ Each dispatch binding also requires a distinct runId and a nonnegative
 safe integer generation. At every probe supply actorRunId, targetRunId,
 actorGeneration and targetGeneration from trusted host observations at
 access time. Never default missing generations to zero or copy identifiers
-from the test plan. A replaced execution invalidates the entire sequence,
+from the test plan. An observed replacement invalidates the entire sequence,
 even when its session key and marker have not changed. This checks equality,
 not the authenticity or atomicity of the underlying observations.
+
+## Continuity between the two peer reads
+
+At 9086b8e, qualifySeparation checks each seat against its fixed generation
+at A reading B and B reading A (actor and target swap). For either seat,
+if those observations are atomic and truthful and its generation never
+decreases, every intermediate generation equals the sampled value. To
+exclude replacement also require that every replacement increments it,
+including across restarts. Obtain host evidence for these assumptions
+before claiming continuity. This does not establish continuous access
+denial, isolation outside these probes, or any live host behavior.
+
+Run z3 formal/continuity.smt2 (Z3 4.15.3): sat for consistent endpoints,
+unsat for any different intermediate value under monotonicity, then sat
+for g, g+1, g when rollback is permitted. Integers overapproximate valid
+generations. Run node --test scripts/separation.test.mjs (Node 24):
+both synthetic seats reject a persistent increment at the reverse read
+but accept a restored value. The adapter simulates generation changes
+only, not a real session replacement.

@@ -1,0 +1,16 @@
+(set-logic QF_LIA)
+; Either seat, sampled at AB and BA, and any point in between.
+(declare-const ab Int)
+(declare-const mid Int)
+(declare-const ba Int)
+(assert (and (<= 0 ab) (<= 0 mid) (= ab ba)))
+(push)
+(assert (and (<= ab mid) (<= mid ba)))
+(check-sat)
+(assert (distinct mid ab))
+(check-sat)
+(pop)
+; Permit rollback after a replacement.
+(assert (= mid (+ ab 1)))
+(check-sat)
+(get-value (ab mid ba))
