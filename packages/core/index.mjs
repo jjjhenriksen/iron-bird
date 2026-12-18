@@ -138,6 +138,8 @@ function check(m) {
 function parseSnapshot(json) {
   const rounded = new WeakMap()
   const snapshot = JSON.parse(json, function (key, value, {source}) {
+    if (key === 'schemaVersion' && value === 0)
+      requireThat(source === '0', 'schemaVersion')
     if (Number.isSafeInteger(value) && value > 0 && /[.eE]/.test(source)) {
       const [mantissa, exponent = '0'] = source.split(/[eE]/)
       const decimals = mantissa.split('.')[1]?.length ?? 0

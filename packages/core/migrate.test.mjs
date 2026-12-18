@@ -41,6 +41,7 @@ test('invalid versions and rounded revisions cannot commit', t => {
   const { file, read } = fixture(t)
   const original = read()
   for (const bad of [original.replace('"schemaVersion": 0', '"schemaVersion": 9'),
+    original.replace('"schemaVersion": 0', '"schemaVersion": 1e-400'),
     original.replace('"revision": 3', '"revision": 3.0000000000000001')]) {
     writeFileSync(file, bad)
     assert.throws(() => migrateSnapshot(file))
