@@ -1,0 +1,7 @@
+{
+  "id": "iron-bird-continuous-improvement",
+  "version": "0.1.0",
+  "name": "Iron Bird Continuous Improvement",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_compare_trials"] }
+}

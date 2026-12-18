@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 const roles = [
   'systems', 'requirements', 'safety', 'verification-validation',
-  'manufacturing', 'software', 'human-factors', 'standards-compliance',
+  'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
   'engineering-education'
 ]
 const files = readdirSync(import.meta.dirname).filter(name => name.endsWith('.md'))
@@ -35,7 +35,7 @@ function check(entries) {
   }
 }
 
-test('nine standalone specialist profiles with distinct probes', () => check(catalog))
+test('ten standalone specialist profiles with distinct probes', () => check(catalog))
 
 test('reject missing roles, copied probes and lost limits', () => {
   const { 'systems.md': systems, ...rest } = catalog
@@ -43,4 +43,16 @@ test('reject missing roles, copied probes and lost limits', () => {
   assert.throws(() => check({ ...rest, 'systems.md': rest['software.md'] }), /repeated probe/)
   assert.throws(() => check({ ...rest, 'systems.md': systems.replace('or certify', '') }),
     /missing Never implement/)
+})
+
+test('supplier recommendations depend on lot traceability and reserve disposition', () => {
+  const text = catalog['supplier-quality.md']
+  function contract(prompt) {
+    assert.match(prompt, /C4 identifies L8 .*70 Shore A\s+on L8\.[^\n]+recommend ACCEPT\./)
+    assert.match(prompt, /Change only C4 to lot L9: recommend HOLD\./)
+    assert.match(prompt, /The authorized acceptance owner decides\. Never accept or release a lot yourself\./)
+  }
+  contract(text)
+  assert.throws(() => contract(text.replace('L9: recommend HOLD', 'L9: recommend ACCEPT')), assert.AssertionError)
+  assert.throws(() => contract(text.replace('acceptance owner', 'reviewer')), assert.AssertionError)
 })
