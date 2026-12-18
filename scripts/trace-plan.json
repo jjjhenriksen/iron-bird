@@ -56,7 +56,8 @@
     "mode": "replay",
     "tests": [
       "synthetic directed correction survives SQLite reopen and Proof recheck",
-      "reopened handoff blocks original contract and fails relabeled old measurements"
+      "reopened handoff blocks original contract and fails relabeled old measurements",
+      "changed bytes never launch; relabeled rerun cannot reuse good measurements"
     ]
   }
 ]

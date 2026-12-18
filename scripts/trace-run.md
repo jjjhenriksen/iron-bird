@@ -6,8 +6,8 @@ From a clean repository root with Git, Node 24 and writable temp storage:
     node scripts/trace-run.mjs --omit-correction
 
 Save stdout outside the checkout. The first run should exit 0 and cover
-all 15 planned tests. The second reruns them, discards one observation
-and exits 1: #471 has one pass and one missing result, so remains uncovered.
+all 16 planned tests. The second reruns them, discards one observation
+and exits 1: #471 has two passes and one missing result, so remains uncovered.
 Exit 2 means blocked (check revision, tooling or mapping).
 
 Review trace-plan.json before running. The plan covers only #447–450
