@@ -127,3 +127,18 @@ makes reliance on A's load stale for B without changing A. For this example
 only, assume fixture revision 1 is calibrated from 10:00 until midnight
 UTC (exclusive); this is not a calibration certificate. Neither an ultimate
 capacity, a verified joint control, a physical run nor a release follows.
+
+## Judge-operated specimen check
+
+From the repository root run `python3 -m http.server --bind 127.0.0.1 8765`.
+Open [the synthetic bench](http://127.0.0.1:8765/demo/revision-navigation/judge.html).
+Use Tab and Enter: **Check S1**, **Apply to S2**, **Replay**, **Reset**.
+The reading is 10 µm below the limit for S1. Transfer to S2 is refused.
+Replay lists both in order. Reset returns focus to Check S1, empties the
+list and disables Replay. Now try S2 first: only the refusal should replay.
+Reload also starts empty. Stop the local server with Ctrl+C.
+
+[Start](../demo/revision-navigation/judge-start.png) ·
+[Replay](../demo/revision-navigation/judge-replay.png) (Chrome 159, 320 × 680).
+Local simulation only: no live sandbox, persisted Black Box events, or
+physical acceptance. The comparison does not account for uncertainty.

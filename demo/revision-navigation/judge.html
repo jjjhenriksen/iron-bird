@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iron Bird · Specimen check</title>
+<link rel="stylesheet" href="../../docs/brand-kit/tokens.css">
+<link rel="stylesheet" href="../../docs/brand-kit/kit.css">
+<style>
+  .ib nav[hidden] { display:none }
+  .ib main { max-width: 44rem }
+  .ib header { display:flex; gap:16px; align-items:center; margin-bottom:24px }
+  .ib img { background:var(--ib-oxblood); padding:8px }
+  .ib button { font:inherit; color:inherit; padding:8px 12px; min-height:44px;
+    background:var(--ib-steel); border:1px solid var(--ib-edge); cursor:pointer }
+  .ib button:first-child { background:var(--ib-brass); color:var(--ib-hull) }
+  .ib button:disabled { color:var(--ib-muted); border-style:dashed; cursor:default }
+  .ib ol { padding-left:1.5em }
+</style>
+<body class="ib">
+<main>
+  <header><img src="../../docs/brand-kit/assets/bird-reverse.svg" width="64" alt="">
+    <strong>Iron Bird · Synthetic demo · Not live</strong></header>
+  <h1>One reading, two specimens</h1>
+  <p>Can the measurement of S1 tell us whether S2 meets the same limit?</p>
+  <p class="meta" id="scope"></p>
+  <nav aria-label="Specimen checks" hidden id="actions">
+    <button value="S1">Check S1</button>
+    <button value="S2">Apply to S2</button>
+    <button value="replay" disabled>Replay</button>
+    <button value="reset">Reset</button>
+  </nav>
+  <section class="surface" role="status" aria-atomic="true">
+    <h2 id="heading">Loading</h2>
+    <ol id="events"></ol>
+  </section>
+  <p>Uncertainty unknown. No release decision. Reset clears this page’s findings only.</p>
+</main>
+<script type="module">
+  import { scope, walkthrough } from './judge.mjs'
+  const run = walkthrough()
+  const actions = document.querySelector('#actions')
+  document.querySelector('#scope').textContent = scope
+  function render(action) {
+    const rows = run(action)
+    document.querySelector('#heading').textContent = !rows.length ? 'Not run'
+      : action === 'replay' ? 'Synthetic replay' : 'Latest check'
+    document.querySelector('#events').replaceChildren(...rows.map(text => {
+      const item = document.createElement('li')
+      item.textContent = text
+      return item
+    }))
+    actions.querySelector('[value=replay]').disabled = !rows.length
+  }
+  for (const button of actions.children) button.onclick = () => {
+    render(button.value)
+    if (button.value === 'reset') actions.firstElementChild.focus()
+  }
+  render('reset')
+  actions.hidden = false
+</script>
+</body>
+</html>
