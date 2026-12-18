@@ -23,6 +23,10 @@ const pins = {
     "manufacturing.md",
     "a93f1304e35d20b10c0424778198fb504e478dfeeaa12f318a362e11ec3fbf3f"
   ],
+  "supplier-quality": [
+    "supplier-quality.md",
+    "7b443706772b823f24e55a8b71e359199b926ed674b6a5e3f18b2135b3c286fd"
+  ],
   "software": [
     "software.md",
     "e3b6eb36f96a3cc541b70d89c404c9f6f8ff135bc23df16e91cc99d6e228c65f"

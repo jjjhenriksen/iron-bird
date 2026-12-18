@@ -1,0 +1,6 @@
+{
+  "id": "iron-bird-change-impact",
+  "name": "Iron Bird Change Impact",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_preview_change_impact"] }
+}
