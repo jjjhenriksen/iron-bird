@@ -1,0 +1,17 @@
+{
+  "artifacts": {
+    "field-failure": "Freeze serial S7 revision A and incident I2: intermittent reset in cycle log L2. Preserve the original trace."
+  },
+  "roles": {
+    "field-failure": "Service records repair R3. The reliability reviewer checks recurrence independently."
+  },
+  "methods": {
+    "field-failure": "Repeat the same duty profile on S7 revision B after R3 for at least 100 cycles."
+  },
+  "milestones": {
+    "field-failure": "Keep effectiveness open without matching follow-up. Reopen on recurrence; zero resets supports only the observed window."
+  },
+  "evidence": {
+    "field-failure": "Link incident log L2, repair R3 and post-repair cycle counts. R3 alone leaves effectiveness open."
+  }
+}
