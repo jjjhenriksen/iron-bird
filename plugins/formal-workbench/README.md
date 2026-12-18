@@ -16,3 +16,17 @@ the required BFS 1.0.0 module bytes. Missing or mismatched checker: Not run.
 A failed invariant includes the shortest state path. Trust the packaged
 entry and local runtime; the digest detects drift, not publisher identity.
 No timing, sensor, hardware safety or release claim.
+
+## Offline SMT companion
+
+Run `node NEW_DIRECTORY/dist/smt.mjs guarded` and repeat with `faulty`.
+These fixed queries ask whether an open guard and a running motor can
+coexist in **one Boolean state**. Expect unsat with the interlock constraint,
+sat without it. Unlike BFS, neither query establishes reachability.
+
+Requires a trusted stable Homebrew Z3 4.15.3 installation at the exact
+Cellar path and executable SHA-256 in smt.mjs. Keep the installation
+unchanged during the check; hashing before launch does not prevent a race.
+Missing or mismatched tooling, execution errors and inconclusive responses
+return Not run. The required pin is not evidence of successful execution.
+No solver is bundled, installed or invoked by the Gateway tool.
