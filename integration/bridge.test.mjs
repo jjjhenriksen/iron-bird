@@ -201,3 +201,75 @@ test('protected dispatch binds both seats to the bracketed sandbox input or star
     }
   }
 })
+
+import { collectPaired } from './bridge.mjs'
+
+function rehearsal(events, fault, tick = () => {}) {
+  const seats = new Map(), audits = new Map()
+  return {
+    async prepare(task) {
+      const id = task.reviewerId
+      events.push('prepare:' + id)
+      tick()
+      if (fault === 'missing' && seats.size) return null
+      const seat = { ...task, marker:'marker-' + id, runId:'run-' + id,
+        externalSessionId:'external-' + (fault === 'shared' ? 'one' : id) }
+      seats.set(task.taskId, seat)
+      return seat
+    },
+    async read(request) {
+      const { reviewerId:id, marker, runId, externalSessionId } = seats.get(request.actor)
+      const target = seats.get(request.target).reviewerId
+      events.push(id + target)
+      tick()
+      const base = { ...request, runId, externalSessionId }
+      if (id === target) return { ...base, status:'read',
+        marker:fault === 'last self' && events.length === 8 ? 'lost' : marker }
+      const audit = { denialHash:hash(fault === 'reuse' ? 'same' : request.challenge),
+        deniedAt:new Date(fault === 'stale' ? 0 : Date.now()).toISOString() }
+      audits.set(request.actor, audit)
+      if (audits.size === 2) {
+        if (fault === 'reverse') return null
+        if (fault === 'wrong actor') base.runId = seats.get(request.target).runId
+        if (fault === 'leak') base.marker = seats.get(request.target).marker
+        if (fault === 'replay') base.challenge = 'old'
+      }
+      return { ...base, status:'denied', ...audit }
+    },
+    finish(task) {
+      events.push('finish:' + task.reviewerId)
+      const receipt = { ...answer(task), ...seats.get(task.taskId), ...audits.get(task.taskId) }
+      if (events.length === 10) {
+        if (fault === 'swap') receipt.denialHash = audits.values().next().value.denialHash
+        if (fault === 'replacement') receipt.externalSessionId = 'different'
+        if (fault === 'incomplete') delete receipt.readOnly
+      }
+      return receipt
+    }
+  }
+}
+
+test('paired dispatch windows precede controls and both receipts precede sealing', async t => {
+  t.mock.timers.enable({ apis:['Date'], now:1000 })
+  const events = [], b = pinned()
+  const result = await collectPaired({ sessions:b.sessions,
+    seal(...args) { events.push('seal'); return b.seal(...args) },
+    reveal() { events.push('reveal'); return b.reveal() }
+  }, 'sample', rehearsal(events, null, () => t.mock.timers.tick(10)))
+  assert.deepEqual(events, ['prepare:time','prepare:dates','timetime','datesdates','timedates',
+    'datestime','timetime','datesdates','finish:time','finish:dates','seal','seal','reveal'])
+  assert.deepEqual(result.receipts.map(r => Date.parse(r.deniedAt)), [1050,1060])
+  assert.doesNotMatch(JSON.stringify(result), /marker-|external-|run-time|run-dates/)
+})
+
+test('paired preparation or probe failure blocks receipts; incomplete evidence never seals or reveals', async () => {
+  for (const fault of ['missing','shared','reverse','wrong actor','leak','replay','stale','reuse',
+    'last self','swap','replacement','incomplete']) {
+    const events = []
+    const b = { sessions:pinned().sessions, seal:() => events.push('seal'), reveal:() => events.push('reveal') }
+    await assert.rejects(collectPaired(b, 'sample', rehearsal(events, fault)))
+    assert.equal(events.includes('seal') || events.includes('reveal'), false, fault)
+    const finishes = events.filter(e => e.startsWith('finish:'))
+    assert.equal(finishes.length, ['swap','replacement','incomplete'].includes(fault) ? 2 : 0, fault)
+  }
+})
