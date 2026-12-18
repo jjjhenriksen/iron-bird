@@ -70,3 +70,13 @@ from the current records, together with the existing owner and run fields.
 Missing fields block qualification. Do not backfill from expected values.
 Older adapters must upgrade. The harness compares samples; it cannot verify
 the host mapping, prove atomic reads or detect changes between samples.
+
+## Independent store authority
+
+Supply pin.requesterStores as a Map from the two task IDs to the opaque
+requester store objects authorized at dispatch. Both tasks may share a
+store. Obtain this mapping independently of the registration records under
+test. Compare those committed records using the same trusted object registry.
+Never derive the pin from observed seats, a later configuration lookup or
+an interned missing path. Older adapters without the map now fail before
+any probe. Identity equality checks consistency with the pin, not its source.

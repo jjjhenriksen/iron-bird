@@ -12,17 +12,19 @@ const snapshot = seat => {
 }
 
 export async function qualifySeparation(pin, seats, read, timeoutMs = 5000) {
-  const { projectId, revision, checkrideId } = pin
+  const { projectId, revision, checkrideId, requesterStores } = pin
   // Preserve opaque owner identity, but snapshot the dispatch fields before any await.
   const bindings = Array.isArray(seats) && seats.length === 2
     ? [snapshot(seats[0]), snapshot(seats[1])] : null
   if (!id(projectId) || !id(checkrideId) ||
       !(id(revision) || (Number.isSafeInteger(revision) && revision > 0)) ||
       !Array.isArray(bindings) || bindings.length !== 2 ||
+      !(requesterStores instanceof Map) || requesterStores.size !== 2 ||
       !bindings.every(s => typeof s.owner === 'object' && s.owner !== null &&
         dispatchIds.every(field => id(s.dispatch[field])) &&
         Number.isSafeInteger(s.dispatch.createdAt) && s.dispatch.createdAt >= 0 &&
         typeof s.dispatch.requesterStore === 'object' && s.dispatch.requesterStore !== null &&
+        requesterStores.get(s.taskId) === s.dispatch.requesterStore &&
         id(s.sessionKey) && id(s.runId) &&
         Number.isSafeInteger(s.generation) && s.generation >= 0) ||
       bindings[0].owner === bindings[1].owner ||
