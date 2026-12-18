@@ -18,3 +18,11 @@ test('playback rejects a substituted capture revision before display', () => {
   assert.match(run.stderr, /Unexpected capture revision/)
   assert.equal(run.stdout, '')
 })
+
+test('current synthetic CLI matches the reviewed recording', () => {
+  const run = spawnSync(process.execPath, ['playback.mjs', '--check'],
+    { cwd: new URL('.', import.meta.url), encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(run.stdout.trimEnd().split('\n').length, 25)
+  assert.match(run.stdout, /Observation scope mismatch: revision, specimenId, designRevision, asBuilt/)
+})

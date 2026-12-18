@@ -28,10 +28,9 @@ node demo/run.mjs
 
 All three commands should exit zero.
 
-**Optional historical replay.** The saved recording compares text byte for
-byte. Current diagnostics differ. Follow the [pinned reproduction guide](demo.md#reproduce-from-a-clean-private-checkout)
-in a separate checkout at `393fb7a` before running `node demo/playback.mjs --check`.
-Keep the current checkout for the bridge example below.
+**Optional replay.** Run `node demo/playback.mjs --check` in this checkout.
+It compares the current synthetic CLI output byte for byte with the saved
+recording before display. Omit `--check` for paced playback.
 
 ## Read the decisions
 
