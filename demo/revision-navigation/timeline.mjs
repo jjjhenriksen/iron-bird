@@ -52,7 +52,8 @@ export function showTimeline(panel, mode) {
       button.onclick = () => open(target)
       nav.append(button)
     }
-    title.focus()
+    title.focus({ preventScroll: true })
+    title.scrollIntoView({ block: 'center' })
   }
   open(0)
 }
