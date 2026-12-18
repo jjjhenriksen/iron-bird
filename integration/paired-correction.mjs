@@ -25,6 +25,13 @@ export function verifyPairedCorrection(expectedSha256, link, manifest, archive) 
   requireMatch(Array.isArray(events) && events.length > 3)
   const review = verifyPairedManifest(pairedSha256, manifest, JSON.stringify(events.slice(0, -3)))
 
+  // Compare both assigned reviewers, including seats without findings.
+  // Exact IDs only: the host must resolve aliases before assigning roles.
+  if (JSON.parse(manifest).tasks.some(task => task.reviewerId === pins.implementer)) {
+    const correction = { mode: 'synthetic', status: 'blocked', reason: 'Reviewer cannot implement correction' }
+    return { mode: 'synthetic', authenticated: false, status: correction.status, review, correction }
+  }
+
   // Derive the trace from the same bytes, never from a second caller-supplied packet.
   const box = openBlackBox({ provider: memoryProvider() })
   try {
