@@ -172,6 +172,7 @@
     "integration/stage-plugins.test.mjs"
   ],
   "Preserve ordered history and scope across replay and recovery": [
+    "integration/joined-replay.test.mjs",
     "integration/test-stand.md",
     "integration/stand.mjs",
     "integration/supplier-744.mjs",
