@@ -16,5 +16,5 @@ export function flightHandoffFixture() {
   const build = { projectId, directionId:'choice', runId:'build', implementer:'builder', implementation }
   const rerun = { buildId:'build', runId:'check', runner:'verifier', implementation:{ ...implementation },
     contract:after.contract, outputs:after.cases.map(({ id, actual }) => ({ id, ...actual })) }
-  return { trace, label, pins, packet:{ direction, build, rerun } }
+  return { events: history.exported, trace, label, pins, packet:{ direction, build, rerun } }
 }
