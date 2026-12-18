@@ -710,6 +710,8 @@
     "intelligence/routing.test.mjs"
   ],
   "Maintain scoped traceability from requirements and hazards to inspections and verification": [
+    "integration/requirement-risk.mjs",
+    "integration/requirement-risk.test.mjs",
     "packages/core/hazard-trace.md",
     "packages/core/hazard-trace.mjs",
     "packages/core/hazard-trace.test.mjs",
