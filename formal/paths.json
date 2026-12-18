@@ -460,6 +460,8 @@
     "skills/bridge-test-card/review.test.mjs",
     "skills/iron-bird-assurance/SKILL.md",
     "skills/iron-bird-assurance/case.test.mjs",
+    "skills/iron-bird-bridge-incident/SKILL.md",
+    "skills/iron-bird-bridge-incident/method.test.mjs",
     "skills/iron-bird-calibration/SKILL.md",
     "skills/iron-bird-calibration/calibration.test.mjs",
     "skills/iron-bird-causes/SKILL.md",
