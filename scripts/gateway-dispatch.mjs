@@ -2,24 +2,13 @@ import { createHash, randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { launchBoundObservations } from '../integration/bound-observations.mjs'
 
+import { correlate } from '../integration/terminal-evidence.mjs'
+
 const snapshot = '[[0.5,10],[1,30],[0.5,20]]'
 const pin = 'ad51efcb4ac2a8330190dcf717f65a1b8410532b3ef8236756f85f9703d8f620'
 const hash = text => createHash('sha256').update(text).digest('hex')
 const id = value => typeof value === 'string' && value.length > 0 &&
   value.trim() === value && value.isWellFormed()
-
-// Same gate for the replayed event and the real wait. Never infer missing
-// identity from the query. The operator supplies an independent terminal log.
-function correlate(handle, { reply, event }) {
-  if (!id(event?.completionId) || !id(reply?.completionId) || !id(reply.runId) || !id(reply.sessionKey) ||
-      !id(event.runId) || !id(event.sessionKey) || typeof reply.terminalReply?.text !== 'string' ||
-      !id(event.textSha256)) return 'missing'
-  if (reply.runId !== handle.runId || reply.sessionKey !== handle.sessionKey ||
-      event.runId !== handle.runId || event.sessionKey !== handle.sessionKey) return 'foreign'
-  if (event.textSha256 !== hash(reply.terminalReply.text) ||
-      reply.completionId !== event.completionId) return 'mismatch'
-  return 'matched'
-}
 
 export async function qualify(adapter, revision) {
   let stage = 'prerequisites'
