@@ -7,10 +7,9 @@ checked on the new main.
 
 ## Plugins — inspect the registry
 
-Run `node plugins/registry.mjs`. Expect iron-bird-black-box, iron-bird-proof
-and iron-bird-review-board. The [architecture](../architecture-proposal.md)
-also assigns responsibilities to Project, Requirements, Risk, Test Stand
-and Continuous Improvement. Those five have no separate manifests here.
+Run `node plugins/registry.mjs` to list the eight original suite plugins:
+Black Box, Proof, Review Board, Requirements, Risk, Project, Test Stand
+and Continuous Improvement. The registry lists explicit entries only.
 A method in a package is not a plugin. [Discovery](../plugins/registry.md)
 and [staging](../integration/stage-plugins.md) do not show host activation.
 

@@ -52,5 +52,15 @@ test('reject traversal, symlinks and invalid IDs', t => {
 })
 
 test('explicit suite inventory', () => {
-  assert.deepEqual([...discoverPlugins().keys()], ['iron-bird-black-box', 'iron-bird-proof', 'iron-bird-review-board', 'iron-bird-requirements', 'iron-bird-risk'])
+  const registry = discoverPlugins()
+  assert.deepEqual([...registry.keys()], [
+    'iron-bird-black-box', 'iron-bird-proof', 'iron-bird-review-board',
+    'iron-bird-requirements', 'iron-bird-risk', 'iron-bird-project',
+    'iron-bird-test-stand', 'iron-bird-continuous-improvement'
+  ])
+  for (const name of ['project', 'requirements', 'risk', 'test-stand', 'continuous-improvement']) {
+    const { directory, manifest } = registry.get('iron-bird-' + name)
+    assert.equal(directory, name)
+    assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
+  }
 })
