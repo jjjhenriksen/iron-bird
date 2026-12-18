@@ -20,3 +20,6 @@ Installation starts no agents. Prompts do not enforce permissions.
 Inspect the source before use: hashes detect drift, not authenticity.
 After reviewing intentional edits, update the corresponding SHA-256 in kit.mjs
 and rerun node --test kit.test.mjs. Never publish this private package.
+
+In the source tree, see agents/README.md for standalone CLAW packages.
+These are separate from this lightweight prompt archive.
