@@ -442,6 +442,8 @@
     "skills/iron-bird-causes/SKILL.md",
     "skills/iron-bird-causes/causes.test.mjs",
     "skills/iron-bird-challenge/SKILL.md",
+    "skills/iron-bird-fault-tree/SKILL.md",
+    "skills/iron-bird-fault-tree/method.test.mjs",
     "skills/iron-bird-fmea/SKILL.md",
     "skills/iron-bird-fmea/fmea.test.mjs",
     "skills/iron-bird-interview/SKILL.md",
