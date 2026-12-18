@@ -1,0 +1,7 @@
+{
+  "id": "iron-bird-project",
+  "version": "0.1.0",
+  "name": "Iron Bird Project",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_preview_project"] }
+}
