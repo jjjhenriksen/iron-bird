@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "verifier",
+  "agentId": "demo-verifier",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Finding F1 on revision 2 claims 225 minutes. Same-day UTC trace 12:00 to 15:45; control 405."
+}
