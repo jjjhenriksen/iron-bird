@@ -1,0 +1,27 @@
+import { isDeepStrictEqual } from 'node:util'
+
+// Retain mode and mitigation independently of the current Risk snapshot.
+// Test Stand accepts conditions as text, not an extra plan property.
+export async function mitigationPlan(risk, stand, retained, current, draft) {
+  const { mode, mitigation } = structuredClone(retained)
+  const snapshot = structuredClone(current)
+  const plan = structuredClone(draft)
+  const { details: trace } = await risk.execute('trace', snapshot)
+  const row = snapshot.records.find(record => record.id === mitigation.id)
+  const reachable = trace.paths.some(path => path.chain.some(step =>
+    step.kind === 'mitigation' && step.id === mitigation.id &&
+    step.text === mitigation.text && step.source === mitigation.source))
+  if (!reachable || !isDeepStrictEqual(snapshot.mode, mode) || !isDeepStrictEqual(row, mitigation))
+    throw TypeError('Stale or unreachable mitigation; review the Risk snapshot.')
+  if (plan.projectId !== trace.projectId || plan.revision !== trace.revision ||
+      typeof plan.conditions !== 'string' || !plan.conditions.trim() ||
+      !['held', 'cleared'].includes(plan.hold)) throw TypeError('Invalid plan scope or hold')
+
+  const criterion = { projectId: trace.projectId, revision: trace.revision, modeId: trace.modeId,
+    mitigationId: row.id, verify: row.text, source: row.source }
+  plan.conditions += '\nVerification criterion: ' + JSON.stringify(criterion)
+  const result = await stand.execute('plan', { plan })
+  if (result.details.status !== 'not-run' || !isDeepStrictEqual(result.details.plan, plan))
+    throw TypeError('Expected the pinned plan only')
+  return { ...result, details: { ...result.details, criterion, residualRisk: trace.residualRisk } }
+}
