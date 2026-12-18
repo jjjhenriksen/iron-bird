@@ -12,10 +12,15 @@ const decision = (id, projectId = 'bench') => ({
   payload: { text: 'Inspect S1', alternatives: ['Defer'], rationale: 'Changed drawing' },
 })
 
+function openCaseBox(t, createProvider) {
+  const box = openBlackBox({ provider: createProvider() })
+  t.after(() => box.close())
+  return box
+}
+
 for (const create of [memoryProvider, () => sqliteProvider(':memory:')]) {
   test((create.name || 'sqlite') + ': reject impossible dates without importing a prefix', t => {
-    const box = openBlackBox({ provider: create() })
-    t.after(() => box.close())
+    const box = openCaseBox(t, create)
     const dated = (id, timestamp) => ({ ...decision(id), timestamp })
     const valid = [dated('a', '2000-02-29T00:15:00.123+14:00'), dated('b', '2024-02-29T23:55-08:00')]
     box.importJSON(JSON.stringify(valid))
@@ -27,8 +32,7 @@ for (const create of [memoryProvider, () => sqliteProvider(':memory:')]) {
   })
 
   test((create.name || 'sqlite') + ': atomic, isolated, ordered portable snapshots', t => {
-    const box = openBlackBox({ provider: create() })
-    t.after(() => box.close())
+    const box = openCaseBox(t, create)
     const a = decision('2')
     box.append(a)
     a.payload.text = 'edited'
@@ -126,8 +130,7 @@ for (const mode of ['SQLite file', 'SQLite memory', 'memoryProvider']) {
 
 for (const create of [memoryProvider, () => sqliteProvider(':memory:')]) {
   test((create.name || 'sqlite') + ': retry only identical imported events', t => {
-    const box = openBlackBox({ provider:create() })
-    t.after(() => box.close())
+    const box = openCaseBox(t, create)
     const retry = (...events) => box.importOnceJSON(JSON.stringify(events))
     const a = decision('a')
     const b = decision('b')
