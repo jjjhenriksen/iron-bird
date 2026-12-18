@@ -15,14 +15,27 @@ function* orders(rest) {
   }
 }
 
-function compare(create, trace) {
+function compare(create, trace, withdrawing) {
   const board = create(spec, { required, pin })
   const ids = Object.fromEntries(board.sessions.map(s => [s.reviewerId, s.sessionId]))
   const deniedAt = new Date().toISOString()
   const sealed = new Set()
-  let revealed = false
+  let revealed = false, aborted = false
   for (const action of trace) {
+    if (action === 'W') {
+      const withdraw = () => board.withdraw(ids[withdrawing])
+      if (revealed) assert.throws(withdraw, { message: 'expected sealed collection' }, trace)
+      else {
+        withdraw()
+        aborted = true
+      }
+      continue
+    }
     if (action === 'R') {
+      if (aborted || revealed) {
+        assert.throws(() => board.reveal(), { message: 'expected sealed collection' }, trace)
+        continue
+      }
       if (sealed.size < 2) {
         assert.throws(() => board.reveal(), { message: 'missing seals' }, trace)
       } else {
@@ -48,7 +61,7 @@ function compare(create, trace) {
       denialHash: hashes[2].repeat(64)
     }
     const deliver = () => board.seal(ids[seat], [{ id: action, text: action }], receipt)
-    if (revealed) assert.throws(deliver, { message: 'expected sealed collection' }, trace)
+    if (revealed || aborted) assert.throws(deliver, { message: 'expected sealed collection' }, trace)
     else if (sealed.has(seat)) assert.throws(deliver, { message: 'unknown or already sealed session' }, trace)
     else if (action !== seat) assert.throws(deliver, { message: 'receipt does not match pinned task' }, trace)
     else {
@@ -76,4 +89,20 @@ test('pinned reveal matches two distinct valid seals across 1260 schedules', asy
   let disclosures = 0
   for (const trace of schedules) if (compare(create, trace)) disclosures++
   assert.equal(disclosures, 672)
+})
+
+test('withdrawal is terminal before reveal, including delayed retries', () => {
+  const create = process.env.IRON_BIRD_IGNORE_WITHDRAW === '1'
+    ? (...args) => ({ ...createCheckride(...args), withdraw() {} })
+    : createCheckride
+  const traces = new Set(orders('AABBWRR'))
+  assert.equal(traces.size, 630)
+  for (const seat of required) {
+    let opened = 0
+    for (const trace of traces) {
+      // Probe the final state even when withdrawal was the last scheduled call.
+      if (compare(create, trace + 'R', seat)) opened++
+    }
+    assert.equal(opened, 162, seat)
+  }
 })

@@ -34,3 +34,22 @@ Observed: normal exit 0 (672 reveals, 588 refusals); mutant exit 1,
 “Missing expected exception: aARABbB”. Only the in-memory reveal guard
 changes to allow one seal. After a is refused and A succeeds, R opens
 before B. A loader or syntax failure would not demonstrate sensitivity.
+
+## Withdrawal and retries (#610)
+
+Separate bounded oracle extension, not part of Reveal.tla. For each withdrawing
+seat enumerate the 630 permutations of AABBWRR (two valid deliveries per
+seat, one withdrawal and two reveal attempts), then append one final reveal
+probe. While collecting, W aborts even if both seats sealed. After abort or
+successful reveal every later scheduled operation must refuse with the phase
+error. An early failed reveal leaves collection open. These checks compare
+public operation results, not erasure of internal records.
+
+Run the normal command above, then:
+
+    IRON_BIRD_IGNORE_WITHDRAW=1 node --test formal/pinned-reveal.test.mjs
+
+Per seat 162 schedules reveal before W and 468 abort. The no-op withdrawal
+wrapper must fail with “Missing expected exception: AABBWRRR”: both seals
+exist but the first reveal after withdrawal must refuse. Sequential synthetic
+receipts only; no live reviewer, arbitrary concurrency or unbounded proof.
