@@ -46,3 +46,32 @@ test('restore requires the exact receipt for this namespace and retirement cycle
   a.restore(current)
   assert.throws(() => a.restore(current), /Invalid/)
 })
+
+test('shared evidence reads follow the session, not colliding local IDs', () => {
+  const registry = tenantRegistry()
+  const { search, inspect, exportJSON } = registry.evidence
+  const a = seed(registry, 'north')
+  const b = seed(registry, 'south')
+  for (const [tenant, text] of [[a, 'marker-A'], [b, 'marker-B']]) {
+    tenant.host.append({ schemaVersion: 1, projectId: 'rig', id: 'decision', revision: 'B',
+      type: 'decision', actor: 'engineer', timestamp: '2026-12-16T12:00-08:00', source: 'drawing',
+      payload: { text, alternatives: ['Defer'], rationale: 'Inspection' } })
+  }
+  function verify(session, marker) {
+    const item = inspect(session, 'rig', 'decision')
+    assert.equal(item.payload.text, marker)
+    assert.deepEqual(search(session, 'rig', 'marker'), [item])
+    assert.deepEqual(JSON.parse(exportJSON(session, 'rig')), [item])
+  }
+  verify(a.learner, 'marker-A')
+  verify(b.learner, 'marker-B')
+  const receipt = a.host.retire()
+  for (const session of [a.learner, a.teacher, { ...b.learner }, seed(tenantRegistry(), 'north').learner]) {
+    for (const read of [search, inspect, exportJSON])
+      assert.throws(() => read(session, 'rig', 'decision'), /Forbidden/)
+  }
+  verify(b.learner, 'marker-B')
+  a.host.restore(receipt)
+  assert.throws(() => exportJSON(a.learner, 'rig'), /Forbidden/)
+  verify(a.host.issue('learner', 'L'), 'marker-A')
+})
