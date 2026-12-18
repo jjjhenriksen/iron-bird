@@ -48,3 +48,18 @@ settles the purchase. Ask the lab lead to confirm the usage mix and
 time C under the same protocol before deciding.
 
 Optional: run node trade.test.mjs in this folder to check the example.
+
+## Synthetic T1, revision 2: enforce limits before scoring
+
+For a new set of fixtures use a 100 g cap, 20 minute limit and 25% mass
+weight. Fast (101 g, 1 minute) would lead if the cap were 101 g. At 100 g
+exclude Fast for mass. Light (100 g, 10 minutes) qualifies at the boundary
+and scores 6.225. Hold Pending (unknown mass, zero minutes) without a score.
+
+Run node --test trade.test.mjs here. To reuse the example, import rankTrade
+from ./trade.mjs. Supply revision (positive integer), maxMassG, maxMinutes,
+massWeight (0–1) and options with distinct id, revision, massG and minutes.
+Use grams, not kg. Both caps are inclusive within the original scoring
+ranges. Record every reason even for zero-weight criteria. A stale option
+cannot win. An empty winners list means no recommendation. Ties use exact
+numeric equality; this does not model uncertainty or verify measurements.
