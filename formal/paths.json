@@ -413,6 +413,8 @@
     "plugins/formal-workbench/openclaw.plugin.json",
     "plugins/formal-workbench/package.json",
     "plugins/formal-workbench/receipt.test.mjs",
+    "plugins/formal-workbench/smt.mjs",
+    "plugins/formal-workbench/smt.test.mjs",
     "plugins/black-box/README.md",
     "plugins/black-box/build.mjs",
     "plugins/black-box/index.mjs",
