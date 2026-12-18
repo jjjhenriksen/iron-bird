@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { saveProfile } from './profile.mjs'
-import { routeReviews } from './routing.mjs'
+import { routeReviews, explainReviews } from './routing.mjs'
 
 const policy = { author: 'writer', evaluation: 'set1', minimumN: 2, minimumAccuracy: 1,
   disciplines: ['mechanical', 'electrical'] }
@@ -40,4 +40,32 @@ test('no fallback to author, duplicate, changed model, weak or sparse evidence',
   assert.deepEqual(routeReviews({ ...policy, evaluation: 'set2' }, pool).unfilled, [0, 1])
   assert.throws(() => routeReviews(policy, [{ ...both, digest: 'bad' }]), /Changed/)
   assert.throws(() => routeReviews({ ...policy, minimumN: 0 }, pool), /policy/)
+})
+
+test('explain the final matching without private identities, cases or paths', t => {
+  const both = candidate(t, 'private-both', policy.disciplines)
+  const mech = candidate(t, 'private-mech', ['mechanical'], Array(3).fill('correct'))
+  const result = explainReviews(policy, [both, mech])
+  assert.equal(result.status, 'filled')
+  assert.deepEqual(result.seats.map(s => s.evidence.judged), [3, 2])
+  assert.equal(result.seats[0].assignedElsewhere, 1)
+  assert.equal(result.seats[1].exclusions.unrated, 1)
+  assert.match(result.seats[0].uncertainty, /unknown/)
+  for (const secret of ['private-', 'mechanical0', 'set1', 'v1', both.path, mech.digest])
+    assert.ok(!JSON.stringify(result).includes(secret))
+})
+
+test('explain vacancies and suppress partial results on private file errors', t => {
+  const both = candidate(t, 'both', policy.disciplines)
+  const pool = [both, { specialist: policy.author }, candidate(t, 'few', policy.disciplines,
+    ['correct']), candidate(t, 'weak', policy.disciplines, ['correct', 'wrong'])]
+  const result = explainReviews(policy, pool)
+  assert.equal(result.status, 'incomplete')
+  const vacant = result.seats[1]
+  assert.equal(vacant.evidence, null)
+  assert.match(vacant.reason, /elsewhere/)
+  assert.deepEqual(vacant.exclusions, { author: 1, unrated: 0, sparse: 1, belowAccuracy: 1 })
+  assert.match(explainReviews(policy, []).seats[0].reason, /No qualified/)
+  assert.deepEqual(explainReviews(policy, [...pool, { ...both, path: both.path + '-private' }]),
+    { synthetic: true, status: 'blocked', seats: [] })
 })
