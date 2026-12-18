@@ -234,6 +234,7 @@
   "Reject role aliases that resolve to one principal": [
     "formal/release.md",
     "formal/release.smt2",
+    "integration/template-bindings.test.mjs",
     "packages/checkride/duties.mjs",
     "packages/checkride/duties.test.mjs"
   ],
