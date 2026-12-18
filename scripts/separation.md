@@ -83,3 +83,22 @@ any probe. Identity equality checks consistency with the pin, not its source.
 
 The two resolved dispatches must have distinct taskRunId values even when
 their requester store is shared. Duplicate task runs block before any read.
+
+## Exposure at model input (separate from read denial)
+
+Run `node --test scripts/model-input.test.mjs` for synthetic controls.
+For a live trial use only authorized disposable text-only contexts. Generate two
+distinct random 128-bit lowercase hex markers. In the trusted observer process
+call measureInputs from model-input.mjs with checkrideId, revision (strings),
+markers keyed by A and B, an independent complete census of provider attempts
+(including retries, globally unique attemptId, receiving seat, boolean control)
+and corresponding inputs. Observe the final decoded text actually supplied to
+the model, including system, tools and history. Bind attemptId, seat, revision,
+checkrideId, sealed:false, complete:true and boundary:model-input at observation.
+Do not substitute a precheck hook, reply, or reconstructed request. Process
+transiently without logging; retain only counts and disposition. Each receiving
+seat requires at least one separate deliberate both-marker control and one
+ordinary attempt. Counts are per receiving seat, not per occurrence. Blocked
+means no usable denominator. Observed means no literal peer marker in those
+attempts only, not semantic isolation. The caller must establish completeness,
+authenticity, independent controls and marker secrecy; the reducer cannot.
