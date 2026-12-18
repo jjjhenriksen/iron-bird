@@ -8,6 +8,26 @@ import { flightContract, verifyFlight } from '../packages/proof/index.mjs'
 import { flightHandoffFixture } from './handoff-fixture.mjs'
 import { checkFlightHandoff } from './handoff.mjs'
 import { replayPacket } from './bridge.mjs'
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+
+// Fixed test fixture only. Never execute a submitted build or archive content.
+const source = `const cases = JSON.parse(process.argv[2])
+console.log(JSON.stringify(cases.map(({ id, departure, arrival }) => ({
+  id,
+  minutes: (Date.parse(arrival) - Date.parse(departure)) / 60000,
+  days: (Date.parse(arrival.slice(0, 10)) - Date.parse(departure.slice(0, 10))) / 86400000
+}))))
+`
+const reviewed = '77d5a37805d8c87dbdeb1f77a63d6b040263a356d92030b7250c798f4ed26e92'
+
+function measure(bytes, contract, launch = execFileSync) {
+  if (createHash('sha256').update(bytes).digest('hex') !== reviewed)
+    throw Error('Unreviewed fixture')
+  const inputs = contract.cases.map(({ id, departure, arrival }) => ({ id, departure, arrival }))
+  return JSON.parse(launch(process.execPath, ['--input-type=module', '-', JSON.stringify(inputs)],
+    { input: bytes, encoding: 'utf8', env: {}, timeout: 5000, maxBuffer: 4096 }))
+}
 
 // Retain only the original adjudication from the synthetic Checkride.
 // Run the corrected implementation after recording the direction and build.
@@ -25,16 +45,17 @@ function chain() {
       timestamp: new Date().toISOString(), payload: { text, findingId: 'duration', record } })
   }
   append(pins.directionId, pins.student, 'Correct elapsed time only', packet.direction)
+  pins.sha256 = reviewed
+  packet.build.implementation.sha256 = reviewed
   append(pins.buildId, pins.implementer, 'Compare offset-aware instants', packet.build)
   const contract = flightContract(projectId, base.revision)
-  const result = verifyFlight(contract, { authorized: true, runner: ({ departure, arrival }) => ({
-    minutes: (Date.parse(arrival) - Date.parse(departure)) / 60000,
-    days: (Date.parse(arrival.slice(0, 10)) - Date.parse(departure.slice(0, 10))) / 86400000
-  }) })
+  const measured = measure(Buffer.from(source), contract)
+  const result = verifyFlight(contract, { authorized: true,
+    runner: ({ id }) => measured.find(row => row.id === id) })
   assert.equal(result.status, 'passed')
   append(pins.runId, pins.runner, 'Rerun both cases', {
-    buildId: pins.buildId, implementation: packet.build.implementation, runner: pins.runner,
-    runId: pins.runId, contract, outputs: outputs(result)
+    buildId: pins.buildId, implementation: { ...packet.build.implementation }, runner: pins.runner,
+    runId: pins.runId, contract, outputs: measured
   })
   return { archive: { ...base, events }, pins, original: trace.evidence[0].payload.record }
 }
@@ -70,5 +91,15 @@ test('reopened handoff blocks original contract and fails relabeled old measurem
   rerun.outputs = outputs(fixture.original)
   assert.equal(reopen(fixture).status, 'failed')
   rerun.contract = fixture.original.contract
+  assert.equal(reopen(fixture).status, 'blocked')
+})
+
+test('changed bytes never launch; relabeled rerun cannot reuse good measurements', () => {
+  let launched = false
+  assert.throws(() => measure(Buffer.from(source + ' '), flightContract('flight', 2),
+    () => { launched = true }), /Unreviewed fixture/)
+  assert.equal(launched, false)
+  const fixture = chain()
+  fixture.archive.events.at(-1).payload.record.implementation.sha256 = 'b'.repeat(64)
   assert.equal(reopen(fixture).status, 'blocked')
 })

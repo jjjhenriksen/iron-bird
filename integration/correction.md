@@ -14,5 +14,9 @@ Substituting the old contract blocks the handoff.
 
 Black Box preserves even incorrect submissions. Rejection is by the
 replay evaluator, not storage. IDs and times vary; outcomes are fixed.
-The build digest and roles are fixtures, not authenticated artifacts,
-real student direction, reviewer independence or host execution.
+The build digest pins the exact UTF-8 source sent to a fresh Node process
+through stdin. It receives IDs and timestamps only, not expected outputs.
+One extra byte blocks launch. Changing the digest in the archived rerun
+blocks replay even with correct numbers. Only the fixed test fixture runs;
+never execute archive data. A separate process does not authenticate the
+synthetic roles, prove reviewer independence or establish live execution.
