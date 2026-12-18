@@ -42,9 +42,9 @@ async function stage(t) {
     writeFileSync(join(sdk, 'entry.mjs'), 'export const definePluginEntry = entry => entry')
     t.diagnostic('fixture SDK; simulated host')
   }
-  const { default: entry, createActiveBoard } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
+  const { default: entry, createActiveBoard, jobCard } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
   assert.equal(entry.id, manifest.id)
-  return { entry, createActiveBoard, manifest, digest, before }
+  return { entry, createActiveBoard, jobCard, manifest, digest, before }
 }
 
 test('standalone Review Board discovers one planner and enforces the host snapshot', async t => {
@@ -213,4 +213,30 @@ test('opt-in launch dispatches only the pinned snapshot to the exact configured 
   assert.equal(failed.details.seats.length, 1)
   await assert.rejects(invoke({ id:'next' }), /already attempted/)
   assert.equal(calls.length, 4)
+})
+
+test('host job card separates policy, scope and enforcement without reviewer content', async t => {
+  const { jobCard } = await stage(t)
+  const pin = { projectId: 'flight', revision: 1, requestId: 'job-1', provenance: 'synthetic' }
+  const job = { ...pin, permissions: ['calculation', 'protected-file', 'network', 'model-provider']
+    .map((operation, i) => ({ operation, policy: i === 0 || i === 3 ? 'allow' : 'deny' })) }
+  const receipts = job.permissions.map(({ operation }, i) => ({
+    ...pin, operation, boundary: i === 3 ? 'provider' : 'sandbox',
+    kind: i === 2 ? 'prediction' : 'enforcement', outcome: i === 0 || i === 3 ? 'permitted' : 'refused',
+    finding: 'private'
+  }))
+  assert.equal(jobCard(job, receipts), [
+    'synthetic · flight r1 · request job-1',
+    'Sandbox · calculation: policy allow; permitted',
+    'Sandbox · protected-file: policy deny; refused',
+    'Sandbox · network: policy deny; not observed',
+    'Outside sandbox · model-provider: policy allow; permitted',
+    'Operator: verify missing receipts and discrepancies before relying on this job.'
+  ].join('\n'))
+  for (const patch of [{ requestId: 'job-2' }, { revision: 2 }, { projectId: 'other' },
+    { provenance: 'live' }, { boundary: 'provider' }, { kind: 'declaration' }]) {
+    assert.throws(() => jobCard(job, [{ ...receipts[1], ...patch }]), /Invalid job card/)
+  }
+  assert.throws(() => jobCard(job, [...receipts, receipts[0]]), /Invalid job card/)
+  assert.match(jobCard(job, [{ ...receipts[1], outcome: 'permitted' }]), /policy deny; permitted/)
 })
