@@ -1,0 +1,22 @@
+{
+  "artifacts": {
+    "decision-log": "At each transition link the previous decision, baseline revision, alternatives, unresolved objections, evidence IDs, owner, date and next action."
+  },
+  "roles": {
+    "custodian": "Keep superseded decisions readable and ask the responsible person to record the disposition."
+  },
+  "methods": {
+    "impact-review": "Trace changed assumptions to affected claims. Request new evidence instead of transferring acceptance."
+  },
+  "milestones": {
+    "need": "Whose need is in scope? Record intended use, exclusions and measurable criteria.",
+    "design": "Which alternative meets the criteria? Record tradeoffs, assumptions and verification plan.",
+    "production": "Compare the as-built revision to the selected design. Record deviations and inspection gaps.",
+    "operation": "Compare actual conditions to the allowed envelope. Record exceptions and stop criteria.",
+    "maintenance": "Identify the changed part or process, affected decisions and required reinspection.",
+    "retirement": "Record disposition, residual hazards, retention obligations and the archive custodian."
+  },
+  "evidence": {
+    "transition": "Link each decision to dated, revision-specific records. Mark missing checks not run; a plan is not an observation."
+  }
+}
