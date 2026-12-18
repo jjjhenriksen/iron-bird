@@ -676,6 +676,12 @@
     "packages/core/sheet.md",
     "packages/core/sheet.mjs",
     "packages/core/sheet.test.mjs",
+    "plugins/requirements/README.md",
+    "plugins/requirements/build.mjs",
+    "plugins/requirements/index.mjs",
+    "plugins/requirements/openclaw.plugin.json",
+    "plugins/requirements/package.json",
+    "plugins/requirements/plugin.test.mjs",
     "packages/core/verification-matrix.md",
     "packages/core/verification-matrix.mjs",
     "packages/core/verification-matrix.test.mjs"

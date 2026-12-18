@@ -52,5 +52,5 @@ test('reject traversal, symlinks and invalid IDs', t => {
 })
 
 test('explicit suite inventory', () => {
-  assert.deepEqual([...discoverPlugins().keys()], ['iron-bird-black-box', 'iron-bird-proof', 'iron-bird-review-board'])
+  assert.deepEqual([...discoverPlugins().keys()], ['iron-bird-black-box', 'iron-bird-proof', 'iron-bird-review-board', 'iron-bird-requirements'])
 })
