@@ -135,6 +135,8 @@
     "scripts/gateway-lifecycle.md",
     "scripts/gateway-lifecycle.mjs",
     "scripts/gateway-lifecycle.test.mjs",
+    "scripts/model-input.mjs",
+    "scripts/model-input.test.mjs",
     "scripts/separation.md",
     "scripts/separation.mjs",
     "scripts/separation.test.mjs"
