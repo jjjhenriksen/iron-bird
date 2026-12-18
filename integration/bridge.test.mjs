@@ -273,3 +273,89 @@ test('paired preparation or probe failure blocks receipts; incomplete evidence n
     assert.equal(finishes.length, ['swap','replacement','incomplete'].includes(fault) ? 2 : 0, fault)
   }
 })
+
+import { replayPacket } from './bridge.mjs'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+function attempt(n, bad = false) {
+  const host = rehearsal([])
+  const prepare = host.prepare, finish = host.finish
+  host.prepare = async task => {
+    const seat = await prepare(task)
+    seat.runId += n
+    seat.externalSessionId += n
+    return seat
+  }
+  host.finish = task => {
+    const id = task.reviewerId
+    const findings = [{ id, text:id + n }]
+    if (bad && id === 'dates') findings.push({ id:'invalid', text:' ' })
+    return { ...finish(task), findings }
+  }
+  return host
+}
+
+for (const retry of ['direct', 'reverse']) {
+  test('partial paired failure blocks ' + retry + ' retry on the underlying board', async () => {
+    const b = pinned(), calls = []
+    let second
+    const wrapper = { sessions:b.sessions, reveal:b.reveal,
+      seal(id, rows, receipt) {
+        if (receipt.reviewerId === 'dates') second = receipt
+        b.seal(id, rows, receipt)
+        calls.push(receipt.reviewerId)
+      } }
+    await assert.rejects(collectPaired(wrapper, 'sample', attempt(1, true)), /nonblank/)
+    assert.deepEqual(calls, ['time'])
+    assert.ok(second)
+    if (retry === 'direct') {
+      const replacement = { ...second, runHash:hash('run-dates2'), sessionHash:hash('external-dates2'),
+        denialHash:hash('another'), deniedAt:new Date().toISOString() }
+      assert.throws(() => b.seal(second.taskId, [{ id:'dates', text:'dates2' }], replacement), /expected sealed collection/)
+    } else {
+      wrapper.sessions.reverse()
+      await assert.rejects(collectPaired(wrapper, 'sample', attempt(2)), /expected sealed collection/)
+      assert.deepEqual(calls, ['time'])
+    }
+    assert.throws(() => b.reveal(), /expected sealed collection/)
+    assert.throws(() => b.beginVerification(), /expected examination/)
+    assert.throws(() => b.report(), /verification required/)
+  })
+}
+
+test('fresh pair survives rejected reuse and reopens with only its own findings', async t => {
+  const b = pinned()
+  const { reveal } = await collectPaired(b, 'sample', attempt(2))
+  await assert.rejects(collectPaired(b, 'sample', attempt(3)), /expected sealed collection/)
+  b.beginVerification()
+  const dir = mkdtempSync(join(tmpdir(), 'pair-'))
+  t.after(() => rmSync(dir, { recursive:true, force:true }))
+  const { exported } = replayPacket(b.report(), join(dir, 'archive.sqlite'))
+  assert.deepEqual(exported, reveal)
+  assert.deepEqual(exported.map(e => e.payload.text), ['time2','dates2'])
+})
+
+test('ordinary sequential collection still allows correction after a rejected second seal', async () => {
+  const b = pinned()
+  let receipt
+  await assert.rejects(collect({ sessions:b.sessions, reveal:b.reveal,
+    seal(id, rows, r) { receipt = r; b.seal(id, rows, r) }
+  }, 'sample', task => ({ ...answer(task), findings:[{ id:task.reviewerId,
+    text:task.reviewerId === 'dates' ? ' ' : 'first' }] })), /nonblank/)
+  b.seal(receipt.taskId, [{ id:'dates', text:'corrected' }], receipt)
+  assert.deepEqual(b.reveal().map(e => e.payload.text), ['first','corrected'])
+})
+
+test('reversed pair cannot complete a pre-existing sequential seal', async () => {
+  const b = pinned()
+  const [first] = b.sessions
+  b.seal(first.sessionId, [], { taskId:first.sessionId, reviewerId:first.reviewerId,
+    revision:first.revision, pin:hash('sample'), fresh:true, isolated:true, readOnly:true,
+    peerAccess:'denied', runHash:hash('prior'), sessionHash:hash('previous'),
+    denialHash:hash('prior denial'), deniedAt:new Date().toISOString() })
+  await assert.rejects(collectPaired({ ...b, sessions:b.sessions.reverse() }, 'sample', attempt(2)),
+    /requires a fresh board/)
+  assert.throws(() => b.reveal(), /missing seals/)
+})

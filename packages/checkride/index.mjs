@@ -30,6 +30,23 @@ export function validateReceipt(input, task, pin, issuedAt, sealedAt, seals) {
   return { taskId, reviewerId, revision, pin, fresh, isolated, readOnly, peerAccess, ...refs, deniedAt }
 }
 
+// Scope the synchronous seal calls by native session ID, not wrapper identity.
+// No attempt state survives the call or travels in an exported receipt.
+const activePairs = new Map()
+export function sealPair(board, pending) {
+  const ids = pending.map(entry => entry.sessionId)
+  check(ids.length === 2 && ids[0] !== ids[1] && !ids.some(id => activePairs.has(id)),
+    'expected two available sessions')
+  const attempt = {}
+  for (const id of ids) activePairs.set(id, attempt)
+  try {
+    for (const { sessionId, rows, receipt } of pending) board.seal(sessionId, rows, receipt)
+  } finally {
+    for (const id of ids) activePairs.delete(id)
+    attempt.abortPartial?.()
+  }
+}
+
 // Only the trusted coordinator receives this object. Reviewers receive one task each.
 export function createCheckride({ schemaVersion, id, projectId, revision, scope, reviewers, injected = [] }, policy) {
   const roster = admit(reviewers, policy)
@@ -105,6 +122,12 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       expect('sealed collection')
       const task = sessions.find(s => s.sessionId === sessionId)
       check(task && !seals.has(sessionId), 'unknown or already sealed session')
+      const attempt = activePairs.get(sessionId)
+      if (attempt) {
+        check(sessions.length === 2 && sessions.every(s => activePairs.get(s.sessionId) === attempt),
+          'paired sessions must share one board')
+        check(!seals.size || attempt.board === seals, 'paired collection requires a fresh board')
+      }
       const now = Date.now()
       const receipt = pin ? validateReceipt(reference, task, pin, issuedAt, now, seals) : null
       const runId = receipt ? receipt.runHash : reference
@@ -114,6 +137,12 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       }
       const findingIds = collect(rows, task.reviewerId, sessionId)
       seals.set(sessionId, { ...task, runId, receipt, findingIds, sealedAt:new Date(now).toISOString() })
+      if (attempt && seals.size === 1) {
+        attempt.board = seals
+        attempt.abortPartial = () => {
+          if (seals.size === 1) phase = 'aborted'
+        }
+      }
     },
     withdraw(sessionId) {
       expect('sealed collection')

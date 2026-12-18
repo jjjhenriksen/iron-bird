@@ -1,4 +1,4 @@
-import { validateReceipt } from '../packages/checkride/index.mjs'
+import { sealPair, validateReceipt } from '../packages/checkride/index.mjs'
 import { createHash } from 'node:crypto'
 import { openBlackBox } from '../packages/black-box/index.mjs'
 import { validateEnvelope } from '../packages/core/index.mjs'
@@ -109,8 +109,9 @@ async function collectVerified(board, snapshot, run, tasks, seats) {
     pending.push({ sessionId, rows:findings.map(({ id, text }) => ({ id, text })), receipt })
   }
   // No board mutation until every isolation receipt passes. Checkride
-  // still validates at seal time; finding validation is not transactional.
-  for (const { sessionId, rows, receipt } of pending) board.seal(sessionId, rows, receipt)
+  // aborts partial pairs; sequential callers retain per-session recovery.
+  if (seats) sealPair(board, pending)
+  else for (const { sessionId, rows, receipt } of pending) board.seal(sessionId, rows, receipt)
   const receipts = pending.map(entry => entry.receipt)
   return { receipts, reveal: board.reveal() }
 }
