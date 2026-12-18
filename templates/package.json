@@ -1,0 +1,13 @@
+{
+  "name": "@iron-bird/general-agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./kit.mjs",
+  "files": [
+    "kit.mjs",
+    "implementation.md",
+    "reviewer.md",
+    "verifier.md"
+  ]
+}
