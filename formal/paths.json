@@ -347,7 +347,9 @@
     "packages/proof/visual.mjs",
     "packages/proof/visual.test.mjs",
     "integration/correction.md",
-    "integration/correction.test.mjs"
+    "integration/correction.test.mjs",
+    "integration/paired-correction.mjs",
+    "integration/paired-correction.test.mjs"
   ],
   "Require specimen identity and full interval containment": [
     "formal/Interval.lean",
