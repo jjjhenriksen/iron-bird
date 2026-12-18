@@ -90,6 +90,8 @@
     "integration/bridge.test.mjs",
     "integration/bundle.mjs",
     "integration/bundle.test.mjs",
+    "integration/card-handoff.mjs",
+    "integration/card-handoff.test.mjs",
     "integration/change-plan.mjs",
     "integration/change-plan.test.mjs",
     "integration/conversation-plan.mjs",
