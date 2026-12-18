@@ -37,6 +37,7 @@
     "demo/challenge.test.mjs",
     "demo/check-dependencies.mjs",
     "demo/check-dissent.mjs",
+    "demo/concurrent-measurement.test.mjs",
     "demo/dependencies.html",
     "demo/dissent.mjs",
     "demo/duplicate-directions.test.mjs",
