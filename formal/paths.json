@@ -531,6 +531,7 @@
     "templates/specialists/package.json",
     "templates/specialists/software.md",
     "templates/specialists/standards-compliance.md",
+    "templates/specialists/supplier-quality.md",
     "templates/specialists/systems.md",
     "templates/specialists/verification-validation.md"
   ],
