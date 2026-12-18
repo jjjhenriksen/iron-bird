@@ -471,6 +471,8 @@
     "skills/iron-bird-fault-tree/method.test.mjs",
     "skills/iron-bird-fmea/SKILL.md",
     "skills/iron-bird-fmea/fmea.test.mjs",
+    "skills/iron-bird-formalization/SKILL.md",
+    "skills/iron-bird-formalization/method.test.mjs",
     "skills/iron-bird-interview/SKILL.md",
     "skills/iron-bird-interview/interview.test.mjs",
     "skills/iron-bird-trade/SKILL.md",
