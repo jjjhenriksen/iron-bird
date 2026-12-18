@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,7 +15,7 @@ async function stage(t) {
   function digest() {
     const hash = createHash('sha256')
     for (const file of readdirSync(root, { recursive: true }).sort()) {
-      if (!['checkride', 'integration'].includes(file)) hash.update(file).update(readFileSync(join(root, file)))
+      if (statSync(join(root, file)).isFile()) hash.update(file).update(readFileSync(join(root, file)))
     }
     return hash.digest('hex')
   }

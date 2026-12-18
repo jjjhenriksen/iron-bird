@@ -1,6 +1,7 @@
 {
   "id": "iron-bird-review-board",
   "name": "Iron Bird Review Board",
+  "controlUi": { "entry": "dist/control-ui/index.js", "styles": ["dist/control-ui/index.css"] },
   "contracts": { "tools": ["iron_bird_review_plan", "iron_bird_review_challenge", "iron_bird_review_launch"] },
   "toolMetadata": { "iron_bird_review_launch": { "optional": true } },
   "configSchema": {
