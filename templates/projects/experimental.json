@@ -1,0 +1,18 @@
+{
+  "artifacts": {
+    "protocol": "Pin protocol revision, controls, sample order and stopping rule.",
+    "instrument": "Record instrument ID, range, calibration date and uncertainty."
+  },
+  "roles": {
+    "experimental": "Observer: record deviations and retain excluded samples with reasons."
+  },
+  "methods": {
+    "experimental": "Compare replicates within a protocol revision before pooling observations."
+  },
+  "milestones": {
+    "experimental": "Review calibration and protocol deviations before interpreting results."
+  },
+  "evidence": {
+    "experimental": "Link raw observations to instrument calibration, units, timestamps and protocol revision. Keep derived results separate."
+  }
+}
