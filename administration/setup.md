@@ -3,7 +3,7 @@
 On Node 24 run `node --test administration/setup.test.mjs` with temporary
 synthetic folders. To inspect an existing absolute local folder from the repo:
 
-    node --input-type=module -e "import { previewSetup } from './administration/setup.mjs'; const plan = previewSetup(process.cwd()); console.log(plan.state); plan.cancel(); console.log(plan.state)"
+    node --input-type=module -e "import { previewSetup } from './administration/setup.mjs'; const plan = previewSetup(process.cwd()); console.log(plan.state); plan.cancel?.(); console.log(plan.state)"
 
 Check the resolved SQLite destination before proceeding. A blocked state
 gives the next step; choose another folder rather than removing a database
