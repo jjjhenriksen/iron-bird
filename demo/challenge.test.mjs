@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto'
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 
 function play(input, ...args) {
   return execFileSync(process.execPath, ['challenge.mjs', ...args], {
@@ -59,4 +63,57 @@ test('stop and EOF cannot turn a requested change into a completed rerun', () =>
   const pending = measure(start + 'rerun\nrestore\n')
   assert.match(pending, /removed Proof: blocked.*Requested: restore .*Not run.*Stopped/s)
   assert.doesNotMatch(pending, /restored Proof:|replay: restored/)
+})
+
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const complete = 'challenge\nfix duration\nrerun\n'
+function record(path, input) {
+  const log = play(input, '--record', path)
+  const bytes = readFileSync(path)
+  const pin = digest(bytes)
+  assert.ok(log.includes(pin))
+  return { log, pin, packet: JSON.parse(bytes) }
+}
+function refused(path, pin) {
+  const result = spawnSync(process.execPath, ['challenge.mjs', '--reopen', path, pin],
+    { cwd: import.meta.dirname, encoding: 'utf8', input: '', timeout: 10000 })
+  assert.equal(result.status, 1)
+  assert.doesNotMatch(result.stdout, /passed/)
+  return result.stdout + result.stderr
+}
+
+test('fresh process reopens only the measured challenge history for its pin', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'flight-record-'))
+  const path = join(temp.path, 'flight')
+  const { log, pin, packet } = record(path, complete)
+  const reopened = play('', '--reopen', path, pin)
+  assert.match(reopened, /Reopened handoff: passed/)
+  assert.deepEqual(reopened.match(/^[AB] .+$/gm), log.match(/^[AB] .+$/gm))
+  assert.match(reopened, /A 225 minutes .*offset: 1\nB 225 minutes .*offset: 0/)
+  assert.ok(packet.events.some(e => e.type === 'dissent'))
+  const other = join(temp.path, 'other')
+  record(other, complete)
+  assert.match(refused(other, pin), /pin mismatch/)
+  // Supply a fresh digest to exercise semantics beyond the outer byte check.
+  for (const [change, expected] of [
+    [rows => rows.splice(-3, 1), /blocked/],
+    [rows => rows.splice(rows.findIndex(e => e.type === 'challenge'), 1), /blocked/],
+    [rows => { rows.at(-1).payload.record.outputs[0].minutes = 405 }, /handoff: failed/]
+  ]) {
+    const altered = structuredClone(packet)
+    change(altered.events)
+    const bytes = JSON.stringify(altered)
+    writeFileSync(other, bytes)
+    assert.match(refused(other, digest(bytes)), expected)
+  }
+})
+
+test('stopping before direction or rerun leaves a non-passing archive', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'flight-stop-'))
+  for (const [name, input] of [['choice', 'challenge\nstop\n'], ['run', 'challenge\nfix duration\nstop\n']]) {
+    const path = join(temp.path, name)
+    const { log, pin } = record(path, input)
+    assert.match(log, /Stopped.*Not run/)
+    assert.match(refused(path, pin), /handoff: blocked/)
+  }
 })

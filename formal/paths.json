@@ -35,6 +35,7 @@
     "demo/bridge.test.mjs",
     "demo/challenge.mjs",
     "demo/challenge.test.mjs",
+    "demo/flight-record.mjs",
     "demo/check-dependencies.mjs",
     "demo/check-dissent.mjs",
     "demo/concurrent-measurement.test.mjs",

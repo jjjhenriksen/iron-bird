@@ -30,3 +30,24 @@ a separately reviewed trace boundary; do not silently trim history.
 Run node --test integration/handoff.test.mjs for wrong actors, omissions
 and order changes. Trusted trace selection and independent pins remain
 assumptions; matching a recorded actor is not authenticating a person.
+
+## Reopen one synthetic CLI run
+
+With Node 24, choose a new file in a private directory:
+
+    node demo/challenge.mjs --record flight.json
+
+Type `challenge`, then `fix duration`, then `rerun`. Keep the printed SHA256
+separately. In a fresh process replace PIN with that value:
+
+    node demo/challenge.mjs --reopen flight.json PIN
+
+Recording captures the actual board events, student choice and fixed build.
+A separate Node process measures the cases. Reopening checks the bytes,
+round-trips the events through temporary SQLite and evaluates the archived
+records without executing archive content. Expect 225/225 and local days 1/0.
+Stop after challenging or directing instead: the incomplete history reopens
+blocked. Stopping before a challenge writes nothing. A substituted file
+does not match the original pin. Never take a replacement pin from a sender
+to establish continuity. This is not authentication or live isolation.
+There is no resume. The standalone handoff demo still shows separate examples.
