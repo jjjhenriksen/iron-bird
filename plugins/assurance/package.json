@@ -1,0 +1,7 @@
+{
+  "name": "iron-bird-assurance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "openclaw": { "extensions": ["./dist/index.mjs"] }
+}
