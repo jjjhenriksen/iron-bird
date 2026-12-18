@@ -18,3 +18,16 @@ Profiles select trusted code, not an OS network sandbox. The simulated
 callback in profile.test.mjs tests dispatch order only. Keep live drivers
 outside automatic test discovery. Continue running npm run check for the
 full suite and isolated package launches.
+
+## Required local regression pipeline
+
+On Node 24 with npm on PATH, run `node scripts/regression.mjs` without
+arguments. It runs local, integration, then the existing npm run check
+(full discovery and standalone smoke). Overlap is intentional; never add
+the test counts. It continues for diagnostics, but any failure, signal or
+unavailable command leaves a nonzero exit. No live profile or hosted runner.
+The authenticated PR metadata gate remains separate.
+
+Run `node --test scripts/regression.test.mjs` for a disposable CLI control:
+a simulated failing local profile followed by successful integration and
+npm commands must exit 1. Removing npm from PATH must report blocked.
