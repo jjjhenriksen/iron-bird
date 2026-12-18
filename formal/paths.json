@@ -736,6 +736,8 @@
     "packages/core/assembly-order.md",
     "packages/core/assembly-order.mjs",
     "packages/core/assembly-order.test.mjs",
+    "plugins/field-investigation/effectiveness.mjs",
+    "plugins/field-investigation/effectiveness.test.mjs",
     "packages/core/effectiveness.md",
     "packages/core/effectiveness.mjs",
     "packages/core/effectiveness.test.mjs",
