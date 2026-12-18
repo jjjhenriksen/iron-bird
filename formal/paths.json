@@ -168,6 +168,8 @@
   "Preserve ordered history and scope across replay and recovery": [
     "integration/test-stand.md",
     "integration/stand.mjs",
+    "integration/supplier-744.mjs",
+    "integration/supplier-744.test.mjs",
     "integration/trial-720.mjs",
     "integration/trial-720.test.mjs",
     "integration/test-stand.test.mjs",
