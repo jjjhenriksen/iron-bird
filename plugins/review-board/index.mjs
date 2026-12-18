@@ -169,3 +169,35 @@ export default definePluginEntry({
     })
   }
 })
+
+// Host-only projection. Never accept receipts from a reviewer tool call.
+export function jobCard(job, receipts) {
+  const { projectId, revision, requestId, provenance, permissions } = job
+  const operations = ['calculation', 'protected-file', 'network', 'model-provider']
+  const valid = condition => check(condition, 'Invalid job card evidence')
+  valid([projectId, requestId].every(x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(x)))
+  valid(Number.isSafeInteger(revision) && revision > 0 && ['synthetic', 'live', 'replay'].includes(provenance))
+  valid(Array.isArray(permissions) && permissions.length > 0 && Array.isArray(receipts))
+  const rows = new Map()
+  for (const { operation, policy } of permissions) {
+    valid(operations.includes(operation) && !rows.has(operation) && ['allow', 'deny'].includes(policy))
+    rows.set(operation, { policy, observed: 'not observed' })
+  }
+  for (const receipt of receipts) {
+    valid(['projectId', 'revision', 'requestId', 'provenance'].every(key => receipt[key] === job[key]))
+    const { operation, kind, outcome, boundary } = receipt
+    const row = rows.get(operation)
+    valid(row && boundary === (operation === 'model-provider' ? 'provider' : 'sandbox'))
+    if (kind === 'prediction') continue
+    valid(kind === 'enforcement' && row.observed === 'not observed' &&
+      ['permitted', 'refused'].includes(outcome))
+    row.observed = outcome
+  }
+  return [
+    provenance + ' · ' + projectId + ' r' + revision + ' · request ' + requestId,
+    ...Array.from(rows, ([operation, row]) =>
+      (operation === 'model-provider' ? 'Outside sandbox' : 'Sandbox') +
+      ' · ' + operation + ': policy ' + row.policy + '; ' + row.observed),
+    'Operator: verify missing receipts and discrepancies before relying on this job.'
+  ].join('\n')
+}
