@@ -3,16 +3,10 @@ import { createProjectCheckride } from '../packages/checkride/index.mjs'
 // Coordinator only. Keep finding text intact for subsequent challenges.
 export function triageBoard(spec, roster) {
   const { board } = createProjectCheckride(spec, roster)
-  const tags = new Map()
   function seal(sessionId, rows, receipt) {
-    const pending = rows.map(({ id, text, requirement, position }) => {
-      if (typeof requirement !== 'string' || !requirement || requirement.trim() !== requirement ||
-          !['met', 'unmet', 'uncertain'].includes(position))
-        throw TypeError('Expected requirement and position')
-      return { id, text, requirement, position }
-    })
+    const pending = rows.map(({ id, text, requirement, position }) =>
+      ({ id, text, triage: { requirement, position } }))
     board.seal(sessionId, pending, receipt)
-    for (const { id, requirement, position } of pending) tags.set(id, { requirement, position })
   }
 
   function reveal() {
@@ -20,7 +14,7 @@ export function triageBoard(spec, roster) {
     const groups = new Map()
     for (const { id, actor, payload } of events) {
       if (payload.injected) continue
-      const { requirement, position } = tags.get(id)
+      const { requirement, position } = payload.triage
       if (!groups.has(requirement)) groups.set(requirement, [])
       groups.get(requirement).push({ id, actor, position, text: payload.text })
     }
