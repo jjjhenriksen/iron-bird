@@ -486,7 +486,8 @@
     "skills/iron-bird-uncertainty/package.json",
     "skills/iron-bird-uncertainty/run.mjs",
     "skills/iron-bird-verification/SKILL.md",
-    "skills/learning.test.mjs"
+    "skills/learning.test.mjs",
+    "skills/worksheet-envelope.test-support.mjs"
   ],
   "Do not weaken protected instructor policy through customization": [
     "templates/README.md",
@@ -536,6 +537,7 @@
     "templates/specialists/package.json",
     "templates/specialists/software.md",
     "templates/specialists/standards-compliance.md",
+    "templates/specialists/supplier-quality.md",
     "templates/specialists/systems.md",
     "templates/specialists/verification-validation.md"
   ],
