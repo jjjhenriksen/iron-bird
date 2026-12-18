@@ -13,3 +13,8 @@ adequacy, proof completion or host enforcement. Each path has a primary
 obligation, not necessarily its only one. Check deployment, authentication,
 storage, external tools and physical measurements independently. Track
 statements, assumptions, checker versions and controls separately under #257.
+
+Refresh against 1e2092f: 255 additional paths, 573 total. The normal test
+suite checks tracked paths using Git. Stage new files and their reviewed
+mappings together before running it. The CLI additionally checks nonignored
+untracked files. Neither check certifies any property.
