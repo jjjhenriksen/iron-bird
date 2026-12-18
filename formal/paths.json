@@ -159,6 +159,8 @@
     "integration/sandbox.test.mjs"
   ],
   "Stage only intended plugin inputs without granting authority": [
+    "integration/day-zero-review.mjs",
+    "integration/day-zero-review.test.mjs",
     "integration/stage-plugins.md",
     "integration/stage-plugins.mjs",
     "integration/stage-plugins.test.mjs"
