@@ -1,0 +1,8 @@
+{
+  "id": "iron-bird-risk",
+  "name": "Iron Bird Risk",
+  "version": "0.1.0",
+  "contractVersions": ["1.0.0"],
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "contracts": { "tools": ["iron_bird_risk_inspect"] }
+}

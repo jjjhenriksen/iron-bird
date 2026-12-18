@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+test('standalone synthetic change impact', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'impact-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'impact')
+  execFileSync(process.execPath, [fileURLToPath(new URL('./build.mjs', import.meta.url)), dir])
+  const sdk = join(root, 'node_modules/openclaw')
+  mkdirSync(sdk, { recursive: true })
+  writeFileSync(join(sdk, 'package.json'), '{"exports":{"./plugin-sdk/plugin-entry":"./stub.mjs"}}')
+  writeFileSync(join(sdk, 'stub.mjs'), 'export const definePluginEntry = entry => entry')
+  const json = file => JSON.parse(readFileSync(join(dir, file), 'utf8'))
+  const manifest = json('openclaw.plugin.json')
+  const entry = json('package.json').openclaw.extensions[0]
+  const plugin = (await import(pathToFileURL(join(dir, entry)))).default
+  assert.equal(plugin.id, manifest.id)
+  const tools = []
+  plugin.register({ registerTool: tool => tools.push(tool) })
+  assert.deepEqual(tools.map(tool => tool.name), manifest.contracts.tools)
+  assert.equal(tools.length, 1)
+  const projectId = 'bridge'
+  const pin = (id, revision = 1) => ({ id, revision })
+  const row = (kind, id, dep) => ({
+    projectId, kind, ...pin(id), dependencies: [dep], status: 'accepted', reason: 'Synthetic baseline'
+  })
+  const component = pin('adhesive', 'A')
+  const input = { projectId, component, nextRevision: 'B', records: [
+    row('approval', 'signoff', pin('load')),
+    row('test', 'calibration', pin('scale')),
+    row('test', 'load', pin('strength')),
+    row('requirement', 'strength', component)
+  ] }
+  const run = overrides => tools[0].execute('synthetic', { ...input, ...overrides })
+  await t.test('only the affected chain becomes stale, without writing back', async () => {
+    const before = structuredClone(input)
+    const { details, content } = await run({})
+    assert.deepEqual(input, before)
+    assert.deepEqual(details.affected.map(r => [r.kind, r.id, r.status, r.reason]), [
+      ['approval', 'signoff', 'stale', 'Stale dependency: load'],
+      ['test', 'load', 'stale', 'Stale dependency: strength'],
+      ['requirement', 'strength', 'stale', 'Dependency changed: adhesive']
+    ])
+    assert.deepEqual(details.unchanged, [{
+      kind: 'test', ...pin('calibration'), status: 'accepted', reason: 'Synthetic baseline'
+    }])
+    assert.match(content[0].text, /Synthetic preview: 3 affected.*no approval/)
+  })
+  await t.test('previously stale evidence still propagates; unrelated not-run stays not-run', async () => {
+    const records = structuredClone(input.records)
+    records[3].status = 'stale'
+    records[1].status = 'Not run'
+    const { details } = await run({ records })
+    assert.equal(details.affected.length, 3)
+    assert.ok(details.affected.every(r => r.status === 'stale'))
+    assert.equal(details.unchanged[0].status, 'Not run')
+  })
+  await t.test('reject no-op, scope drift, ambiguity and bad dependency pins', async () => {
+    await assert.rejects(run({ nextRevision: 'A' }), /delta/)
+    await assert.rejects(run({ projectId: 'other' }), /record/)
+    await assert.rejects(run({ records: [...input.records, input.records[0]] }), /record/)
+    await assert.rejects(run({ component: pin('adhesive', 'C') }), /pin mismatch/)
+    await assert.rejects(run({ records: [row('test', 'load', pin('adhesive', 0))] }), /revision/)
+  })
+})
