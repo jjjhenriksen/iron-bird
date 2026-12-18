@@ -22,10 +22,26 @@ export function showTimeline(panel, mode) {
   detail.id = 'step-detail'
   const nav = document.createElement('nav')
   nav.setAttribute('aria-label', 'Decision steps')
-  panel.replaceChildren(context, title, detail, nav)
+  const practice = document.createElement('section')
+  const question = document.createElement('h3')
+  question.textContent = 'Challenge practice: what would test E-182 on this runner?'
+  const status = document.createElement('p')
+  status.setAttribute('role', 'status')
+  practice.append(question)
+  for (const choice of ['Reuse the old reading', 'Request a fresh measurement']) {
+    const button = document.createElement('button')
+    button.textContent = choice
+    button.onclick = () => { status.textContent = challengeDraft(choice) }
+    button.style.marginBottom = 'var(--ib-s3)'
+    button.style.display = 'block'
+    practice.append(button)
+  }
+  practice.append(status)
+  panel.replaceChildren(context, title, detail, nav, practice)
 
   function open(index) {
     const [name, description] = steps[index]
+    practice.hidden = index !== 0
     title.textContent = (index + 1) + ' of 4 · ' + name
     detail.textContent = description
     nav.replaceChildren()
@@ -39,4 +55,12 @@ export function showTimeline(panel, mode) {
     title.focus()
   }
   open(0)
+}
+
+export function challengeDraft(choice) {
+  if (choice === 'Reuse the old reading')
+    return 'E-182 is stale. The runner changed. Keep the dissent and choose a new check.'
+  if (choice === 'Request a fresh measurement')
+    return 'Draft: dispute E-182 and request a normal-path measurement on this runner. Not submitted. Dissent remains open.'
+  throw Error('Unknown evidence choice')
 }

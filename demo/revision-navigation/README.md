@@ -81,3 +81,11 @@ No host authorization, secure erasure or cross-tab revocation is implied.
 
 Chrome 159, keyboard, 320 × 680: [initial](resume-before.png),
 [resume](resume-after.png), [restricted](resume-blocked.png).
+
+### Challenge practice
+
+Open either disclosed Checkride example. From Objection, Tab past Next
+to try reusing E-182, then request a fresh measurement. The status explains
+why the old reading is stale or shows a local draft. Next and Back retain
+the choice. Reload clears it. This never submits a challenge, changes the
+replay, or resolves dissent. Screen-reader speech requires separate testing.
