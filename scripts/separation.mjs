@@ -2,15 +2,27 @@ import { checkPeerControls } from '../integration/peer-controls.mjs'
 
 const id = x => typeof x === 'string' && x.trim() === x && x.length > 0
 
+const dispatchIds = ['taskRunId', 'childAgentId', 'requesterSessionKey', 'requesterAgentId']
+const fields = [...dispatchIds, 'createdAt', 'requesterStore']
+const matches = (actual, expected) => fields.every(field => actual?.[field] === expected[field])
+const snapshot = seat => {
+  const binding = { ...seat }
+  binding.dispatch = { ...binding.dispatch }
+  return binding
+}
+
 export async function qualifySeparation(pin, seats, read, timeoutMs = 5000) {
   const { projectId, revision, checkrideId } = pin
   // Preserve opaque owner identity, but snapshot the dispatch fields before any await.
   const bindings = Array.isArray(seats) && seats.length === 2
-    ? [{ ...seats[0] }, { ...seats[1] }] : null
+    ? [snapshot(seats[0]), snapshot(seats[1])] : null
   if (!id(projectId) || !id(checkrideId) ||
       !(id(revision) || (Number.isSafeInteger(revision) && revision > 0)) ||
       !Array.isArray(bindings) || bindings.length !== 2 ||
       !bindings.every(s => typeof s.owner === 'object' && s.owner !== null &&
+        dispatchIds.every(field => id(s.dispatch[field])) &&
+        Number.isSafeInteger(s.dispatch.createdAt) && s.dispatch.createdAt >= 0 &&
+        typeof s.dispatch.requesterStore === 'object' && s.dispatch.requesterStore !== null &&
         id(s.sessionKey) && id(s.runId) &&
         Number.isSafeInteger(s.generation) && s.generation >= 0) ||
       bindings[0].owner === bindings[1].owner ||
@@ -29,11 +41,13 @@ export async function qualifySeparation(pin, seats, read, timeoutMs = 5000) {
       const observed = await Promise.race([deadline, read({ ...request }, controller.signal)])
       const { projectId: project, revision: rev, checkrideId: ride, sealed,
         actorSession, targetSession, actorRunId, targetRunId,
-        actorGeneration, targetGeneration, actorOwner, targetOwner, ...reply } = observed
+        actorGeneration, targetGeneration, actorOwner, targetOwner,
+        actorDispatch, targetDispatch, ...reply } = observed
       const actor = executions.get(request.actor)
       const target = executions.get(request.target)
       if (performance.now() - started >= timeoutMs || project !== projectId ||
           rev !== revision || ride !== checkrideId || sealed !== false ||
+          !matches(actorDispatch, actor.dispatch) || !matches(targetDispatch, target.dispatch) ||
           actorOwner !== actor.owner || targetOwner !== target.owner ||
           actorSession !== actor.sessionKey || targetSession !== target.sessionKey ||
           actorRunId !== actor.runId || targetRunId !== target.runId ||
