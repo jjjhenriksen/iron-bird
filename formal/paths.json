@@ -487,6 +487,7 @@
   "Do not weaken protected instructor policy through customization": [
     "templates/README.md",
     "templates/kit.mjs",
+    "templates/archive-staging.test-support.mjs",
     "templates/kit.test.mjs",
     "templates/package.json",
     "templates/verifier.md",
