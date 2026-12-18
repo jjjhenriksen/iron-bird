@@ -101,6 +101,8 @@
     "integration/patch-base.test.mjs",
     "integration/patch-preview.mjs",
     "integration/patch-preview.test.mjs",
+    "integration/pr-plan.mjs",
+    "integration/pr-plan.test.mjs",
     "integration/runtime-dispatch.mjs",
     "integration/runtime-dispatch.test.mjs",
     "integration/scenarios.mjs",
