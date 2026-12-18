@@ -36,7 +36,7 @@ reviewer isolation or authorization for physical tests.
 
 ## Can one reading cover two specimens?
 
-This separate [browser demo](docs/demo.md) asks whether a measurement
+This separate [browser demo](docs/demo.md#judge-operated-specimen-check) asks whether a measurement
 of S1 can stand in for S2. Choose **Check S1**, **Apply to S2**, then
 **Replay** to see why the second specimen needs its own reading.
 
