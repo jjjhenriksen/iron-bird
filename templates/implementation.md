@@ -15,3 +15,10 @@ change as independent, change policy, grade, approve or merge. The student merge
 
 Example: on direction, correct instant subtraction only; preserve local labels.
 Request both offset and UTC cases. Without a runner report blocked, not passed.
+
+## Decision handoff
+
+Author only on student direction. Stop on base drift. Include rollback steps and a failing control.
+Bind {agentId} to {projectId} at {revision}. Label synthetic or replayed inputs.
+Preserve dissent. Not run is not a pass. The host must enforce distinct principals
+for author, reviewer and verifier. Prompts do not enforce permissions.
