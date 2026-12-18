@@ -89,3 +89,14 @@ to try reusing E-182, then request a fresh measurement. The status explains
 why the old reading is stale or shows a local draft. Next and Back retain
 the choice. Reload clears it. This never submits a challenge, changes the
 replay, or resolves dissent. Screen-reader speech requires separate testing.
+
+### Keyboard focus regression · short viewport
+
+In Chrome at 320 × 256 CSS pixels with forced colors and reduced motion,
+open A1 Checkride. Use Tab and Enter to open the disclosed example. From
+Objection, Tab to Next; press Enter and repeat through Replay. Repeat
+with the missing-rerun example. After each Tab, check the full Next ring:
+the focused button's bounding rectangle must start at least 7 px from
+the top and end at least 7 px above the bottom (3 px outline, 4 px offset).
+As a control, disable the timeline buttons' scroll margin and repeat:
+the lower ring clips at Correction and Replay in Chrome 159.
