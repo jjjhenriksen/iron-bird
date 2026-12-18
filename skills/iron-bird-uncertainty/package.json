@@ -1,0 +1,7 @@
+{
+  "name": "@iron-bird/uncertainty",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["SKILL.md", "run.mjs", "method.test.mjs"]
+}

@@ -56,3 +56,23 @@ validate coverage, release a batch or transfer S1 evidence to S2.
 
 Optional check: copy this folder alone and run `node --test method.test.mjs`
 on Node 24. The checks exercise the example, not real evidence.
+
+## Private offline install (Node 24)
+
+From this skill directory, build the local archive, then unpack only this
+trusted artifact into a fresh disposable workspace. No plugin or service
+is required. Do not publish the archive.
+
+```sh
+profile=$(mktemp -d)
+npm pack --offline --ignore-scripts --pack-destination "$profile"
+cd "$profile"
+mkdir -p skills/iron-bird-uncertainty
+tar -xzf iron-bird-uncertainty-0.1.0.tgz --strip-components=1 -C skills/iron-bird-uncertainty
+node skills/iron-bird-uncertainty/run.mjs 10040 30
+```
+
+The two arguments are reading and total expanded uncertainty in whole
+micrometres for this synthetic S1 example only. Expect an inconclusive
+interval of 10010 through 10070. Missing or invalid uncertainty stops
+the exercise. This local command does not test agent discovery or execution.
