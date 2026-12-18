@@ -615,6 +615,7 @@
     "templates/projects/software.json",
     "templates/reviewer.md",
     "templates/specialists/catalog.test.mjs",
+    "templates/specialists/configuration-custodian.md",
     "templates/specialists/engineering-education.md",
     "templates/specialists/human-factors.md",
     "templates/specialists/manufacturing.md",

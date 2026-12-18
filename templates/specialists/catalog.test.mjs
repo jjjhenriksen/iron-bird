@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 const roles = [
   'systems', 'requirements', 'safety', 'verification-validation',
-  'metrologist', 'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
+  'configuration-custodian', 'metrologist', 'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
   'engineering-education'
 ]
 const files = readdirSync(import.meta.dirname).filter(name => name.endsWith('.md'))
@@ -35,7 +35,7 @@ function check(entries) {
   }
 }
 
-test('eleven standalone specialist profiles with distinct probes', () => check(catalog))
+test('twelve standalone specialist profiles with distinct probes', () => check(catalog))
 
 test('reject missing roles, copied probes and lost limits', () => {
   const { 'systems.md': systems, ...rest } = catalog
@@ -74,4 +74,23 @@ test('metrologist keeps a straddling interval inconclusive despite an in-limit r
   }
   checkTable(prompt)
   assert.throws(() => checkTable(prompt.replace('| inconclusive', '| within limit')), assert.AssertionError)
+})
+
+test('custodian reconstructs the cutover without substituting a revision for missing history', () => {
+  const prompt = catalog['configuration-custodian.md']
+  function checkHistory(text) {
+    const rows = [...text.matchAll(/^(H\d+) \| (S\d+) \| ([A-Z]) \| (\d+) \| (\d+)$/gm)]
+    const atIncident = records => records.filter(row => Number(row[4]) <= 8 && 8 < Number(row[5]))
+      .map(row => row.slice(1, 4))
+    assert.deepEqual(atIncident(rows), [['H2', 'S9', 'B']])
+    assert.deepEqual(atIncident(rows.filter(row => row[1] !== 'H2')), [])
+    assert.deepEqual(atIncident(rows.map(row => row[1] === 'H1' ? [...row.slice(0, 5), '9'] : row)),
+      [['H1', 'S7', 'A'], ['H2', 'S9', 'B']])
+    assert.match(text, /At tick 8 report S9 at D revision B from H2, different from approved A\./)
+    assert.match(text, /Remove H2: unresolved\. Request the missing installation log/)
+    assert.match(text, /change H1 removal to 9: ambiguous\./)
+  }
+  checkHistory(prompt)
+  assert.throws(() => checkHistory(prompt.replace('H2: unresolved', 'H2: use C')), assert.AssertionError)
+  assert.throws(() => checkHistory(prompt.replace('B | 8 |', 'B | 9 |')), assert.AssertionError)
 })
