@@ -474,6 +474,9 @@
     "skills/iron-bird-trade/trade.test.mjs",
     "skills/iron-bird-uncertainty/SKILL.md",
     "skills/iron-bird-uncertainty/method.test.mjs",
+    "skills/iron-bird-uncertainty/offline.test.mjs",
+    "skills/iron-bird-uncertainty/package.json",
+    "skills/iron-bird-uncertainty/run.mjs",
     "skills/iron-bird-verification/SKILL.md",
     "skills/learning.test.mjs"
   ],
