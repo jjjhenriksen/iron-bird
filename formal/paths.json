@@ -513,6 +513,8 @@
     "skills/iron-bird-causes/SKILL.md",
     "skills/iron-bird-causes/causes.test.mjs",
     "skills/iron-bird-challenge/SKILL.md",
+    "skills/iron-bird-evidence-sufficiency/SKILL.md",
+    "skills/iron-bird-evidence-sufficiency/method.test.mjs",
     "skills/iron-bird-experiment/SKILL.md",
     "skills/iron-bird-experiment/method.test.mjs",
     "skills/iron-bird-fault-tree/SKILL.md",
