@@ -43,6 +43,7 @@
     "demo/duplicate-directions.test.mjs",
     "demo/handoff.mjs",
     "demo/handoff.test.mjs",
+    "demo/partial-reveal.test.mjs",
     "demo/playback.mjs",
     "demo/playback.test.mjs",
     "demo/recording.json",
