@@ -1,0 +1,66 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { discoverPlugins } from '../registry.mjs'
+import { loadCompatible } from '../contracts.mjs'
+
+async function isolated(t) {
+  const root = mkdtempSync(join(tmpdir(), 'requirements-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'requirements')
+  execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), dir], { cwd: root })
+  writeFileSync(join(root, 'registry.json'), '["requirements"]')
+  const sdk = join(root, 'node_modules/openclaw')
+  mkdirSync(sdk, { recursive: true })
+  writeFileSync(join(sdk, 'package.json'), '{"exports":{"./plugin-sdk/plugin-entry":"./entry.mjs"}}')
+  writeFileSync(join(sdk, 'entry.mjs'), 'export const definePluginEntry = entry => entry')
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+  const { manifest } = loadCompatible(discoverPlugins(root), 'iron-bird-requirements', ['1.0.0'], x => x)
+  assert.equal(manifest.version, pkg.version)
+  assert.equal(manifest.id, pkg.name)
+  const { default: plugin } = await import(pathToFileURL(join(dir, pkg.openclaw.extensions[0])))
+  assert.equal(plugin.id, manifest.id)
+  const tools = []
+  plugin.register({ registerTool: tool => tools.push(tool) })
+  assert.deepEqual(tools.map(tool => tool.name), ['iron_bird_trace_requirement'])
+  assert.deepEqual(manifest.contracts.tools, [tools[0].name])
+  return evidence => tools[0].execute('synthetic', { answer, requirement, design, evidence })
+}
+
+const pin = (id, revision) => ({ schemaVersion: 1, projectId: 'fixture', id, revision })
+const answer = { ...pin('A', 1), words: 'Start within 200 ms when cold.' }
+const requirement = { ...pin('R', 2), method: 'test', quantity: 'startup', unit: 'ms',
+  limit: 200, comparator: '<=', condition: 'cold' }
+const design = pin('D', 3)
+const check = { ...pin('E', 7), requirement: pin('R', 2), design, method: 'test', outcome: 'pass' }
+
+test('standalone trace retains exact source, requirement, design and evidence revisions', async t => {
+  const trace = await isolated(t)
+  const { details, content } = await trace([check])
+  assert.equal(details.synthetic, true)
+  assert.deepEqual(details.draft.source, answer)
+  assert.deepEqual(details.rows, [{ id: 'R', revision: 2, method: 'test', status: 'verified',
+    current: [{ id: 'E', revision: 7, outcome: 'pass', requirementRevision: 2, designRevision: 3 }],
+    stale: [] }])
+  assert.match(content[0].text, /Synthetic.*"R"@2.*"D"@3.*"E"@7/)
+})
+
+test('missing, stale, conflicting and foreign checks cannot supply a pass', async t => {
+  const trace = await isolated(t)
+  const row = async evidence => (await trace(evidence)).details.rows[0]
+  assert.equal((await row([])).status, 'untested')
+  assert.equal((await row([{ ...check, method: 'inspection' }])).status, 'untested')
+  for (const change of [{ requirement: pin('R', 1) }, { requirement: pin('R', '2') }, { design: pin('D', 2) }]) {
+    const result = await row([{ ...check, ...change }])
+    assert.equal(result.status, 'stale')
+    assert.deepEqual(result.current, [])
+    assert.equal(result.stale[0].revision, 7)
+  }
+  for (const outcome of ['fail', 'inconclusive', 'blocked'])
+    assert.equal((await row([check, { ...check, id: 'other', outcome }])).status, 'unresolved')
+  await assert.rejects(trace([{ ...check, projectId: 'foreign' }]), /Invalid evidence/)
+})
