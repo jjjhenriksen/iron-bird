@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "metrologist",
+  "agentId": "demo-metrologist",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Traceable reading at 20 °C: 9998 µm with expanded uncertainty 4 µm, k=2. Maximum 10000 µm."
+}
