@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 const roles = [
   'systems', 'requirements', 'safety', 'verification-validation',
-  'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
+  'metrologist', 'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
   'engineering-education'
 ]
 const files = readdirSync(import.meta.dirname).filter(name => name.endsWith('.md'))
@@ -35,7 +35,7 @@ function check(entries) {
   }
 }
 
-test('ten standalone specialist profiles with distinct probes', () => check(catalog))
+test('eleven standalone specialist profiles with distinct probes', () => check(catalog))
 
 test('reject missing roles, copied probes and lost limits', () => {
   const { 'systems.md': systems, ...rest } = catalog
@@ -55,4 +55,23 @@ test('supplier recommendations depend on lot traceability and reserve dispositio
   contract(text)
   assert.throws(() => contract(text.replace('L9: recommend HOLD', 'L9: recommend ACCEPT')), assert.AssertionError)
   assert.throws(() => contract(text.replace('acceptance owner', 'reviewer')), assert.AssertionError)
+})
+
+test('metrologist keeps a straddling interval inconclusive despite an in-limit reading', () => {
+  const prompt = catalog['metrologist.md']
+  function checkTable(text) {
+    assert.match(text, /Run M7 .*gauge G2 .*certificate C3 linked to standard\s+S1/)
+    assert.match(text, /Budget U5 gives expanded uncertainty 4 µm \(k = 2\)/)
+    assert.match(text, /D4 revision B .*at most 10000 µm at 20 °C/)
+    const rows = [...text.matchAll(/^(\d+) \| \[(\d+), (\d+)\] \| (.+)$/gm)]
+    assert.deepEqual(rows.map(row => Number(row[1])), [9996, 9998, 10005])
+    for (const [, reading, low, high, finding] of rows) {
+      assert.equal(Number(low), Number(reading) - 4)
+      assert.equal(Number(high), Number(reading) + 4)
+      assert.equal(finding, Number(high) <= 10000 ? 'within limit' :
+        Number(low) > 10000 ? 'above limit' : 'inconclusive')
+    }
+  }
+  checkTable(prompt)
+  assert.throws(() => checkTable(prompt.replace('| inconclusive', '| within limit')), assert.AssertionError)
 })
