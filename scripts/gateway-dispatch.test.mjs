@@ -9,6 +9,7 @@ const hash = text => createHash('sha256').update(text).digest('hex')
 function fixture(change = () => {}) {
   const requests = []
   const waits = []
+  const admissions = new Map()
   const records = new Map()
   return {
     gatewayBuild: 'private-build', agentId: 'synthetic', requests, waits,
@@ -21,6 +22,9 @@ function fixture(change = () => {}) {
         const text = '[[1,10],[3,20]]\n' + request.message.split('\n').at(-1)
         const reply = { ...ids, status: 'ok', terminalReply: { disposition: 'visible', text } }
         const event = { ...ids, textSha256: hash(text) }
+        const { taskId, reviewerId } = JSON.parse(request.message.split('\n')[1])
+        const dispatch = { ...launch, taskId, reviewerId, promptSha256: hash(request.message) }
+        admissions.set(launch.runId, dispatch)
         const pair = { reply, event }
         if (n === 2) change(pair, records.get('private-run-1'))
         records.set(launch.runId, pair)
@@ -31,6 +35,7 @@ function fixture(change = () => {}) {
         return records.get(runId).reply
       }
     },
+    dispatchEvent: runId => admissions.get(runId),
     terminalEvent: runId => records.get(runId).event
   }
 }
@@ -47,6 +52,8 @@ test('synthetic: reject prior at ingress then collect fresh on original second h
   for (const [i, job] of receipt.jobs.entries()) {
     const request = adapter.requests[i]
     assert.ok(request.disableTools && !request.deliver)
+    assert.equal(job.reviewerId, ['metrology', 'statistics'][i])
+    assert.equal(job.promptSha256, hash(request.message))
     assert.equal(job.launchRun, hash(adapter.waits[i]))
     assert.equal(job.launchSession, hash(request.sessionKey))
     assert.equal(job.terminalRun, job.launchRun)
@@ -88,8 +95,32 @@ test('missing prerequisites prevent dispatch; private diagnostics stay private',
   const adapter = fixture()
   assert.equal((await qualify(adapter, 'main')).status, 'blocked')
   assert.equal((await qualify({ ...adapter, terminalEvent: null }, revision)).status, 'blocked')
+  assert.equal((await qualify({ ...adapter, dispatchEvent: null }, revision)).status, 'blocked')
   assert.equal(adapter.requests.length, 0)
   adapter.terminalEvent = () => { throw Error('private-diagnostic') }
   assert.deepEqual(await qualify(adapter, revision), { status: 'blocked', stage: 'terminal correlation' })
   assert.equal(adapter.requests.length, 1)
+})
+
+test('assignment drift blocks before the affected wait, even with valid replies', async () => {
+  for (const index of [0, 1]) {
+    for (const key of ['reviewerId', 'taskId', 'sessionKey', 'runId', 'promptSha256']) {
+      for (const missing of [true, false]) {
+        const adapter = fixture()
+        const lookup = adapter.dispatchEvent
+        adapter.dispatchEvent = runId => {
+          const row = lookup(runId)
+          if (adapter.requests.length !== index + 1) return row
+          if (missing) delete row[key]
+          else if (index) row[key] = lookup('private-run-1')[key]
+          else row[key] = key === 'reviewerId' ? 'statistics' : 'foreign'
+          return row
+        }
+        assert.deepEqual(await qualify(adapter, revision),
+          { status: 'blocked', stage: 'dispatch correlation' })
+        assert.equal(adapter.requests.length, index + 1)
+        assert.equal(adapter.waits.length, index)
+      }
+    }
+  }
 })
