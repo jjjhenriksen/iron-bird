@@ -45,7 +45,9 @@ function qualify(host) {
 
 test('synthetic host imports general and specialist seats with distinct duties', () => {
   const host = fixture()
-  assert.equal(host.seats.size, 16)
+  assert.equal(host.seats.size, 17)
+  assert.equal(host.attempt('incident-investigator', 'accept'), false)
+  assert.equal(host.attempt('incident-investigator', 'verify'), false)
   assert.equal(host.attempt('formal-methods', 'accept'), false)
   assert.equal(host.attempt('formal-methods', 'verify'), false)
   assert.equal(host.attempt('configuration-custodian', 'accept'), false)
