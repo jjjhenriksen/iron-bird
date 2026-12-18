@@ -33,6 +33,8 @@
   "Keep replay and synthetic evidence distinguishable from live results": [
     "demo/bridge.mjs",
     "demo/bridge.test.mjs",
+    "demo/challenge.mjs",
+    "demo/challenge.test.mjs",
     "demo/check-dependencies.mjs",
     "demo/check-dissent.mjs",
     "demo/dependencies.html",
