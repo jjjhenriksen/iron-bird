@@ -87,3 +87,17 @@ It does not survive a restart or establish host authorization.
 Dispatch acknowledgment is not a reply, an isolation receipt, a sealed
 finding, or an archived review. The launcher does not grant history access
 or change any role policy. Use synthetic data for qualification.
+
+### Operator job card
+
+The staged entry exports jobCard(job, receipts) to trusted host code only.
+It returns plain text, not a reviewer tool or authorization decision. Supply
+safe projectId and requestId labels, positive integer revision, provenance
+(synthetic, replay or live) and permissions (operation, policy). Resolve
+one authenticated observation per operation outside the model. Repeat the
+four scope fields on each receipt with operation, boundary (sandbox or
+provider), kind (enforcement or prediction) and outcome (permitted or
+refused). Missing evidence and predictions remain not observed. The host
+must verify attribution and actual execution or refusal; this projection
+cannot authenticate a receipt. Never use raw runtime identifiers. No
+findings or file contents belong on the card.
