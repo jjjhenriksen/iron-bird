@@ -1,0 +1,18 @@
+{
+  "artifacts": {
+    "dataset": "Pin dataset version, provenance, split IDs and exclusions.",
+    "model": "Record model digest, preprocessing and decision threshold."
+  },
+  "roles": {
+    "ai-ml": "Evaluator: challenge leakage and subgroup coverage."
+  },
+  "methods": {
+    "ai-ml": "Check training and held-out splits for duplicate subjects before scoring."
+  },
+  "milestones": {
+    "ai-ml": "Freeze the evaluation protocol and baseline before reading test metrics."
+  },
+  "evidence": {
+    "ai-ml": "Link evaluation errors to split and model revisions. Keep inference inputs and results separate from held-out scores."
+  }
+}
