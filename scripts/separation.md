@@ -57,3 +57,16 @@ closed. If only serialized RPC observations exist, report blocked.
 
 This detects ownership loss at a sample, not an unobserved change between
 samples. The rollback control above keeps the same owner throughout.
+
+## Dispatch snapshot
+
+After queue aliases resolve, each seat must supply dispatch with nonempty
+taskRunId, childAgentId, requesterSessionKey and requesterAgentId strings,
+a nonnegative safe integer createdAt (epoch milliseconds) and requesterStore.
+The latter is a stable opaque object per store identity, shared only when
+the store is identical. Resolve it inside the host; never transmit paths.
+At each access independently project actorDispatch and targetDispatch
+from the current records, together with the existing owner and run fields.
+Missing fields block qualification. Do not backfill from expected values.
+Older adapters must upgrade. The harness compares samples; it cannot verify
+the host mapping, prove atomic reads or detect changes between samples.

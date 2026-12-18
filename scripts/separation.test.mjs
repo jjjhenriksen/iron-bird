@@ -4,10 +4,16 @@ import { qualifySeparation } from './separation.mjs'
 
 const pin = { projectId: 'cart', revision: 2, checkrideId: 'trial' }
 const owners = { A: {}, B: {} }
+const requesterStore = {}
+const dispatch = key => ({
+  taskRunId: 'task-' + key, childAgentId: key, createdAt: 10,
+  requesterSessionKey: 'parent', requesterAgentId: 'qa', requesterStore
+})
 const seats = ['A', 'B'].map(taskId => ({
-  taskId, owner: owners[taskId], runId: 'run-' + taskId, generation: taskId === 'A' ? 0 : 2,
+  taskId, dispatch: dispatch(taskId), owner: owners[taskId], runId: 'run-' + taskId, generation: taskId === 'A' ? 0 : 2,
   sessionKey: 'session-' + taskId, marker: 'own-' + taskId }))
 const observe = r => ({ ...pin, ...r, sealed: false,
+  actorDispatch: dispatch(r.actor), targetDispatch: dispatch(r.target),
   actorOwner: owners[r.actor], targetOwner: owners[r.target],
   actorRunId: 'run-' + r.actor, targetRunId: 'run-' + r.target,
   actorGeneration: r.actor === 'A' ? 0 : 2, targetGeneration: r.target === 'A' ? 0 : 2,
@@ -112,4 +118,38 @@ test('missing, primitive or shared owners prevent all reads', async () => {
       () => { calls++ }), /Invalid separation setup/)
   }
   assert.equal(calls, 0)
+})
+
+test('retained owner cannot mask dispatch drift or missing fields at any sample', async () => {
+  for (const field of Object.keys(dispatch('A'))) {
+    const changed = field === 'createdAt' ? 11 : field === 'requesterStore' ? {} : 'other'
+    for (const side of ['actor', 'target']) {
+      for (let i = 0; i < 6; i++) {
+        for (const value of [changed, undefined]) {
+          let calls = 0
+          await assert.rejects(qualifySeparation(pin, seats, r => {
+            const reply = observe(r)
+            if (calls++ === i) reply[side + 'Dispatch'][field] = value
+            return reply
+          }), /not established/)
+          assert.equal(calls, i + 1)
+        }
+      }
+    }
+  }
+})
+
+test('dispatch is required before reads and detached from mutable host records', async () => {
+  let calls = 0
+  for (const field of Object.keys(dispatch('A'))) {
+    const incomplete = { ...seats[0], dispatch: { ...dispatch('A'), [field]: undefined } }
+    await assert.rejects(qualifySeparation(pin, [incomplete, seats[1]], () => { calls++ }),
+      /Invalid separation setup/)
+  }
+  assert.equal(calls, 0)
+  const a = { ...seats[0], dispatch: dispatch('A') }
+  await assert.rejects(qualifySeparation(pin, [a, seats[1]], r => {
+    a.dispatch.createdAt++
+    return { ...observe(r), actorDispatch: a.dispatch }
+  }), /not established/)
 })
