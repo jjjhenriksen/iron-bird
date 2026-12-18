@@ -18,9 +18,11 @@ the original split. Ordinary untagged findings and older logs have no
 such field; do not infer a position from their text. These labels are
 coordinator inputs, not independently authenticated reviewer statements.
 
-After reveal, each dispute includes `conflictScope`. For the same requirement,
-`within-seat` means only one actor supplied both met and unmet and no other
-actor took either position. `across-seats` means distinct actors took opposing
-positions without contradicting themselves. `both` means both patterns occur.
-Uncertain findings stay visible but do not establish either pattern. These
-are exact actor IDs, not verified people. All three cases need human review.
+After reveal, each dispute includes `conflictScope`. For one requirement,
+check whether the same actor supplied both met and unmet, and whether
+different actors supplied opposing positions. The first check alone gives
+`within-seat`, the second alone gives `across-seats`, and both checks give
+`both`. For example, if one actor reports both positions and another reports
+met, both checks hold. Uncertain findings stay visible but establish neither
+pattern. These are exact actor IDs, not verified people. All three cases
+need human review.
