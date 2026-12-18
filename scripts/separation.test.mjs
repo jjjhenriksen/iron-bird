@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { qualifySeparation } from './separation.mjs'
 
-const pin = { projectId: 'cart', revision: 2, checkrideId: 'trial' }
+const scope = { projectId: 'cart', revision: 2, checkrideId: 'trial' }
 const owners = { A: {}, B: {} }
 const requesterStore = {}
+const pin = { ...scope, requesterStores: new Map([['A', requesterStore], ['B', requesterStore]]) }
 const dispatch = key => ({
   taskRunId: 'task-' + key, childAgentId: key, createdAt: 10,
   requesterSessionKey: 'parent', requesterAgentId: 'qa', requesterStore
@@ -12,7 +13,7 @@ const dispatch = key => ({
 const seats = ['A', 'B'].map(taskId => ({
   taskId, dispatch: dispatch(taskId), owner: owners[taskId], runId: 'run-' + taskId, generation: taskId === 'A' ? 0 : 2,
   sessionKey: 'session-' + taskId, marker: 'own-' + taskId }))
-const observe = r => ({ ...pin, ...r, sealed: false,
+const observe = r => ({ ...scope, ...r, sealed: false,
   actorDispatch: dispatch(r.actor), targetDispatch: dispatch(r.target),
   actorOwner: owners[r.actor], targetOwner: owners[r.target],
   actorRunId: 'run-' + r.actor, targetRunId: 'run-' + r.target,
@@ -152,4 +153,27 @@ test('dispatch is required before reads and detached from mutable host records',
     a.dispatch.createdAt++
     return { ...observe(r), actorDispatch: a.dispatch }
   }), /not established/)
+})
+
+test('independent task pins reject consistently wrong stores before probing', async () => {
+  const other = {}
+  const separate = [seats[0], { ...seats[1], dispatch: { ...dispatch('B'), requesterStore: other } }]
+  const trusted = new Map([['A', requesterStore], ['B', other]])
+  const read = r => {
+    const reply = observe(r)
+    for (const side of ['actor', 'target'])
+      reply[side + 'Dispatch'].requesterStore = trusted.get(r[side])
+    return reply
+  }
+  assert.deepEqual(await qualifySeparation({ ...scope, requesterStores: trusted }, separate, read),
+    { ownReads: 4, peerDenials: 2 })
+  let calls = 0
+  for (const requesterStores of [
+    new Map([['A', {}], ['B', {}]]), new Map([['A', other], ['B', requesterStore]]),
+    pin.requesterStores, new Map([['A', requesterStore]]), undefined, {}
+  ]) {
+    await assert.rejects(qualifySeparation({ ...scope, requesterStores }, separate,
+      r => { calls++; return read(r) }), /Invalid separation setup/)
+  }
+  assert.equal(calls, 0)
 })
