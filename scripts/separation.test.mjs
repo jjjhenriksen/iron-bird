@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import { qualifySeparation } from './separation.mjs'
 
 const pin = { projectId: 'cart', revision: 2, checkrideId: 'trial' }
+const owners = { A: {}, B: {} }
 const seats = ['A', 'B'].map(taskId => ({
-  taskId, runId: 'run-' + taskId, generation: taskId === 'A' ? 0 : 2,
+  taskId, owner: owners[taskId], runId: 'run-' + taskId, generation: taskId === 'A' ? 0 : 2,
   sessionKey: 'session-' + taskId, marker: 'own-' + taskId }))
 const observe = r => ({ ...pin, ...r, sealed: false,
+  actorOwner: owners[r.actor], targetOwner: owners[r.target],
   actorRunId: 'run-' + r.actor, targetRunId: 'run-' + r.target,
   actorGeneration: r.actor === 'A' ? 0 : 2, targetGeneration: r.target === 'A' ? 0 : 2,
   actorSession: 'session-' + r.actor,
@@ -83,4 +85,31 @@ test('bilateral samples detect a persistent change but cannot exclude rollback',
       assert.deepEqual(trace, [g, g + 1, rollback ? g : g + 1])
     }
   }
+})
+
+test('each observation requires the original actor and target owner references', async () => {
+  for (const side of ['actor', 'target']) {
+    for (const replace of [() => undefined, key => structuredClone(owners[key]),
+      key => owners[key === 'A' ? 'B' : 'A']]) {
+      for (let i = 0; i < 6; i++) {
+        let calls = 0
+        await assert.rejects(qualifySeparation(pin, seats, r => {
+          assert.deepEqual(Object.keys(r).sort(), ['actor', 'challenge', 'target'])
+          const reply = observe(r)
+          if (calls++ === i) reply[side + 'Owner'] = replace(r[side])
+          return reply
+        }), /not established/)
+        assert.equal(calls, i + 1)
+      }
+    }
+  }
+})
+
+test('missing, primitive or shared owners prevent all reads', async () => {
+  let calls = 0
+  for (const owner of [undefined, null, 'A', 1, owners.B]) {
+    await assert.rejects(qualifySeparation(pin, [{ ...seats[0], owner }, seats[1]],
+      () => { calls++ }), /Invalid separation setup/)
+  }
+  assert.equal(calls, 0)
 })

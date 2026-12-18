@@ -44,3 +44,16 @@ generations. Run node --test scripts/separation.test.mjs (Node 24):
 both synthetic seats reject a persistent increment at the reverse read
 but accept a restored value. The adapter simulates generation changes
 only, not a real session replacement.
+
+## Runtime owner binding
+
+Each seat now requires a distinct opaque object (owner) from the trusted
+host at dispatch. At access time return actorOwner and targetOwner from
+the current host records in the same process. Compare by reference, not
+by contents. Never send these objects to reviewers, serialize them, or
+reconstruct them from run IDs. A restored record with a new runtime key
+requires fresh qualification. Older adapters without these fields fail
+closed. If only serialized RPC observations exist, report blocked.
+
+This detects ownership loss at a sample, not an unobserved change between
+samples. The rollback control above keeps the same owner throughout.
