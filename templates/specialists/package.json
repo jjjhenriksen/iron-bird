@@ -1,0 +1,19 @@
+{
+  "name": "@iron-bird/specialist-agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./kit.mjs",
+  "files": [
+    "kit.mjs",
+    "systems.md",
+    "requirements.md",
+    "safety.md",
+    "verification-validation.md",
+    "manufacturing.md",
+    "software.md",
+    "human-factors.md",
+    "standards-compliance.md",
+    "engineering-education.md"
+  ]
+}

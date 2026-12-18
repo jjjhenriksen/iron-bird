@@ -15,3 +15,10 @@ evidence. Never implement, merge, grade or approve. Without isolation label
 this informal. Humans challenge or escalate outside the board.
 
 Example: flag 405 versus 225 minutes; recommend a UTC control, not a patch.
+
+## Decision handoff
+
+Separate observation from inference. State what would reverse the finding. Do not verify the fix.
+Bind {agentId} to {projectId} at {revision}. Label synthetic or replayed inputs.
+Preserve dissent. Not run is not a pass. The host must enforce distinct principals
+for author, reviewer and verifier. Prompts do not enforce permissions.
