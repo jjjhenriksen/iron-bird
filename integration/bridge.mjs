@@ -1,4 +1,3 @@
-import { checkPeerControls } from './peer-controls.mjs'
 import { validateReceipt } from '../packages/checkride/index.mjs'
 import { createHash } from 'node:crypto'
 import { openBlackBox } from '../packages/black-box/index.mjs'
@@ -27,6 +26,8 @@ const receiptKeys = [...identity, ...audit, 'fresh', 'isolated', 'readOnly', 'fi
 export async function collectPaired(board, snapshot, { prepare, read, finish }) {
   if (![prepare, read, finish].every(fn => typeof fn === 'function') ||
       !present(snapshot) || !snapshot.isWellFormed()) throw Error('Missing paired adapter or snapshot')
+  // Standalone replay ships the sequential bridge without the probe helper.
+  const { checkPeerControls } = await import('./peer-controls.mjs')
   const tasks = board.sessions
   if (tasks.length !== 2 || tasks[0].revision !== tasks[1].revision ||
       tasks[0].reviewerId === tasks[1].reviewerId || tasks[0].sessionId === tasks[1].sessionId)
