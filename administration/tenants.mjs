@@ -1,3 +1,6 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { verifyPairedManifest } from '../integration/paired-manifest.mjs'
 import { openBlackBox, memoryProvider } from '../packages/black-box/index.mjs'
 import { rubricService } from './rubric.mjs'
 
@@ -5,6 +8,8 @@ import { rubricService } from './rubric.mjs'
 export function tenantRegistry() {
   const names = new Set()
   const bindings = new WeakMap()
+  const origins = new WeakMap()
+  const issued = new WeakSet()
   function resolve(session) {
     const box = bindings.get(session)
     if (!box) throw Error('Forbidden')
@@ -25,6 +30,25 @@ export function tenantRegistry() {
   })
   return Object.freeze({
     evidence,
+    // Only the registry selects the source. Never accept origin labels from clients.
+    exportPaired(session, requestId, manifest) {
+      const box = resolve(session)
+      if (typeof requestId !== 'string' || !requestId || requestId.trim() !== requestId ||
+          !requestId.isWellFormed() || requestId.includes('\0') || typeof manifest !== 'string')
+        throw TypeError('Invalid paired request')
+      const { executionId, projectId, revision } = JSON.parse(manifest)
+      const archive = box.exportJSON(projectId)
+      const sha = text => createHash('sha256').update(text).digest('hex')
+      const receipt = Object.freeze({ ...origins.get(box), requestId, executionId, projectId,
+        revision, archiveSha256:sha(archive), manifestSha256:sha(manifest) })
+      issued.add(receipt)
+      return Object.freeze({ receipt, manifest, archive })
+    },
+    verifyPaired(expected, { receipt, manifest, archive }) {
+      if (!issued.has(receipt) || expected === receipt || !isDeepStrictEqual(expected, receipt))
+        throw Error('Unexpected paired export')
+      return verifyPairedManifest(receipt.manifestSha256, manifest, archive)
+    },
     provision(name, exerciseId) {
       if (typeof name !== 'string' || !/^[a-zA-Z0-9-]+$/.test(name))
         throw TypeError('Expected tenant slug')
@@ -33,11 +57,13 @@ export function tenantRegistry() {
       const sessions = new Map()
       const service = rubricService(exerciseId, sessions)
       const box = openBlackBox({ provider: memoryProvider() })
+      const origin = Object.freeze({ tenant:key, namespace:randomUUID() })
+      origins.set(box, origin)
       names.add(key)
       let retirement = null
 
       return Object.freeze({
-        service,
+        service, origin,
         append(event) {
           if (retirement) throw Error('Inactive tenant')
           return box.append(event)
