@@ -1,0 +1,20 @@
+# Iron Bird Requirements
+
+Build on Node 24 from the repository root into a new directory:
+
+    node plugins/requirements/build.mjs "$(mktemp -d)/iron-bird-requirements"
+    node --test plugins/requirements/plugin.test.mjs
+
+Use the output, not the source tree. Only the OpenClaw plugin SDK is external.
+The tests use a synthetic host and SDK stub, not a Gateway installation.
+
+Supply iron_bird_trace_requirement with one synthetic interview answer, a
+complete measurable requirement and method, a design pin, and evidence
+records (see plugin.test.mjs). Use [] when no checks exist. Only matching
+method and IDs participate. Changed requirement or design revisions move
+evidence to stale. Only a nonempty all-pass current set is verified; other
+current sets are unresolved. With no current records, inspect stale or
+untested and obtain a check against the requested pins before relying on it.
+
+Pins, source correspondence and reported outcomes are caller assertions.
+The operation neither authenticates evidence nor approves a draft.
