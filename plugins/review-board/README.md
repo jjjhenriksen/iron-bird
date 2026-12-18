@@ -63,6 +63,19 @@ must be a real, separately configured OpenClaw agent ID on the host. The
 launch roster must match the configured required roster exactly (2–8);
 the planner still accepts additional specialists.
 
+Before dispatch, confirm the host denies all tools to each dedicated
+reviewer. Keep the coordinator separate. If you cannot verify the effective
+policy, stop. The launcher requests `disableTools: true`; that request
+alone did not prevent tool exposure in a qualification run.
+
+After dispatch, match each reviewer’s run and session to the launch receipt.
+Check the host’s tool inventory for that run and the record of tool calls.
+A reviewer with available tools fails the tool-free check even if it made
+no calls. Any tool call also fails. Missing or mismatched evidence leaves
+the check unverified. In either case, do not seal. Even a verified empty
+inventory with no calls does not establish that reviewers could not read
+each other’s work. Test peer access separately before sealing.
+
 Use the plan arguments plus the exact UTF-8 snapshot string (up to 16 KiB).
 A mismatched snapshot or roster starts nothing. Each acknowledged launch
 has a fresh reviewer session and yields hashes, not raw run/session IDs.
