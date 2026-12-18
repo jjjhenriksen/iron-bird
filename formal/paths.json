@@ -396,6 +396,17 @@
     "plugins/black-box/openclaw.plugin.json",
     "plugins/black-box/package.json",
     "plugins/black-box/replay.test.mjs",
+    "plugins/change-impact/README.md",
+    "plugins/change-impact/build.mjs",
+    "plugins/change-impact/impact.test.mjs",
+    "plugins/change-impact/index.mjs",
+    "plugins/change-impact/openclaw.plugin.json",
+    "plugins/change-impact/package.json",
+    "plugins/evidence-exchange/README.md",
+    "plugins/evidence-exchange/export.test.mjs",
+    "plugins/evidence-exchange/index.mjs",
+    "plugins/evidence-exchange/openclaw.plugin.json",
+    "plugins/evidence-exchange/package.json",
     "plugins/proof/README.md",
     "plugins/proof/build.mjs",
     "plugins/proof/index.mjs",
@@ -481,7 +492,8 @@
     "skills/iron-bird-uncertainty/package.json",
     "skills/iron-bird-uncertainty/run.mjs",
     "skills/iron-bird-verification/SKILL.md",
-    "skills/learning.test.mjs"
+    "skills/learning.test.mjs",
+    "skills/worksheet-envelope.test-support.mjs"
   ],
   "Do not weaken protected instructor policy through customization": [
     "templates/README.md",
@@ -534,6 +546,7 @@
     "templates/specialists/package.json",
     "templates/specialists/software.md",
     "templates/specialists/standards-compliance.md",
+    "templates/specialists/supplier-quality.md",
     "templates/specialists/systems.md",
     "templates/specialists/verification-validation.md"
   ],
