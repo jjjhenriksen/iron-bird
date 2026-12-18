@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { timeline } from './timeline.mjs'
+import { timeline, challengeDraft } from './timeline.mjs'
 
 test('disclosed replay preserves the disputed reading and the new observation', () => {
   const steps = timeline('complete')
@@ -14,4 +14,12 @@ test('no positive fallback for missing reruns or unknown examples', () => {
     assert.doesNotMatch(text, /194/)
   }
   assert.throws(() => timeline('sealed'), /Unknown/)
+})
+
+test('practice rejects stale support and never resolves the replay', () => {
+  const before = timeline('missing')
+  assert.match(challengeDraft('Reuse the old reading'), /stale/)
+  assert.match(challengeDraft('Request a fresh measurement'), /Draft.*Not submitted.*Dissent remains open/)
+  assert.throws(() => challengeDraft('Approve'), /Unknown/)
+  assert.deepEqual(timeline('missing'), before)
 })
