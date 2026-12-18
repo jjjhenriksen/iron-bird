@@ -1,0 +1,19 @@
+// Synthetic convention for a mode sourced from one requirement. The Risk
+// snapshot has its own revision. Never regenerate its source during review.
+export function requirementSource({ synthetic, projectId, rows }) {
+  if (synthetic !== true || rows.length !== 1) throw TypeError('Expected one synthetic trace')
+  const [{ id, revision }] = rows
+  return JSON.stringify(['requirement/v1', projectId, id, revision])
+}
+
+// Inputs are the two registered tools' details, not independent attestations.
+export function reviewRequirementLink(requirements, risk) {
+  if (risk.synthetic !== true || !risk.paths.length) throw TypeError('Expected synthetic Risk paths')
+  const source = risk.paths[0].chain[0].source
+  const expected = requirementSource(requirements)
+  const matches = risk.projectId === requirements.projectId && source === expected &&
+    risk.paths.every(({ chain: [mode] }) =>
+      mode.kind === 'mode' && mode.id === risk.modeId && mode.source === source)
+  return { modeId: risk.modeId, riskRevision: risk.revision, source, expected,
+    link: matches ? 'resolved' : 'needs-review', residualRisk: risk.residualRisk }
+}
