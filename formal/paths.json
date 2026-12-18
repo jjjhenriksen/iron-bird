@@ -504,6 +504,7 @@
     "scripts/browser.md",
     "scripts/browser.mjs",
     "scripts/browser.test.mjs",
+    "scripts/specimen-keyboard.mjs",
     "scripts/coverage.md",
     "scripts/coverage.mjs",
     "scripts/coverage.test.mjs",
