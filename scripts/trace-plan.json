@@ -1,0 +1,62 @@
+[
+  {
+    "requirement": "#447",
+    "file": "packs/progression.test.mjs",
+    "doubles": "synthetic flight outcomes",
+    "level": "local",
+    "mode": "simulated",
+    "tests": [
+      "offer the UTC exercise until a matching pass unlocks the offset exercise",
+      "no amount of attempts, checkboxes or stock results unlock stage two",
+      "do not combine partial matches across learners, projects, revisions or tasks",
+      "a pass remains earned within its revision regardless of record order"
+    ]
+  },
+  {
+    "requirement": "#448",
+    "file": "packs/rubric.test.mjs",
+    "doubles": "in-memory instructor and learner",
+    "level": "local",
+    "mode": "simulated",
+    "tests": [
+      "resuming keeps v1 while a new attempt uses instructor v2",
+      "learner edits and copied instructor labels cannot publish or consume a version",
+      "caller edits cannot rewrite a published rubric or replace a pin"
+    ]
+  },
+  {
+    "requirement": "#449",
+    "file": "packs/hint.test.mjs",
+    "doubles": "synthetic bench submission",
+    "level": "local",
+    "mode": "simulated",
+    "tests": [
+      "ask about the interval without reading or echoing the answer key",
+      "the question disappears when the learner supplies uncertainty",
+      "use the pinned criterion, not an unrelated exercise or later rubric"
+    ]
+  },
+  {
+    "requirement": "#450",
+    "file": "packs/mastery.test.mjs",
+    "doubles": "synthetic transfer observations",
+    "level": "local",
+    "mode": "simulated",
+    "tests": [
+      "repeat A and hinted B do not qualify; fresh C supplies the second link",
+      "an unsuccessful or assisted first exposure cannot be reset by retrying",
+      "reject duplicate evidence, mixed scope and missing assistance status"
+    ]
+  },
+  {
+    "requirement": "#471",
+    "file": "integration/correction.test.mjs",
+    "doubles": "synthetic student, builder and verifier; real SQLite",
+    "level": "integration",
+    "mode": "replay",
+    "tests": [
+      "synthetic directed correction survives SQLite reopen and Proof recheck",
+      "reopened handoff blocks original contract and fails relabeled old measurements"
+    ]
+  }
+]
