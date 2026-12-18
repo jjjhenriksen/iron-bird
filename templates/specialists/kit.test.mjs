@@ -1,23 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, unlinkSync } from 'node:fs'
+import { stageArchive } from '../archive-staging.test-support.mjs'
 import { join } from 'node:path'
 import { loadTemplates } from './kit.mjs'
 import manifest from './package.json' with { type:'json' }
 
 test('offline archive installs only the intended kit and rejects drift', async t => {
-  const cwd = mkdtempSync(join(tmpdir(), 'ib-kit-'))
-  t.after(() => rmSync(cwd, { recursive:true, force:true }))
-  const npm = (dir, ...args) => execFileSync('npm', [...args, '--offline', '--ignore-scripts',
-    '--no-audit', '--no-fund'], { cwd:dir, encoding:'utf8' })
-  const [pack] = JSON.parse(npm(import.meta.dirname, 'pack', '--json', '--pack-destination', cwd))
+  const { cwd, pack, install } = stageArchive(t, import.meta.dirname)
   assert.equal(manifest.private, true)
   assert.deepEqual(pack.files.map(f => f.path).sort(),
     ['README.txt','package.json', ...manifest.files].sort())
-  writeFileSync(join(cwd, 'package.json'), '{"private":true}')
-  npm(cwd, 'install', './' + pack.filename)
+  install()
   execFileSync(process.execPath, ['--input-type=module', '-e',
     `import { loadTemplates } from '${manifest.name}'; loadTemplates()`], { cwd })
   const dir = join(cwd, 'node_modules', manifest.name)
