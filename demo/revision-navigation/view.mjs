@@ -1,3 +1,4 @@
+import { readingFor } from './reading.mjs'
 import { root, forkHistory, restore } from './fork.mjs'
 import { navigationHref, resolveNavigation, views } from './navigation.mjs'
 
@@ -48,7 +49,19 @@ byId('context').textContent =
   'Synthetic · Project: ' + (state.projectId ?? 'Unspecified') + ' · Revision: ' + (state.revision ?? 'Unspecified')
 byId('record').textContent = !state.record
   ? 'Revision unresolved. No record shown. Choose a revision explicitly; no fallback was applied.'
-  : state.view ? state.record[state.view] : 'Choose Authoring, Checkride, or Black Box.'
+  : !state.view ? 'Choose Authoring, Checkride, Black Box or Proof.'
+  : state.view === 'proof' ? 'No reading for this revision.' : state.record[state.view]
+
+const reading = readingFor(state)
+if (reading) {
+  const button = byId('inspect')
+  const dialog = document.querySelector('dialog')
+  byId('record').textContent = (state.view === 'replay' ? state.record.replay + ' ' : '') + reading.summary
+  byId('reading').textContent = reading.title
+  byId('details').textContent = reading.details
+  button.hidden = false
+  button.onclick = () => dialog.showModal()
+}
 
 if (state.projectId === root.projectId && saved === undefined) {
   byId('notice').textContent = 'Fork unavailable. Check tab storage or use a fresh tab.'

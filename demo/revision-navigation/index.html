@@ -11,6 +11,8 @@
   .ib #context { overflow-wrap: anywhere }
   .ib button, .ib select { font: inherit; min-height: 44px; padding: 4px 10px }
   .ib button { background: var(--ib-brass); color: var(--ib-hull); border: none; cursor: pointer }
+  .ib dialog { color: var(--ib-text); width: min(28rem, 90vw); border: none; overflow-wrap: anywhere }
+  .ib dialog::backdrop { background: rgb(0 0 0 / 72%) }
 </style>
 <body class="ib">
 <main>
@@ -23,6 +25,12 @@
   <section class="surface" aria-labelledby="heading">
     <h1 id="heading"></h1>
     <p id="record"></p>
+    <button hidden id="inspect" aria-haspopup="dialog">Inspect reading</button>
+    <dialog class="surface" aria-labelledby="reading">
+      <h2 id="reading"></h2>
+      <p id="details"></p>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
     <form id="fork" hidden>
       <p>Save a separate retry draft for this tab. A1 stays unchanged.</p>
       <label>Retry limit&nbsp;<select id="limit">
