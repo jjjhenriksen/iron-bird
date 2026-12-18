@@ -128,3 +128,19 @@ export function toMillimetres(observation) {
   return { ...structuredClone(original), unit: 'mm', value: reading,
     expandedUncertainty: spread, original, mmPerInch: 25.4 }
 }
+
+// The caller resolves the trusted contract and source, never the claimant.
+// A true statement about a reading is not necessarily a valid decision.
+export function checkInspectionClaim(contract, observation, claim, previous) {
+  const checked = inspect(contract, observation, previous)
+  const quote = claim?.quote
+  const sourceMatched = Boolean(checked.observation && isDeepStrictEqual(quote, {
+    projectId: observation.projectId, id: observation.id, revision: observation.revision,
+    specimenId: observation.specimenId, designRevision: observation.designRevision,
+    dimension: observation.dimension, asBuilt: observation.asBuilt, conditions: observation.conditions,
+    unit: observation.unit, value: observation.value, expandedUncertainty: observation.expandedUncertainty
+  }))
+  const decisionSupported = sourceMatched && claim.contractId === contract.id &&
+    claim.contractRevision === contract.revision && claim.verdict === checked.status
+  return { sourceMatched, decisionSupported, evaluated: checked.status, reason: checked.reason }
+}

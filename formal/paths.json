@@ -381,6 +381,7 @@
     "formal/specimen.md",
     "formal/specimen.smt2",
     "packages/proof/inspection.mjs",
+    "packages/proof/inspection-claim.test.mjs",
     "packages/proof/inspection.test.mjs"
   ],
   "Treat external discipline data as non-executable scoped criteria": [
