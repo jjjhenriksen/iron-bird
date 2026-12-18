@@ -9,7 +9,7 @@ test('no profile is created without consent or a verified package; existing prof
   const root = mkdtempSync(join(tmpdir(), 'iron-bird-day-zero-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const run = (...args) => spawnSync(process.execPath,
-    [join(import.meta.dirname, 'day-zero-review.mjs'), ...args], { encoding: 'utf8' })
+    [join(import.meta.dirname, 'day-zero-review.mjs'), ...args], { encoding: 'utf8', env: { PATH: root } })
   const source = join(root, 'packages')
   const pin = execFileSync(process.execPath,
     [join(import.meta.dirname, 'stage-plugins.mjs'), 'stage', source], { encoding: 'utf8' }).trim()
@@ -21,6 +21,11 @@ test('no profile is created without consent or a verified package; existing prof
   writeFileSync(join(root, 'sentinel'), 'untouched')
   assert.match(run(source, pin, root, confirm).stderr, /EEXIST/)
   assert.equal(existsSync(join(root, 'state')), false)
+  writeFileSync(join(source, 'review-board/dist/control-ui/index.js'), 'tampered')
+  const refused = run(source, pin, profile, confirm)
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /pin mismatch/)
+  assert.equal(existsSync(profile), false)
 })
 
 test('native config refusal stops before activation write', t => {

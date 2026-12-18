@@ -32,7 +32,17 @@ test('fresh private builds match byte for byte and never overlay a destination',
   const bytes = readFileSync(join(root, 'inventory.json'))
   assert.equal(hash(bytes), pin)
   const files = JSON.parse(bytes).sha256
-  assert.equal(Object.keys(files).length, 21)
+  const expected = [
+    ...['black-box', 'proof', 'review-board'].flatMap(name =>
+      ['README.md', 'openclaw.plugin.json', 'package.json'].map(file => name + '/' + file)),
+    'black-box/index.mjs', 'black-box/history/index.mjs', 'black-box/history/providers.mjs',
+    'black-box/history/promotion.mjs',
+    'proof/dist/index.mjs', 'proof/dist/inspection.mjs', 'proof/dist/records.mjs',
+    'review-board/index.mjs', 'review-board/checkride/index.mjs', 'review-board/checkride/policy.mjs',
+    'review-board/integration/reviewer.mjs', 'review-board/integration/peer-controls.mjs',
+    'review-board/dist/control-ui/index.js', 'review-board/dist/control-ui/index.css'
+  ]
+  assert.deepEqual(Object.keys(files), expected.sort())
   for (const [path, digest] of Object.entries(files)) {
     assert.equal(hash(readFileSync(join(root, path))), digest)
   }
@@ -42,6 +52,42 @@ test('fresh private builds match byte for byte and never overlay a destination',
   reject(run(cli, 'verify', root, '0'.repeat(64)))
   chmodSync(root, 0o755)
   reject(run(cli, 'verify', root, pin))
+})
+
+test('require the exact review-board panel declaration and assets', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'plugin-panel-'))
+  const root = join(temp.path, 'set')
+  const pin = stage(root)
+  const check = pattern => {
+    const result = run(cli, 'verify', root, pin)
+    reject(result)
+    assert.match(result.stderr, pattern)
+  }
+  const ui = join(root, 'review-board/dist/control-ui')
+  const extra = join(ui, 'extra.js')
+  writeFileSync(extra, 'extra')
+  check(/Unexpected contents/)
+  unlinkSync(extra)
+  for (const file of ['index.js', 'index.css']) {
+    const path = join(ui, file)
+    const saved = join(temp.path, file)
+    renameSync(path, saved)
+    check(/Unexpected contents/)
+    symlinkSync(saved, path)
+    check(/Invalid file/)
+    unlinkSync(path)
+    writeFileSync(path, 'changed')
+    check(/pin mismatch/)
+    renameSync(saved, path)
+  }
+  const file = join(root, 'review-board/openclaw.plugin.json')
+  const manifest = JSON.parse(readFileSync(file))
+  const panel = manifest.controlUi
+  for (const controlUi of [undefined, { ...panel, entry: 'index.js' }, { ...panel, styles: [] },
+    { ...panel, activation: 'settings-only' }]) {
+    writeFileSync(file, JSON.stringify({ ...manifest, controlUi }))
+    check(/Unexpected controlUi: review-board/)
+  }
 })
 
 test('reject drift even if the local inventory is rewritten to match', () => {

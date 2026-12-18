@@ -10,6 +10,9 @@ const plugins = [
   ['proof', 'dist/index.mjs', 'dist/inspection.mjs', 'dist/records.mjs'],
   ['review-board', 'index.mjs', 'checkride/index.mjs', 'checkride/policy.mjs', 'integration/reviewer.mjs', 'integration/peer-controls.mjs']
 ]
+const panels = {
+  'review-board': { entry: 'dist/control-ui/index.js', styles: ['dist/control-ui/index.css'] }
+}
 const inventory = 'inventory.json'
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -37,14 +40,20 @@ function inspect(root, complete) {
     }
   }
 
-  const paths = plugins.flatMap(([name, ...runtime]) =>
-    ['README.md', 'package.json', 'openclaw.plugin.json', ...runtime].map(file => name + '/' + file))
+  const paths = plugins.flatMap(([name, ...runtime]) => {
+    const panel = panels[name]
+    const assets = panel ? [panel.entry, ...panel.styles] : []
+    return ['README.md', 'package.json', 'openclaw.plugin.json', ...runtime, ...assets]
+      .map(file => name + '/' + file)
+  })
   checkDirectory('', complete ? [...paths, inventory] : paths)
   const files = {}
   for (const path of paths.sort()) files[path] = digest(read(root, path))
   for (const [name, entry] of plugins) {
     const pkg = JSON.parse(read(root, name + '/package.json'))
     const manifest = JSON.parse(read(root, name + '/openclaw.plugin.json'))
+    if (!isDeepStrictEqual(manifest.controlUi, panels[name]))
+      throw Error('Unexpected controlUi: ' + name)
     if (manifest.id !== 'iron-bird-' + name || pkg.name !== manifest.id ||
         pkg.private !== true || pkg.type !== 'module' ||
         !isDeepStrictEqual(pkg.openclaw?.extensions, ['./' + entry]))
