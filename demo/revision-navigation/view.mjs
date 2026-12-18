@@ -83,3 +83,25 @@ if (state.record === records[0] && state.view === 'authoring' && saved === null)
     }
   }
 }
+
+// Separate, already disclosed examples. Never fetch findings on initial load.
+if (state.view === 'checkride' && state.record === records[0]) {
+  const panel = document.createElement('section')
+  panel.className = 'surface'
+  panel.setAttribute('aria-label', 'Decision timeline')
+  document.querySelector('main').append(panel)
+  for (const [mode, label] of [['complete', 'Open disclosed example'], ['missing', 'Open example without rerun']]) {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.onclick = async () => {
+      try {
+        const { showTimeline } = await import('./timeline.mjs')
+        showTimeline(panel, mode)
+        byId('record').textContent = 'Separate disclosed example. Reload to return to collection.'
+      } catch {
+        byId('notice').textContent = 'Timeline unavailable. Reload to retry.'
+      }
+    }
+    panel.append(button, document.createElement('br'), document.createElement('br'))
+  }
+}

@@ -51,3 +51,16 @@ Checkride have no inspector for it.
 [Before](inspect-before.png) · [Proof](inspect-proof.png) ·
 [Black Box](inspect-replay.png). Keyboard and matching text checked in
 Chrome 159 at 360 × 680. No live integration or screen reader tested.
+
+### Follow a disputed measurement
+
+On retry-bench A1, choose Checkride. Only the seal count appears for the
+collecting review. Tab to **Open disclosed example**, press Enter, then
+Tab and Enter at each step: Objection → Correction → Rerun → Replay.
+Focus moves to each heading. Reload and choose **Open example without rerun**:
+both final steps say **Not run**, never a pass.
+
+[Before](timeline-before.png) · [Replay](timeline-after.png) ·
+[Missing rerun](timeline-missing.png). Chrome 159, 320 × 680.
+These separate synthetic examples load on demand. No real findings, host
+access control, live review, archive writes or screen-reader qualification.
