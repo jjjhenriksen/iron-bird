@@ -526,6 +526,9 @@
     "administration/tenants.md",
     "administration/tenants.mjs",
     "administration/tenants.test.mjs",
+    "formal/revocation.md",
+    "formal/revocation.smt2",
+    "formal/revocation.test.mjs",
     "qualification/tenant-switch.md",
     "qualification/tenant-switch.test.mjs"
   ],
