@@ -19,6 +19,10 @@ const pins = {
     "verification-validation.md",
     "e5b6a30ddf3e4c187a91088a54596c3cbd7b8bd909a92ee271ab81779cbc1d28"
   ],
+  "incident-investigator": [
+    "incident-investigator.md",
+    "a216d38bc506ecbb32c25a27847b0b2d77243a1dfe9d890f0a99aa6766f8e8e9"
+  ],
   "formal-methods": [
     "formal-methods.md",
     "25173c17e76041d5915dfc686520162da6f2ff6b6bf70941566c4b07a2d41ba7"

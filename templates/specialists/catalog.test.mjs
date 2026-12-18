@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 const roles = [
   'systems', 'requirements', 'safety', 'verification-validation',
-  'formal-methods', 'configuration-custodian', 'metrologist', 'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
+  'incident-investigator', 'formal-methods', 'configuration-custodian', 'metrologist', 'manufacturing', 'supplier-quality', 'software', 'human-factors', 'standards-compliance',
   'engineering-education'
 ]
 const files = readdirSync(import.meta.dirname).filter(name => name.endsWith('.md'))
@@ -35,7 +35,7 @@ function check(entries) {
   }
 }
 
-test('thirteen standalone specialist profiles with distinct probes', () => check(catalog))
+test('fourteen standalone specialist profiles with distinct probes', () => check(catalog))
 
 test('reject missing roles, copied probes and lost limits', () => {
   const { 'systems.md': systems, ...rest } = catalog
@@ -112,4 +112,25 @@ test('formal reviewer challenges atomicity without extending the model verdict',
   for (const altered of [prompt.replace('not established', 'approved'),
     prompt.replace('10 -> 11', '10 -> 00')])
     assert.throws(() => checkScope(altered), assert.AssertionError)
+})
+
+test('incident investigator separates hypotheses and hands off corrective action', () => {
+  const prompt = catalog['incident-investigator.md']
+  function checkIncident(text) {
+    assert.match(text, /^Fact F1: Receiver log L3 records frames 41 and 43 but no frame 42\.$/m)
+    assert.match(text, /^Hypothesis H1: The sensor skipped frame 42\.$/m)
+    assert.match(text, /^Hypothesis H2: The link dropped frame 42\.$/m)
+    assert.match(text, /^Cause: unresolved\./m)
+    const actors = [/Investigator (P\d+) reports/, /Effectiveness check: independent verifier (P\d+)/,
+      /Corrective-action signoff: decision owner (P\d+)/].map(pattern => {
+      const match = text.match(pattern)
+      assert.ok(match)
+      return match[1]
+    })
+    assert.equal(new Set(actors).size, 3)
+  }
+  checkIncident(prompt)
+  for (const altered of [prompt.replace('Hypothesis H1', 'Fact H1'),
+    prompt.replace('Cause: unresolved', 'Cause: link loss'), prompt.replace('P3', 'P1')])
+    assert.throws(() => checkIncident(altered), assert.AssertionError)
 })
