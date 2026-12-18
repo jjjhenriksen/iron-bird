@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "reviewer",
+  "agentId": "demo-reviewer",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "A flight takes 405 minutes by local subtraction but 225 by UTC. Arrival is on the next local day."
+}

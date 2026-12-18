@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "author",
+  "agentId": "demo-author",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Student requests elapsed-time correction on base 1, preserving the overnight label. No runner granted."
+}
