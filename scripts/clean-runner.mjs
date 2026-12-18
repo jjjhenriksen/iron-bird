@@ -14,7 +14,7 @@ const env = {
   PATH: dirname(process.execPath) + ':/usr/bin:/bin',
   HOME: path('home'), TMPDIR: path('tmp'),
   npm_config_cache: path('cache'), npm_config_offline: 'true',
-  npm_config_userconfig: '/dev/null', npm_config_globalconfig: '/dev/null',
+  npm_config_userconfig: path('user.rc'), npm_config_globalconfig: path('global.rc'),
   NODE_OPTIONS: '--no-global-search-paths'
 }
 for (const dir of [env.HOME, env.TMPDIR, env.npm_config_cache]) mkdirSync(dir)
