@@ -1,12 +1,14 @@
 {
   "id": "iron-bird-review-board",
   "name": "Iron Bird Review Board",
-  "contracts": { "tools": ["iron_bird_review_plan", "iron_bird_review_challenge"] },
+  "contracts": { "tools": ["iron_bird_review_plan", "iron_bird_review_challenge", "iron_bird_review_launch"] },
+  "toolMetadata": { "iron_bird_review_launch": { "optional": true } },
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
     "required": ["allowPlanning", "projectId", "revision", "scope", "pin", "minimum", "required"],
     "properties": {
+      "allowLaunch": { "type": "boolean" },
       "allowPlanning": { "type": "boolean" },
       "projectId": { "type": "string", "minLength": 1 },
       "revision": { "anyOf": [{"type":"string","minLength":1},{"type":"integer","minimum":1,"maximum":9007199254740991}] },

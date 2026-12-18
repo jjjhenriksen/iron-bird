@@ -11,3 +11,8 @@ for (const file of ['index.mjs', 'package.json', 'openclaw.plugin.json', 'README
 for (const file of ['index.mjs', 'policy.mjs']) {
   copyFileSync(join(import.meta.dirname, '../../packages/checkride', file), join(target, 'checkride', file))
 }
+
+mkdirSync(join(target, 'integration'))
+for (const file of ['reviewer.mjs', 'peer-controls.mjs']) {
+  copyFileSync(join(import.meta.dirname, '../../integration', file), join(target, 'integration', file))
+}

@@ -15,7 +15,7 @@ async function stage(t) {
   function digest() {
     const hash = createHash('sha256')
     for (const file of readdirSync(root, { recursive: true }).sort()) {
-      if (file !== 'checkride') hash.update(file).update(readFileSync(join(root, file)))
+      if (!['checkride', 'integration'].includes(file)) hash.update(file).update(readFileSync(join(root, file)))
     }
     return hash.digest('hex')
   }
@@ -28,7 +28,7 @@ async function stage(t) {
   assert.equal(pkg.name, manifest.id)
   assert.deepEqual(pkg.openclaw.extensions, ['./index.mjs'])
   assert.equal(manifest.configSchema.additionalProperties, false)
-  assert.deepEqual(manifest.contracts.tools, ['iron_bird_review_plan', 'iron_bird_review_challenge'])
+  assert.deepEqual(manifest.contracts.tools, ['iron_bird_review_plan', 'iron_bird_review_challenge', 'iron_bird_review_launch'])
 
   const sdk = join(dir, 'node_modules/openclaw')
   mkdirSync(join(dir, 'node_modules'))
@@ -107,7 +107,7 @@ test('only the authorized original board records one challenge during examinatio
     assert.equal(register(incomplete).length, 1)
   }
   const tools = register(host)
-  assert.deepEqual(tools.map(tool => tool.name), manifest.contracts.tools)
+  assert.deepEqual(tools.map(tool => tool.name), manifest.contracts.tools.slice(0, 2))
   const args = { projectId:'flight', checkrideId:'review', revision:1, findingId:'label',
     reason:'Local departure March 14 and arrival March 15 differ by one day.' }
   const invoke = patch => tools[1].execute('fixture', { ...args, ...patch })
@@ -159,4 +159,58 @@ test('only the authorized original board records one challenge during examinatio
     inactive.beginVerification()
     assert.deepEqual(inactive.report().events.map(e => e.type), ['finding'])
   }
+})
+
+test('opt-in launch dispatches only the pinned snapshot to the exact configured agents', async t => {
+  const { entry } = await stage(t)
+  const snapshot = '{"synthetic":true}'
+  const pin = createHash('sha256').update(snapshot).digest('hex')
+  const policy = { projectId:'flight', revision:1, scope:'synthetic', pin,
+    allowPlanning:true, allowLaunch:true, minimum:2, required:['time','dates'] }
+  const calls = []
+  let failAt = 0
+  const runtime = { subagent: { run(request) {
+    calls.push(request)
+    return { sessionKey: calls.length === failAt ? 'wrong' : request.sessionKey, runId:'private-run-' + calls.length }
+  } } }
+  const register = (pluginConfig, rt) => {
+    const tools = new Map()
+    entry.register({ pluginConfig, runtime:rt, registerTool(tool, options) {
+      tools.set(tool.name, tool)
+      if (tool.name.endsWith('_launch')) assert.equal(options.optional, true)
+    } })
+    return tools.get('iron_bird_review_launch')
+  }
+  assert.equal(register({ ...policy, allowLaunch:false }, runtime), undefined)
+  assert.equal(register(policy), undefined)
+  const tool = register(policy, runtime)
+  const input = { projectId:'flight', revision:1, scope:'synthetic', pin, snapshot,
+    schemaVersion:1, id:'run', reviewers:policy.required.map(id => ({ id, kind:'agent' })) }
+  const invoke = patch => tool.execute('fixture', { ...input, ...patch })
+  for (const patch of [{ snapshot:snapshot+' ' }, { pin:'a'.repeat(64) },
+    { reviewers:[...input.reviewers, { id:'owner', kind:'agent' }] },
+    { reviewers:[input.reviewers[0], input.reviewers[0]] }]) await assert.rejects(invoke(patch))
+  assert.equal(calls.length, 0)
+  const { details } = await invoke()
+  assert.equal(details.status, 'dispatched')
+  assert.equal(details.isolationEvidence, 'unattested')
+  assert.equal(details.archived, false)
+  assert.equal(new Set(details.seats.map(x => x.sessionHash)).size, 2)
+  assert.equal(new Set(details.seats.map(x => x.runHash)).size, 2)
+  for (const [i, call] of calls.entries()) {
+    assert.ok(call.sessionKey.startsWith('agent:' + policy.required[i] + ':subagent:'))
+    assert.equal(call.disableTools, true)
+    assert.equal(call.deliver, false)
+    const payload = JSON.parse(call.message.split('\n')[1])
+    assert.equal(payload.snapshot, snapshot)
+    assert.equal(payload.pin, pin)
+  }
+  assert.doesNotMatch(JSON.stringify(details), /private-run-|:subagent:|synthetic":true/)
+  await assert.rejects(invoke(), /already attempted/)
+  failAt = 4
+  const failed = await invoke({ id:'next' })
+  assert.equal(failed.details.status, 'dispatch-unconfirmed')
+  assert.equal(failed.details.seats.length, 1)
+  await assert.rejects(invoke({ id:'next' }), /already attempted/)
+  assert.equal(calls.length, 4)
 })

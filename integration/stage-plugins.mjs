@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util'
 const plugins = [
   ['black-box', 'index.mjs', 'history/index.mjs', 'history/providers.mjs', 'history/promotion.mjs'],
   ['proof', 'dist/index.mjs', 'dist/inspection.mjs', 'dist/records.mjs'],
-  ['review-board', 'index.mjs', 'checkride/index.mjs', 'checkride/policy.mjs']
+  ['review-board', 'index.mjs', 'checkride/index.mjs', 'checkride/policy.mjs', 'integration/reviewer.mjs', 'integration/peer-controls.mjs']
 ]
 const inventory = 'inventory.json'
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')

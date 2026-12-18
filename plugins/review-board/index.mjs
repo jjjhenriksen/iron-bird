@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { reviewerLauncher } from './integration/reviewer.mjs'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import { createCheckride } from './checkride/index.mjs'
 import { requireThat as check, nonblank } from './checkride/policy.mjs'
@@ -22,7 +24,9 @@ function exact(value, schema) {
 }
 
 function plan(policy, input) {
-  exact(policy, config)
+  const { allowLaunch, ...planning } = policy
+  check(allowLaunch === undefined || typeof allowLaunch === 'boolean', 'invalid launch policy')
+  exact(planning, config)
   check(policy.allowPlanning === true && Number.isSafeInteger(policy.minimum), 'planning denied')
   check(Array.isArray(policy.required) && new Set(policy.required).size === policy.required.length,
     'invalid specialist policy')
@@ -43,6 +47,59 @@ function plan(policy, input) {
   const { schemaVersion, id, projectId, revision, scope, pin } = input
   return { schemaVersion, id, projectId, revision, scope, pin, assignments,
     status: 'planned', isolationEvidence: 'unattested', archived: false }
+}
+
+const launchFields = record({ ...parameters.properties,
+  snapshot: { type: 'string', minLength: 1, maxLength: 16384 } })
+const agentIdPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/
+const digest = value => createHash('sha256').update(value).digest('hex')
+
+function registerLaunch(api) {
+  const host = api.runtime?.subagent
+  if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
+  const attempted = new Set()
+  api.registerTool({
+    name: 'iron_bird_review_launch', label: 'Launch Checkride reviewers',
+    description: 'Dispatch the configured reviewers against the pinned snapshot. Does not collect or seal findings.',
+    parameters: launchFields,
+    async execute(_callId, args) {
+      const policy = structuredClone(api.pluginConfig)
+      const request = structuredClone(args)
+      exact(request, launchFields)
+      const { snapshot, ...input } = request
+      const planned = plan(policy, input)
+      const roster = planned.assignments.map(item => item.reviewerId)
+      check(policy.allowLaunch === true && roster.length <= 8 &&
+        roster.length === policy.required.length &&
+        roster.every(id => agentIdPattern.test(id) && policy.required.includes(id)),
+        'outside configured launch roster')
+      check(typeof snapshot === 'string' && snapshot.trim() && snapshot.isWellFormed() &&
+        Buffer.byteLength(snapshot) <= 16384 && digest(snapshot) === policy.pin, 'snapshot bytes do not match pin')
+      const key = digest(JSON.stringify([planned.projectId, planned.revision, planned.pin, planned.id]))
+      check(attempted.size < 64 && !attempted.has(key), 'launch already attempted or budget exhausted')
+      attempted.add(key)
+      const seats = []
+      const runs = new Set()
+      for (const reviewerId of roster) {
+        try {
+          const launch = reviewerLauncher(host, reviewerId, planned.pin)
+          const handle = await launch({ taskId: randomUUID(), reviewerId, revision: planned.revision,
+            snapshot, pin: planned.pin, scope: planned.scope })
+          check(!runs.has(handle.runId), 'duplicate run')
+          runs.add(handle.runId)
+          seats.push({ reviewerId, runHash: digest(handle.runId), sessionHash: digest(handle.sessionKey) })
+        } catch {
+          // An unacknowledged dispatch can still be running; stop, do not retry.
+          break
+        }
+      }
+      const status = seats.length === roster.length ? 'dispatched' : 'dispatch-unconfirmed'
+      const text = seats.length + ' of ' + roster.length + ' reviewer launches acknowledged. ' +
+        (status === 'dispatched' ? '' : 'Dispatch unconfirmed; do not retry automatically. ') +
+        'Replies not collected; isolation not verified; nothing sealed or archived.'
+      return { content: [{ type:'text', text }], details: { ...planned, status, seats } }
+    }
+  }, { optional: true })
 }
 
 const challengeFields = record({ projectId, checkrideId:projectId, revision,
@@ -81,7 +138,7 @@ function challenge(api, args) {
 }
 
 export default definePluginEntry({
-  id: manifest.id, name: manifest.name, description: 'Plan a Checkride or challenge an active review.',
+  id: manifest.id, name: manifest.name, description: 'Plan or launch a Checkride, or challenge an active review.',
   register(api) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
@@ -93,6 +150,7 @@ export default definePluginEntry({
         return { content: [{ type: 'text', text }], details }
       }
     })
+    registerLaunch(api)
     if (typeof api.reviewHost?.authenticate !== 'function' ||
         typeof api.reviewHost.resolveChallenge !== 'function') return
     api.registerTool({
