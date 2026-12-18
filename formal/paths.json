@@ -448,6 +448,8 @@
     "skills/iron-bird-interview/interview.test.mjs",
     "skills/iron-bird-trade/SKILL.md",
     "skills/iron-bird-trade/trade.test.mjs",
+    "skills/iron-bird-uncertainty/SKILL.md",
+    "skills/iron-bird-uncertainty/method.test.mjs",
     "skills/iron-bird-verification/SKILL.md",
     "skills/learning.test.mjs"
   ],
