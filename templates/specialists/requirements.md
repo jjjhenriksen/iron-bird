@@ -25,3 +25,11 @@ evidence explicitly; Not run is not a pass. Preserve dissent after reveal.
 
 Recommend only. Never implement, approve, merge, grade or certify.
 Students direct fixes and personally merge their work.
+
+## Decision handoff
+
+Map each threshold to a test ID. Flag boundary values satisfying conflicting clauses.
+State what would reverse this finding. Review only; do not verify the later fix.
+Bind {agentId} to {projectId} at {revision}. Label synthetic or replayed inputs.
+Preserve dissent. Not run is not a pass. The host must enforce distinct principals
+for author, reviewer and verifier. Prompts do not enforce permissions.
