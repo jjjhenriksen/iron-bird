@@ -101,3 +101,18 @@ refused). Missing evidence and predictions remain not observed. The host
 must verify attribution and actual execution or refusal; this projection
 cannot authenticate a receipt. Never use raw runtime identifiers. No
 findings or file contents belong on the card.
+
+### Offline specialist input check
+
+A trusted in-process coordinator can call `registerSpecialistCoordinator(api)`
+**instead of** normal registration. Keep the exact object returned by the
+launch tool's execute call private in that process. Call
+`coordinator.verify(result, eventsByReviewerId)` with one nonempty array of
+observed inputs per assigned specialist. Copies, hashes, incomplete launches
+and generic seats cannot select a batch. Only counts come back; all verification
+failures use one fixed error. Dispose with `coordinator.dispose()` in a finally
+block. Verification expires five minutes after registration. Disposal drops
+the bindings; it neither cancels launches nor resets the attempt budget.
+
+This checks supplied synthetic events, not their authenticity or completeness,
+reviewer isolation, model behavior or sealing. It registers no observation hook.
