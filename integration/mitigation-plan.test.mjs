@@ -52,6 +52,19 @@ test('synthetic Risk to Test Stand handoff', async t => {
     }
   })
 
+  await t.test('a returned plan cannot acquire a second criterion', async () => {
+    const draft = { ...plan, conditions: 'Drop signal\nObserve cart' }
+    const { details } = await mitigationPlan(risk, stand, retained, { mode, records }, draft)
+    assert.equal(details.status, 'not-run')
+    assert.equal(details.plan.conditions, draft.conditions + '\nVerification criterion: ' + JSON.stringify(details.criterion))
+    let calls = 0
+    const spy = { execute(...args) { calls++; return stand.execute(...args) } }
+    for (const conditions of [details.plan.conditions, details.plan.conditions.replace('\nVerification', '\r  Verification')])
+      await assert.rejects(mitigationPlan(risk, spy, retained, { mode, records },
+        { ...details.plan, conditions }), /already bound/)
+    assert.equal(calls, 0)
+  })
+
   await t.test('reject changed pins or broken paths before handing off', async () => {
     const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
     for (const change of [
