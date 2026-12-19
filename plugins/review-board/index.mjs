@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { reviewerLauncher } from './integration/reviewer.mjs'
+import { reviewerLauncher, checkSpecialistInputs } from './integration/reviewer.mjs'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import { createCheckride } from './checkride/index.mjs'
 import { requireThat as check, nonblank } from './checkride/policy.mjs'
@@ -54,7 +54,7 @@ const launchFields = record({ ...parameters.properties,
 const agentIdPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const digest = value => createHash('sha256').update(value).digest('hex')
 
-function registerLaunch(api) {
+function registerLaunch(api, retain) {
   const host = api.runtime?.subagent
   if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
   const attempted = new Set()
@@ -87,6 +87,7 @@ function registerLaunch(api) {
       })
       attempted.add(key)
       const seats = []
+      const handles = new Map()
       const runs = new Set()
       for (const [seat, reviewerId] of roster.entries()) {
         try {
@@ -95,6 +96,7 @@ function registerLaunch(api) {
             snapshot, pin: planned.pin, scope: planned.scope })
           check(!runs.has(handle.runId), 'duplicate run')
           runs.add(handle.runId)
+          if (retain && Object.hasOwn(briefs, reviewerId)) handles.set(reviewerId, handle)
           seats.push({ reviewerId, runHash: digest(handle.runId), sessionHash: digest(handle.sessionKey) })
         } catch {
           // An unacknowledged dispatch can still be running; stop, do not retry.
@@ -105,7 +107,9 @@ function registerLaunch(api) {
       const text = seats.length + ' of ' + roster.length + ' reviewer launches acknowledged. ' +
         (status === 'dispatched' ? '' : 'Dispatch unconfirmed; do not retry automatically. ') +
         'Replies not collected; isolation not verified; nothing sealed or archived.'
-      return { content: [{ type:'text', text }], details: { ...planned, status, seats } }
+      const result = { content: [{ type:'text', text }], details: { ...planned, status, seats } }
+      if (retain && handles.size === roster.length) retain(result, handles)
+      return result
     }
   }, { optional: true })
 }
@@ -145,9 +149,48 @@ function challenge(api, args) {
   return board.challenge(findingId, actor, reason)
 }
 
+// Trusted in-process registration instead of ordinary entry.register.
+// Only the original execute result selects a batch; never read its public fields.
+export function registerSpecialistCoordinator(api) {
+  let batches = new WeakMap()
+  const expires = performance.now() + 300_000
+  const valid = () => batches && performance.now() < expires
+  const dispose = () => { batches = null }
+  const timer = setTimeout(dispose, 300_000).unref()
+  register(api, (result, handles) => {
+    if (valid()) batches.set(result, handles)
+  })
+  return Object.freeze({
+    dispose() {
+      clearTimeout(timer)
+      dispose()
+    },
+    verify(result, observations) {
+      try {
+        if (!valid()) throw Error()
+        const handles = batches.get(result)
+        if (!observations || typeof observations !== 'object' || Array.isArray(observations) ||
+            Reflect.ownKeys(observations).length !== handles.size) throw Error()
+        let inputEvents = 0
+        for (const [id, handle] of handles) {
+          const events = Object.getOwnPropertyDescriptor(observations, id)?.value
+          inputEvents += checkSpecialistInputs(handle, events, catalog).inputEvents
+        }
+        if (!valid()) throw Error()
+        return { seats: handles.size, inputEvents, listedTools: 0 }
+      } catch {
+        throw Error('Specialist input evidence unconfirmed')
+      }
+    }
+  })
+}
+
 export default definePluginEntry({
   id: manifest.id, name: manifest.name, description: 'Plan or launch a Checkride, or challenge an active review.',
-  register(api) {
+  register(api) { register(api) }
+})
+
+function register(api, retain) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
       description: 'Check an agent roster against protected policy and return assignments only.',
@@ -158,7 +201,7 @@ export default definePluginEntry({
         return { content: [{ type: 'text', text }], details }
       }
     })
-    registerLaunch(api)
+    registerLaunch(api, retain)
     if (typeof api.reviewHost?.authenticate !== 'function' ||
         typeof api.reviewHost.resolveChallenge !== 'function') return
     api.registerTool({
@@ -175,8 +218,7 @@ export default definePluginEntry({
         }
       }
     })
-  }
-})
+}
 
 // Host-only projection. Never accept receipts from a reviewer tool call.
 export function jobCard(job, receipts) {
