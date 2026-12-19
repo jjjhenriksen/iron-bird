@@ -17,9 +17,13 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
       typeof plan.conditions !== 'string' || !plan.conditions.trim() ||
       !['held', 'cleared'].includes(plan.hold)) throw TypeError('Invalid plan scope or hold')
 
+  const marker = 'Verification criterion:'
+  if (plan.conditions.split(/[\r\n]/).some(line => line.trimStart().startsWith(marker)))
+    throw TypeError('Plan already bound to a mitigation; supply a fresh draft.')
+
   const criterion = { projectId: trace.projectId, revision: trace.revision, modeId: trace.modeId,
     mitigationId: row.id, verify: row.text, source: row.source }
-  plan.conditions += '\nVerification criterion: ' + JSON.stringify(criterion)
+  plan.conditions += '\n' + marker + ' ' + JSON.stringify(criterion)
   const result = await stand.execute('plan', { plan })
   if (result.details.status !== 'not-run' || !isDeepStrictEqual(result.details.plan, plan))
     throw TypeError('Expected the pinned plan only')
