@@ -1,3 +1,4 @@
+import { recordFlight, reopenFlight } from './flight-record.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
 import { join } from 'node:path'
@@ -35,7 +36,7 @@ function choices(lines, stopped) {
   }
 }
 
-async function challenge(lines) {
+async function challenge(lines, path) {
   const required = ['method', 'scope']
   const board = createCheckride({
     schemaVersion: 1, projectId, revision: 1, id: 'CR-001',
@@ -67,16 +68,26 @@ async function challenge(lines) {
   const elapsed = board.evidence('duration', 'proof', before.reason, before)
   board.verify('duration', 'verifier', 'upheld',
     'Same instants, different durations: A/B ' + a.actual.minutes + '/' + b.actual.minutes + ' minutes.', [elapsed])
-  for (const { type, payload } of board.report().events)
+  const report = board.report()
+  const record = path && recordFlight(path, report)
+  for (const { type, payload } of report.events)
     if (['challenge', 'disposition', 'dissent'].includes(type))
       console.log('r1', type, payload.outcome ?? '', payload.text)
 
-  if (!await choose('fix duration', 'direct the simulated author to use offsets only for elapsed time')) return
+  const decision = report.events.findLast(e =>
+    e.type === 'disposition' && e.payload.findingId === 'duration')
+  if (decision?.payload.outcome !== 'upheld' || decision.revision !== before.contract.revision)
+    throw Error('Expected a current upheld duration finding')
+  const direction = 'fix duration r' + decision.revision + ' ' + decision.id
+  if (!await choose(direction, 'direct the simulated author to correct elapsed time only'))
+    return record?.save()
   const corrected = flightContract(projectId, 2)
+  record?.direct(corrected, decision.id, decision.revision)
   const [old] = invalidate([before], corrected.dependencies)
   console.log('Direction: fix duration, retain local dates. r1 evidence:', old.status, '| r2: Not run.')
-  if (!await choose('rerun', 'check both cases on r2')) return
-  const after = run(corrected, Date.parse)
+  if (!await choose('rerun', 'check both cases on r2')) return record?.save()
+  const after = record ? record.measure(corrected) : run(corrected, Date.parse)
+  record?.save()
   console.log('r2 Proof:', after.status, after.reason)
   for (const row of after.cases)
     console.log(row.id, row.actual.minutes, 'minutes | local day offset:', row.actual.days)
@@ -182,10 +193,18 @@ async function measurement(lines) {
   console.log('Restored the citation, not a new measurement. Compare the three histories.')
 }
 
-const lines = createInterface({ input: process.stdin, output: process.stdout, crlfDelay: Infinity })
+const lines = process.argv[2] === '--reopen' ? null : createInterface({ input: process.stdin, output: process.stdout, crlfDelay: Infinity })
 try {
-  if (process.argv[2] === '--measurement') await measurement(lines)
-  else await challenge(lines)
+  if (process.argv[2] === '--measurement' && process.argv.length === 3) await measurement(lines)
+  else if (process.argv[2] === '--record' && process.argv.length === 4 && process.argv[3])
+    await challenge(lines, process.argv[3])
+  else if (process.argv[2] === '--reopen' && process.argv.length === 5)
+    reopenFlight(process.argv[3], process.argv[4])
+  else if (process.argv.length === 2) await challenge(lines)
+  else throw Error('Usage: node demo/challenge.mjs [--measurement | --record NEW_FILE | --reopen FILE SHA256]')
+} catch (error) {
+  console.error('Challenge blocked:', error.message)
+  process.exitCode = 1
 } finally {
-  lines.close()
+  lines?.close()
 }

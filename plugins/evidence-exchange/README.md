@@ -1,4 +1,13 @@
-# Evidence Exchange: synthetic export and import
+# Iron Bird Evidence Exchange
+
+*Make evidence load-bearing.*
+
+Would you notice a changed lab record? Compare the incoming bundle with a
+digest you kept separately. Matching bytes do not identify the sender.
+
+Synthetic example · `iron_bird_export_evidence`, `iron_bird_import_evidence`
+
+## Use and limits
 
 Run `node --test plugins/evidence-exchange/export.test.mjs` on Node 24.
 Call `exportEvidence({ projectId, revision, ids, records })` from index.mjs

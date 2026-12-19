@@ -29,9 +29,14 @@ const tool = {
     const matrix = verificationMatrix(design, [{ ...draft, method: requirement.method }], evidence)
     const [row] = matrix.rows
     const ref = item => JSON.stringify(item.id) + '@' + JSON.stringify(item.revision)
-    const checks = items => items.map(item => ref(item) + ' ' + item.outcome).join(', ') || 'none'
+    const checks = (items, stale = false) => items.map(item => {
+      const result = ref(item) + ' ' + item.outcome
+      if (!stale) return result
+      return result + ' for ' + ref({ id: row.id, revision: item.requirementRevision }) +
+        ' on ' + ref({ id: design.id, revision: item.designRevision })
+    }).join(', ') || 'none'
     const message = 'Synthetic trace: ' + ref(row) + ' on ' + ref(design) + ': ' + row.status +
-      '. Current: ' + checks(row.current) + '. Stale: ' + checks(row.stale) +
+      '. Current: ' + checks(row.current) + '. Stale: ' + checks(row.stale, true) +
       '. Supplied records only; no checks run or approval granted.'
     return { content: [{ type: 'text', text: message }], details: { synthetic: true, draft, ...matrix } }
   }
