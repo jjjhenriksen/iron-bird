@@ -50,6 +50,20 @@ test('synthetic Requirements to Test Stand handoff', async t => {
   })
 
   const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
+  await t.test('reject a trace for another target before Test Stand', async () => {
+    for (const [field, change] of [
+      ['requirement', { revision: 1 }], ['requirement', { revision: '2' }],
+      ['requirement', { id: 'other' }], ['requirement', { method: 'inspection' }],
+      ['design', { id: 'other' }], ['design', { revision: 4 }]
+    ]) {
+      const cached = structuredClone(records)
+      Object.assign(cached[field], change)
+      const reply = await trace.execute('cached', cached)
+      const replay = { execute: async () => reply }
+      await assert.rejects(requirementPlan(replay, forbidden, records, plan), /trace target/)
+    }
+  })
+
   await t.test('a returned plan cannot acquire a second requirement revision', async () => {
     const fresh = { ...plan, conditions: 'Cold start\nNo load' }
     const { details } = await requirementPlan(trace, stand, records, fresh)
