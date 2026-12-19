@@ -12,6 +12,11 @@ temperature cases use revision 2 with unchanged criteria. A wrong upper
 bound (+4 instead of -4) stays locked. A separate branch from the same
 pre-temperature snapshot submits -4 on first exposure, not as a retry.
 
+These three bounds are integers. Enter plain decimal digits with an
+optional sign and optional zero fractional part, not exponent or radix
+notation. From the same saved state, -4.00 unlocks but -4.0000000000000001
+stays locked after restore, even though JavaScript rounds both to -4.
+
 After the first three cases, a locked learner retries the most recent
 unresolved miss. With one independent pass and one miss, the fourth
 prompt targets load or temperature according to which was missed.
