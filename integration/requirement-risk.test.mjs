@@ -123,3 +123,19 @@ test('matching omissions or invalid revisions cannot create a requirement source
     assert.throws(() => reviewRequirementLink(replay, risk), /requirement revision/)
   }
 })
+
+test('matching invalid identities cannot identify a requirement source', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const key of ['projectId', 'id']) {
+    for (const value of [undefined, null, 42, false, '', '   ']) {
+      const replay = structuredClone(original)
+      for (const pin of [replay.draft, key === 'id' ? replay.rows[0] : replay]) {
+        if (value === undefined) delete pin[key]
+        else pin[key] = value
+      }
+      assert.throws(() => requirementSource(replay), /source identity/)
+      assert.throws(() => reviewRequirementLink(replay, risk), /source identity/)
+    }
+  }
+})
