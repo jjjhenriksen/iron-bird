@@ -1,4 +1,13 @@
-# Iron Bird Proof — isolated inspection
+# Iron Bird Proof
+
+*Make evidence load-bearing.*
+
+Does 10.04 mm clear a 10.05 mm limit? With ±0.03 mm uncertainty, the
+interval crosses the limit. Ask for a better measurement.
+
+Synthetic example · `iron_bird_verify_contract`
+
+## Use and limits
 
 From the repo root on Node 24, build into a fresh directory:
 
