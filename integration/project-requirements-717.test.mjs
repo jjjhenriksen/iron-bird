@@ -56,4 +56,23 @@ test('synthetic Project snapshot scopes a Requirements trace without rebinding f
   const empty = { ...records, evidence: [] }
   assert.equal((await traceProject(preview, trace, input('pump', 3), empty)).details.rows[0].status, 'untested')
   await assert.rejects(traceProject(preview, trace, foreign, empty), /Invalid requirement snapshot/)
+
+  await t.test('pending preview keeps the submitted design and failing evidence', async () => {
+    const source = input('pump', 3)
+    const submitted = structuredClone(records)
+    submitted.evidence[0].outcome = 'fail'
+    const deferred = { async execute(...args) {
+      await Promise.resolve()
+      return preview.execute(...args)
+    } }
+    const pending = traceProject(deferred, trace, source, submitted)
+    submitted.evidence[0].outcome = 'pass'
+    Object.assign(source, input('pump', 4))
+    const original = (await pending).details
+    assert.equal(original.designRevision, 3)
+    assert.equal(original.rows[0].status, 'unresolved')
+    assert.equal(original.rows[0].current[0].outcome, 'fail')
+    const fresh = await traceProject(preview, trace, input('pump', 3), submitted)
+    assert.equal(fresh.details.rows[0].status, 'verified')
+  })
 })
