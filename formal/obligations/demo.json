@@ -28,6 +28,7 @@
     "demo/revision-navigation/inspect-before.png",
     "demo/revision-navigation/inspect-proof.png",
     "demo/revision-navigation/inspect-replay.png",
+    "demo/revision-navigation/judge-browser.mjs",
     "demo/revision-navigation/judge-replay.png",
     "demo/revision-navigation/judge-start.png",
     "demo/revision-navigation/judge.html",
