@@ -398,7 +398,9 @@
     "packages/proof/counterfactual.test.mjs",
     "packages/proof/inspection.mjs",
     "packages/proof/inspection-claim.test.mjs",
-    "packages/proof/inspection.test.mjs"
+    "packages/proof/inspection.test.mjs",
+    "packages/proof/local-inspection.mjs",
+    "packages/proof/local-inspection.test.mjs"
   ],
   "Treat external discipline data as non-executable scoped criteria": [
     "packs/README.md",
