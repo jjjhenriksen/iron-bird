@@ -79,3 +79,15 @@ test('a replayed row cannot bind a different draft to a saved mode', async t => 
   }
   assert.equal(reviewRequirementLink(original, risk).link, 'resolved')
 })
+
+test('a replay cannot turn a source review into a risk decision', async t => {
+  const { original, trace, inspect } = await fixture(t)
+  const risk = await inspect()
+  const { residualRisk, ...missing } = risk
+  assert.equal(residualRisk, 'unresolved')
+  for (const requirements of [original, await trace(3)]) {
+    for (const replay of [missing, { ...risk, residualRisk: 'accepted' }, { ...risk, residualRisk: true }])
+      assert.throws(() => reviewRequirementLink(requirements, replay), /residual risk/)
+    assert.equal(reviewRequirementLink(requirements, risk).residualRisk, 'unresolved')
+  }
+})
