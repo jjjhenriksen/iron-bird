@@ -155,3 +155,18 @@ test('missing, bare, stale and substituted directions cannot create a build', as
     assert.ok(packet.events.every(event => event.revision === 1))
   }
 })
+
+test('measurement rejects extra arguments before starting replay', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'measurement-args-'))
+  const path = join(temp.path, 'history')
+  for (const extra of [['--record', path], ['--reopen', path, 'a'.repeat(64)], ['extra']]) {
+    const result = spawnSync(process.execPath, ['challenge.mjs', '--measurement', ...extra], {
+      cwd: import.meta.dirname, encoding: 'utf8', timeout: 10000,
+      input: 'reveal\nchallenge\nremove\nrerun\nrestore\nrerun\n'
+    })
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, '')
+    assert.match(result.stderr, /Challenge blocked: .*--measurement.*--record NEW_FILE.*--reopen FILE SHA256/)
+    assert.throws(() => readFileSync(path), { code: 'ENOENT' })
+  }
+})
