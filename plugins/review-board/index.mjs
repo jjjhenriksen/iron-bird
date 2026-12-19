@@ -77,12 +77,20 @@ function registerLaunch(api) {
         Buffer.byteLength(snapshot) <= 16384 && digest(snapshot) === policy.pin, 'snapshot bytes do not match pin')
       const key = digest(JSON.stringify([planned.projectId, planned.revision, planned.pin, planned.id]))
       check(attempted.size < 64 && !attempted.has(key), 'launch already attempted or budget exhausted')
+      // Validate the complete built catalog before spending a launch attempt.
+      check(digest(catalog) === catalogPin, 'invalid specialist catalog')
+      const briefs = JSON.parse(catalog)
+      const hosts = roster.map(id => {
+        if (!Object.hasOwn(briefs, id)) return host
+        const extraSystemPrompt = 'BEGIN SPECIALIST BRIEF\n' + briefs[id] + '\nEND SPECIALIST BRIEF'
+        return { run: request => host.run({ ...request, extraSystemPrompt }) }
+      })
       attempted.add(key)
       const seats = []
       const runs = new Set()
-      for (const reviewerId of roster) {
+      for (const [seat, reviewerId] of roster.entries()) {
         try {
-          const launch = reviewerLauncher(host, reviewerId, planned.pin)
+          const launch = reviewerLauncher(hosts[seat], reviewerId, planned.pin)
           const handle = await launch({ taskId: randomUUID(), reviewerId, revision: planned.revision,
             snapshot, pin: planned.pin, scope: planned.scope })
           check(!runs.has(handle.runId), 'duplicate run')

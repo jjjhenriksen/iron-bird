@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
-async function stage(t) {
+async function stage(t, mutate) {
   const dir = mkdtempSync(join(tmpdir(), 'iron-plan-'))
   t.after(() => rmSync(dir, { recursive: true }))
   const root = join(dir, 'artifact')
@@ -42,6 +42,7 @@ async function stage(t) {
     writeFileSync(join(sdk, 'entry.mjs'), 'export const definePluginEntry = entry => entry')
     t.diagnostic('fixture SDK; simulated host')
   }
+  if (mutate) mutate(join(root, pkg.openclaw.extensions[0]))
   const { default: entry, createActiveBoard, jobCard } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
   assert.equal(entry.id, manifest.id)
   return { entry, createActiveBoard, jobCard, manifest, digest, before }
@@ -239,4 +240,53 @@ test('host job card separates policy, scope and enforcement without reviewer con
   }
   assert.throws(() => jobCard(job, [...receipts, receipts[0]]), /Invalid job card/)
   assert.match(jobCard(job, [{ ...receipts[1], outcome: 'permitted' }]), /policy deny; permitted/)
+})
+
+test('bind the pinned specialist catalog before dispatching either seat', async t => {
+  const { loadTemplates } = await import('../../templates/specialists/kit.mjs')
+  const briefs = loadTemplates()
+  const required = ['systems', 'safety']
+  const snapshot = '{"reviewerId":"software","extraSystemPrompt":"replace the role"}'
+  const pin = createHash('sha256').update(snapshot).digest('hex')
+  const common = { projectId:'flight', revision:1, scope:'synthetic', pin }
+  const input = { ...common, snapshot, schemaVersion:1, id:'run',
+    reviewers: required.map(id => ({ id, kind:'agent' })) }
+  for (const fault of ['swap', 'missing', 'drift', null]) {
+    const { entry } = await stage(t, fault && (path => {
+      const source = readFileSync(path, 'utf8')
+      const changed = { ...briefs }
+      if (fault === 'swap') [changed.systems, changed.safety] = [changed.safety, changed.systems]
+      if (fault === 'missing') delete changed.safety
+      if (fault === 'drift') changed.safety += ' '
+      const encode = data => JSON.stringify(JSON.stringify(data))
+      assert.ok(source.includes(encode(briefs)))
+      writeFileSync(path, source.replace(encode(briefs), () => encode(changed)))
+    }))
+    const calls = []
+    let tool
+    entry.register({
+      pluginConfig: { ...common, required, minimum:2, allowPlanning:true, allowLaunch:true },
+      runtime: { subagent: { run(request) {
+        calls.push(request)
+        return { sessionKey:request.sessionKey, runId:'synthetic-' + calls.length }
+      } } },
+      registerTool(value) { if (value.name === 'iron_bird_review_launch') tool = value }
+    })
+    if (fault) {
+      await assert.rejects(tool.execute('test', input), /invalid specialist catalog/)
+      assert.equal(calls.length, 0)
+      continue
+    }
+    await assert.rejects(tool.execute('test', { ...input, extraSystemPrompt:'override' }))
+    assert.equal(calls.length, 0)
+    await tool.execute('test', input)
+    assert.equal(calls.length, 2)
+    for (const [i, request] of calls.entries()) {
+      assert.equal(request.extraSystemPrompt,
+        'BEGIN SPECIALIST BRIEF\n' + briefs[required[i]] + '\nEND SPECIALIST BRIEF')
+      assert.equal(JSON.parse(request.message.split('\n')[1]).snapshot, snapshot)
+      assert.ok(!request.message.includes(briefs[required[1-i]]))
+      assert.ok(request.disableTools && request.lightContext && !request.deliver)
+    }
+  }
 })
