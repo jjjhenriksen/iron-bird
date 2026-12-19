@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "configuration-custodian",
+  "agentId": "demo-configuration-custodian",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Left slot: S7/A installed at 2 removed at 8; S9/B installed at 8 removed at 12. Incident tick 8."
+}

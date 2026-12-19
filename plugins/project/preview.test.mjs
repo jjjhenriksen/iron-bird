@@ -39,8 +39,13 @@ test('standalone project preview preserves pins without writes', async t => {
   assert.equal(result.details.snapshot.revision, 2)
   assert.ok(Object.keys(result.details.defaults.milestones).length)
   for (const source of [{ fileJson }, conversation]) {
-    for (const revision of [3, '2'])
-      await assert.rejects(run({ ...source, revision }), /pin mismatch/)
+    for (const mismatch of [{ projectId: 'other' }, { snapshotId: 'T' }, { revision: 3 },
+      { revision: '2' }, { projectId: 'other', snapshotId: 'T', revision: 3 }]) {
+      await assert.rejects(run({ ...source, ...mismatch }), {
+        name: 'TypeError',
+        message: 'Project pin mismatch: check ' + Object.keys(mismatch).join(', ') + ' against the source.'
+      })
+    }
   }
   await assert.rejects(run({ fileJson: '{"revision":3,' + original.slice(1) }), /Duplicate/)
   await assert.rejects(run({ fileJson, ...conversation }), /one source/)

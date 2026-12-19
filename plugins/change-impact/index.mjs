@@ -66,7 +66,23 @@ function preview({ projectId, component, nextRevision, records }) {
     else affected.push({ kind, id, revision, status: 'stale',
       reason: prior === component.id ? 'Dependency changed: ' + prior : 'Stale dependency: ' + prior })
   }
-  return { projectId, component, nextRevision, affected, unchanged }
+  // Compare against the supplied basis, not the invalidated copy. A status
+  // label is not an observation for the replacement revision.
+  const decisions = records.map(({ kind, id, revision, status, reason, dependencies }) => {
+    const before = { status, reason, dependencies }
+    const cause = causes.get(id)
+    if (cause === undefined)
+      return { id, revision, before, after: status, nextObservation: null }
+
+    const action = {
+      test: 'Record a fresh result',
+      requirement: 'Obtain fresh evidence against the requirement',
+      approval: 'Review fresh supporting evidence before reconsidering approval'
+    }[kind]
+    return { id, revision, before, after: 'stale', cause,
+      nextObservation: { action, component: { id: component.id, revision: nextRevision } } }
+  })
+  return { projectId, component, nextRevision, affected, unchanged, decisions }
 }
 
 const tool = {
@@ -75,13 +91,19 @@ const tool = {
   parameters,
   async execute(_id, input) {
     const details = preview(structuredClone(input))
-    const { affected, unchanged, ...scope } = details
+    const { affected, unchanged, decisions, ...scope } = details
     const lines = [
       'Synthetic preview: ' + affected.length + ' affected. Supplied links only; no approval or rerun.',
       'Scope: ' + JSON.stringify(scope),
       ...affected.map(row => 'Affected: ' + JSON.stringify(row)),
       ...unchanged.map(row => 'Unchanged: ' + JSON.stringify(row)),
-      'Next: inspect the affected links and request rechecks before relying on prior results.'
+      ...decisions.map(({ id, before, after, nextObservation }) =>
+        JSON.stringify(id) + ': ' + JSON.stringify(before.status) + ' → ' + JSON.stringify(after) +
+        '. Prior basis: ' + JSON.stringify(before.reason) + '. ' +
+        (nextObservation
+          ? nextObservation.action + ' for ' + JSON.stringify(nextObservation.component)
+          : 'No additional check from this change.')),
+      'Stale records no longer support acceptance. A label cannot replace new evidence.'
     ]
     return { details, content: [{ type: 'text', text: lines.join('\n') }] }
   }
