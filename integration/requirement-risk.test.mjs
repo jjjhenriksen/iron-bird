@@ -68,3 +68,14 @@ test('a revised or unrelated requirement cannot advance the saved Risk source', 
     assert.equal(review.residualRisk, 'unresolved')
   }
 })
+
+test('a replayed row cannot bind a different draft to a saved mode', async t => {
+  const { original, trace, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const args of [[3], ['2'], [2, 'S'], [2, 'R', 'other']]) {
+    const mixed = { ...original, draft: (await trace(...args)).draft }
+    assert.throws(() => reviewRequirementLink(mixed, risk), /draft pins/)
+    assert.throws(() => requirementSource(mixed), /draft pins/)
+  }
+  assert.equal(reviewRequirementLink(original, risk).link, 'resolved')
+})
