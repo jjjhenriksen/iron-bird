@@ -31,6 +31,7 @@ try {
   const status = page.getByRole('status')
   const events = page.locator('#events')
   await page.goto(origin + dir + 'judge.html')
+  await status.getByRole('heading', { name: /could not load.*reload/i }).waitFor()
   assert.deepEqual(responses, [404])
   assert.equal(await page.getByRole('button').count(), 0)
   assert.equal(await events.innerText(), '')
@@ -39,7 +40,7 @@ try {
 
   missing = false
   await page.reload()
-  await page.getByRole('heading', { name: 'Not run' }).waitFor()
+  await status.getByRole('heading', { name: 'Not run', exact: true }).waitFor()
   assert.deepEqual(responses, [404, 200])
   assert.equal(await events.innerText(), '')
   assert.ok(await page.getByRole('button', { name: 'Replay' }).isDisabled())
