@@ -26,7 +26,7 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
   const criterion = { projectId: trace.projectId, revision: trace.revision, modeId: trace.modeId,
     mitigationId: row.id, verify: row.text, source: row.source }
   plan.conditions += '\n' + marker + ' ' + JSON.stringify(criterion)
-  const result = await stand.execute('plan', { plan })
+  const result = await stand.execute('plan', { plan: structuredClone(plan) })
   if (result.details.status !== 'not-run' || !isDeepStrictEqual(result.details.plan, plan))
     throw TypeError('Expected the pinned plan only')
   return { ...result, details: { ...result.details, criterion, residualRisk: trace.residualRisk } }
