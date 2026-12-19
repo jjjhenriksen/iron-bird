@@ -65,6 +65,19 @@ test('synthetic Risk to Test Stand handoff', async t => {
     assert.equal(calls, 0)
   })
 
+  await t.test('reject in-place edits echoed by Test Stand as not-run', async () => {
+    for (const edit of [{ conditions: 'Drop signal' }, { hold: 'cleared' }]) {
+      const editingStand = {
+        execute(id, input) {
+          Object.assign(input.plan, edit)
+          return stand.execute(id, input)
+        }
+      }
+      await assert.rejects(mitigationPlan(risk, editingStand, retained, { mode, records }, plan),
+        /Expected the pinned plan only/)
+    }
+  })
+
   await t.test('a matching draft cannot legitimize a trace from another Risk mode or scope', async () => {
     const { details } = await risk.execute('trace', { mode, records })
     const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
