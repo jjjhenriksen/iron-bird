@@ -12,6 +12,10 @@ temperature cases use revision 2 with unchanged criteria. A wrong upper
 bound (+4 instead of -4) stays locked. A separate branch from the same
 pre-temperature snapshot submits -4 on first exposure, not as a retry.
 
+Pressing Enter with an empty or whitespace-only answer leaves the case
+editable. It records no attempt and preserves any hint already requested.
+A nonblank wrong answer still counts as a failed attempt.
+
 These three bounds are integers. Enter plain decimal digits with an
 optional sign and optional zero fractional part, not exponent or radix
 notation. From the same saved state, -4.00 unlocks but -4.0000000000000001
