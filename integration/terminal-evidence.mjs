@@ -27,6 +27,7 @@ export async function collectTerminalEvidence(handle, { wait, observe }) {
   const reply = structuredClone(await wait(binding))
   if (reply?.status !== 'ok' || reply.stopReason !== 'stop' ||
       reply.terminalReply?.disposition !== 'visible' || !reply.terminalReply.text?.trim() ||
+      (Object.hasOwn(reply, 'aborted') && reply.aborted !== false) ||
       reply.error || reply.yielded || reply.pendingError || reply.missingScope ||
       reply.retryableTransportError || reply.terminalReply.modelRouteChange !== undefined) {
     throw Error('No visible terminal reply')
