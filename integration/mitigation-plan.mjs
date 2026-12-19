@@ -6,11 +6,20 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
   const { mode, mitigation } = structuredClone(retained)
   const snapshot = structuredClone(current)
   const plan = structuredClone(draft)
-  const { details: trace } = await risk.execute('trace', snapshot)
-  const row = snapshot.records.find(record => record.id === mitigation.id)
-  const reachable = trace.paths.some(path => path.chain.some(step =>
-    step.kind === 'mitigation' && step.id === mitigation.id &&
-    step.text === mitigation.text && step.source === mitigation.source))
+  const { details: trace } = await risk.execute('trace', structuredClone(snapshot))
+  const records = new Map(snapshot.records.map(record => [record.id, record]))
+  const row = records.get(mitigation.id)
+  const stages = ['mode', 'effect', 'hazard', 'mitigation']
+  const reachable = records.size === snapshot.records.length && trace.paths.some(({ chain }) =>
+    chain[0]?.id === mode.id && chain[3]?.id === mitigation.id &&
+    stages.every((kind, index) => {
+      const step = chain[index]
+      const record = records.get(step?.id)
+      return step?.kind === kind && record?.kind === kind &&
+        record.projectId === mode.projectId && record.revision === mode.revision &&
+        record.text === step.text && record.source === step.source &&
+        (kind === 'mitigation' || record.next.includes(chain[index + 1]?.id))
+    }))
   if (!reachable || !isDeepStrictEqual(snapshot.mode, mode) || !isDeepStrictEqual(row, mitigation))
     throw TypeError('Stale or unreachable mitigation; review the Risk snapshot.')
   if (trace.projectId !== mode.projectId || trace.modeId !== mode.id || trace.revision !== mode.revision)

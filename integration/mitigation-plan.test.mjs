@@ -102,6 +102,20 @@ test('synthetic Risk to Test Stand handoff', async t => {
     }
   })
 
+  await t.test('a cached Risk path cannot restore a removed link', async () => {
+    const cached = await risk.execute('trace', { mode, records })
+    const replay = { execute: () => cached }
+    const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
+    for (const index of [0, 1, 2]) {
+      const current = structuredClone({ mode, records })
+      current.records[index].next = []
+      await assert.rejects(mitigationPlan(replay, forbidden, retained, current, plan),
+        /Stale or unreachable/)
+    }
+    const result = await mitigationPlan(replay, stand, retained, { mode, records }, plan)
+    assert.equal(result.details.status, 'not-run')
+  })
+
   await t.test('reject changed pins or broken paths before handing off', async () => {
     const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
     for (const change of [
