@@ -6,7 +6,7 @@ import { report } from './exercise.mjs'
 const pass = { learnerId: 'pilot', projectId: 'demo', revision: 1, exerciseId: 'B', status: 'passed' }
 const fail = { ...pass, status: 'failed' }
 
-test('offer the UTC exercise until a matching pass unlocks the offset exercise', () => {
+test('offer the UTC exercise until a matching pass unlocks the offset exercise', async () => {
   const start = offerFlight('pilot')
   assert.equal(start.stage, 1)
   assert.equal(start.unlocked, false)
@@ -20,6 +20,23 @@ test('offer the UTC exercise until a matching pass unlocks the offset exercise',
   assert.deepEqual(next.exercise, {
     exerciseId: 'A', departure: '2027-03-14T23:30-07:00', arrival: '2027-03-15T06:15-04:00'
   })
+
+  // Replay the printed decisions and withdraw only the matching pass.
+  const { execFileSync } = await import('node:child_process')
+  const { fileURLToPath } = await import('node:url')
+  const script = fileURLToPath(new URL('./progression.mjs', import.meta.url))
+  const { start: initial, retry, next: unlocked } = JSON.parse(execFileSync(process.execPath, [script]))
+  const learner = 'demo-learner'
+  const matching = { ...pass, learnerId: learner }
+  assert.deepEqual(initial.outcomes, [])
+  assert.deepEqual(retry.outcomes, [
+    { ...matching, status: 'failed' }, { ...matching, exerciseId: 'other' }
+  ])
+  assert.deepEqual(unlocked.outcomes, [...retry.outcomes, matching])
+  for (const { outcomes, ...decision } of [initial, retry, unlocked])
+    assert.deepEqual(offerFlight(learner, outcomes), decision)
+  assert.equal(unlocked.exercise.exerciseId, 'A')
+  assert.equal(offerFlight(learner, unlocked.outcomes.slice(0, -1)).exercise.exerciseId, 'B')
 })
 
 test('no amount of attempts, checkboxes or stock results unlock stage two', () => {
@@ -37,22 +54,4 @@ test('do not combine partial matches across learners, projects, revisions or tas
 
 test('a pass remains earned within its revision regardless of record order', () => {
   assert.deepEqual(offerFlight('pilot', [pass, fail]), offerFlight('pilot', [pass]))
-})
-
-test('replay the printed decisions and withdraw only the matching pass', async () => {
-  const { execFileSync } = await import('node:child_process')
-  const { fileURLToPath } = await import('node:url')
-  const script = fileURLToPath(new URL('./progression.mjs', import.meta.url))
-  const { start, retry, next } = JSON.parse(execFileSync(process.execPath, [script]))
-  const learner = 'demo-learner'
-  const matching = { ...pass, learnerId: learner }
-  assert.deepEqual(start.outcomes, [])
-  assert.deepEqual(retry.outcomes, [
-    { ...matching, status: 'failed' }, { ...matching, exerciseId: 'other' }
-  ])
-  assert.deepEqual(next.outcomes, [...retry.outcomes, matching])
-  for (const { outcomes, ...decision } of [start, retry, next])
-    assert.deepEqual(offerFlight(learner, outcomes), decision)
-  assert.equal(next.exercise.exerciseId, 'A')
-  assert.equal(offerFlight(learner, next.outcomes.slice(0, -1)).exercise.exerciseId, 'B')
 })
