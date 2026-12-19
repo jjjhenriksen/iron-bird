@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "engineering-education",
+  "agentId": "demo-engineering-education",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "The worksheet supplies both the selected option and its budget rationale."
+}

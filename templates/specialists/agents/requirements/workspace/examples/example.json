@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "requirements",
+  "agentId": "demo-requirements",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "At most 5 mm is permitted, but the table rejects 5 mm."
+}

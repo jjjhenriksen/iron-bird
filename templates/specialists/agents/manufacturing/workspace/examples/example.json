@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "manufacturing",
+  "agentId": "demo-manufacturing",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Conforming shaft 10.02 mm and bore 10.00 mm must guarantee clearance."
+}
