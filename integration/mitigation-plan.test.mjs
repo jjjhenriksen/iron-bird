@@ -78,6 +78,18 @@ test('synthetic Risk to Test Stand handoff', async t => {
     }
   })
 
+  await t.test('a replay cannot decide residual risk while planning a mitigation', async () => {
+    const { details } = await risk.execute('trace', { mode, records })
+    const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
+    for (const residualRisk of ['accepted', true, undefined]) {
+      const trace = { ...details, residualRisk }
+      if (residualRisk === undefined) delete trace.residualRisk
+      const replay = { execute: () => ({ details: trace }) }
+      await assert.rejects(mitigationPlan(replay, forbidden, retained, { mode, records }, plan),
+        /Expected unresolved residual risk/)
+    }
+  })
+
   await t.test('a matching draft cannot legitimize a trace from another Risk mode or scope', async () => {
     const { details } = await risk.execute('trace', { mode, records })
     const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
