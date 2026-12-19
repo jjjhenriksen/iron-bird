@@ -142,3 +142,17 @@ test('aborted or malformed abort flags stop collection before terminal observati
   assert.equal(observations, 0)
   assert.deepEqual(await collect({ ...reply, aborted:false }), await collect())
 })
+
+test('negative terminal flags must be absent or false before observation', async () => {
+  let observations = 0
+  for (const key of ['yielded', 'pendingError', 'missingScope', 'retryableTransportError']) {
+    for (const value of [0, '', null, undefined, true, 'false']) {
+      await assert.rejects(collectTerminalEvidence(handle, {
+        wait: () => ({ ...reply, [key]:value }),
+        observe: () => { observations++; return event }
+      }), /No visible terminal reply/)
+    }
+    assert.deepEqual(await collect({ ...reply, [key]:false }), await collect())
+  }
+  assert.equal(observations, 0)
+})
