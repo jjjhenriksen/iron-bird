@@ -57,6 +57,19 @@ test('synthetic Project snapshot scopes a Requirements trace without rebinding f
   assert.equal((await traceProject(preview, trace, input('pump', 3), empty)).details.rows[0].status, 'untested')
   await assert.rejects(traceProject(preview, trace, foreign, empty), /Invalid requirement snapshot/)
 
+  await t.test('reject replayed preview pins before tracing Requirements', async () => {
+    const cached = await preview.execute('cached', input('pump', 3))
+    const forbidden = { execute() { assert.fail('Unexpected Requirements call') } }
+    for (const change of [{ revision: 4 }, { revision: '3' }, { projectId: 'other' }, { snapshotId: 'new' }]) {
+      const replay = { async execute(_, request) {
+        Object.assign(request, input('pump', 3))
+        return cached
+      } }
+      const source = { ...input('pump', 3), ...change }
+      await assert.rejects(traceProject(replay, forbidden, source, records), /preview target/)
+    }
+  })
+
   await t.test('pending preview keeps the submitted design and failing evidence', async () => {
     const source = input('pump', 3)
     const submitted = structuredClone(records)
