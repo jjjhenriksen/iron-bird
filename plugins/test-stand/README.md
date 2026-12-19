@@ -1,4 +1,13 @@
-# Test Stand — synthetic reconciliation
+# Iron Bird Test Stand
+
+*Make evidence load-bearing.*
+
+The test plan exists. Did the run happen? Check the hold and the observation
+pins. A recorded result can still be adverse.
+
+Synthetic example · `iron_bird_reconcile_run`
+
+## Use and limits
 
 From the repository root on Node 24, run
 `node plugins/test-stand/build.mjs /new/path/test-stand` with an existing parent.
