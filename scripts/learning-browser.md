@@ -17,6 +17,11 @@ optional sign and optional zero fractional part, not exponent or radix
 notation. From the same saved state, -4.00 unlocks but -4.0000000000000001
 stays locked after restore, even though JavaScript rounds both to -4.
 
+Ask for a temperature hint and restore the saved context before submitting
+-4. Only load counts: the attempt stays assisted and mastery stays locked.
+The fixture saves the hinted attempt ID when help is requested and clears
+it after recording the answer. Without help, the same answer unlocks.
+
 After the first three cases, a locked learner retries the most recent
 unresolved miss. With one independent pass and one miss, the fourth
 prompt targets load or temperature according to which was missed.
