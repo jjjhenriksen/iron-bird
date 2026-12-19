@@ -7,6 +7,8 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
   const snapshot = structuredClone(current)
   const plan = structuredClone(draft)
   const { details: trace } = await risk.execute('trace', snapshot)
+  if (trace.projectId !== mode.projectId || trace.modeId !== mode.id || trace.revision !== mode.revision)
+    throw TypeError('Risk trace target differs from the retained mode.')
   const row = snapshot.records.find(record => record.id === mitigation.id)
   const reachable = trace.paths.some(path => path.chain.some(step =>
     step.kind === 'mitigation' && step.id === mitigation.id &&

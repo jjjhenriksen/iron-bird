@@ -65,6 +65,18 @@ test('synthetic Risk to Test Stand handoff', async t => {
     assert.equal(calls, 0)
   })
 
+  await t.test('a matching draft cannot legitimize a trace from another Risk mode or scope', async () => {
+    const { details } = await risk.execute('trace', { mode, records })
+    const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
+    for (const change of [{ modeId: 'other' }, { projectId: 'other' }, { revision: 3 }, { revision: '2' }]) {
+      const trace = { ...details, ...change }
+      const replay = { execute: () => ({ details: trace }) }
+      const draft = { ...plan, projectId: trace.projectId, revision: trace.revision }
+      await assert.rejects(mitigationPlan(replay, forbidden, retained, { mode, records }, draft),
+        /Risk trace target/)
+    }
+  })
+
   await t.test('reject changed pins or broken paths before handing off', async () => {
     const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
     for (const change of [
