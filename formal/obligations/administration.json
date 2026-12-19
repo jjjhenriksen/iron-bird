@@ -1,0 +1,34 @@
+{
+  "Preserve instructor floors and restricted actions": [
+    "administration/rubric.md",
+    "administration/rubric.mjs",
+    "administration/rubric.test.mjs"
+  ],
+  "Restrict broker destinations and redact credentials and health details": [
+    "administration/broker.md",
+    "administration/broker.mjs",
+    "administration/broker.test.mjs",
+    "administration/health.md",
+    "administration/health.mjs",
+    "administration/health.test.mjs"
+  ],
+  "Reject deletion under unresolved holds and prevent cross-tenant evidence access": [
+    "administration/retention.md",
+    "administration/retention.mjs",
+    "administration/retention.test.mjs",
+    "administration/tenants.md",
+    "administration/tenants.mjs",
+    "administration/tenants.test.mjs"
+  ],
+  "Keep setup non-destructive and upgrades reversible": [
+    "administration/setup.md",
+    "administration/setup.mjs",
+    "administration/setup.test.mjs",
+    "administration/upgrade.md",
+    "administration/upgrade.mjs",
+    "administration/upgrade.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/administration.json"
+  ]
+}

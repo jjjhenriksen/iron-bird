@@ -1,0 +1,88 @@
+{
+  "Reject unmapped paths without inferring proof status": [
+    "formal/ledger.md",
+    "formal/ledger.mjs",
+    "formal/ledger.test.mjs",
+    "formal/obligations/formal.json"
+  ],
+  "Preserve pins and role boundaries across interface and dispatch transitions": [
+    "formal/Separation.lean",
+    "formal/Separation.md",
+    "formal/aliases.test.mjs",
+    "formal/receipt-binding.md",
+    "formal/receipt-binding.smt2"
+  ],
+  "Reject clipped or misbound replies without duplicate launches": [
+    "formal/Collector.cfg",
+    "formal/Collector.tla",
+    "formal/CollectorOpen.cfg",
+    "formal/Wait.cfg",
+    "formal/Wait.md",
+    "formal/Wait.tla",
+    "formal/WaitMutant.cfg",
+    "formal/collector.test.mjs"
+  ],
+  "Preserve ordered history and scope across replay and recovery": [
+    "formal/Crash.cfg",
+    "formal/Crash.md",
+    "formal/Crash.tla",
+    "formal/CrashSplit.cfg",
+    "formal/Prefix.lean",
+    "formal/Prefix.md",
+    "formal/Replay.lean",
+    "formal/Replay.md",
+    "formal/trial-admission.test.mjs"
+  ],
+  "Never promote changes to protected policy": [
+    "formal/Promotion.lean",
+    "formal/Promotion.md"
+  ],
+  "Require all assigned seals before disclosure and preserve dissent": [
+    "formal/Reveal.md",
+    "formal/Reveal.tla",
+    "formal/Reveal1.cfg",
+    "formal/Reveal2.cfg",
+    "formal/Roster.lean",
+    "formal/Roster.md",
+    "formal/SeatSessions.lean",
+    "formal/continuity.smt2",
+    "formal/count.md",
+    "formal/count.smt2",
+    "formal/denial-window.md",
+    "formal/denial-window.smt2",
+    "formal/pinned-reveal.md",
+    "formal/pinned-reveal.test.mjs",
+    "formal/seal-traces.md",
+    "formal/seal-traces.test.mjs"
+  ],
+  "Reject role aliases that resolve to one principal": [
+    "formal/release.md",
+    "formal/release.smt2"
+  ],
+  "Preserve instructor floors and restricted actions": [
+    "formal/minimum.md",
+    "formal/minimum.smt2"
+  ],
+  "Reject stale or out-of-scope evidence and unsupported acceptance": [
+    "formal/Closure.lean",
+    "formal/Closure.md",
+    "formal/Disposition.lean",
+    "formal/Disposition.md"
+  ],
+  "Require specimen identity and full interval containment": [
+    "formal/Interval.lean",
+    "formal/Interval.md",
+    "formal/scale.md",
+    "formal/scale.smt2",
+    "formal/specimen.md",
+    "formal/specimen.smt2"
+  ],
+  "Respect reviewer capacity and release only the matching lease": [
+    "formal/leases.test.mjs"
+  ],
+  "Reject deletion under unresolved holds and prevent cross-tenant evidence access": [
+    "formal/revocation.md",
+    "formal/revocation.smt2",
+    "formal/revocation.test.mjs"
+  ]
+}

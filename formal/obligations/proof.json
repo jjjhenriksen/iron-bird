@@ -1,0 +1,50 @@
+{
+  "Reject stale or out-of-scope evidence and unsupported acceptance": [
+    "packages/proof/README.md",
+    "packages/proof/adhesive.mjs",
+    "packages/proof/adhesive.test.mjs",
+    "packages/proof/analysis.mjs",
+    "packages/proof/analysis.test.mjs",
+    "packages/proof/bridge-comparison.mjs",
+    "packages/proof/bridge-comparison.test.mjs",
+    "packages/proof/bridge-hold.mjs",
+    "packages/proof/bridge-hold.test.mjs",
+    "packages/proof/browser.mjs",
+    "packages/proof/browser.test.mjs",
+    "packages/proof/censored.mjs",
+    "packages/proof/censored.test.mjs",
+    "packages/proof/citations.mjs",
+    "packages/proof/citations.test.mjs",
+    "packages/proof/flight.mjs",
+    "packages/proof/flight.test.mjs",
+    "packages/proof/index.mjs",
+    "packages/proof/mach-envelope.mjs",
+    "packages/proof/mach-envelope.test.mjs",
+    "packages/proof/observation-number.mjs",
+    "packages/proof/offline.mjs",
+    "packages/proof/offline.test.mjs",
+    "packages/proof/receipt.mjs",
+    "packages/proof/receipt.test.mjs",
+    "packages/proof/records.mjs",
+    "packages/proof/recount.mjs",
+    "packages/proof/recount.test.mjs",
+    "packages/proof/residual-risk.mjs",
+    "packages/proof/residual-risk.test.mjs",
+    "packages/proof/smoke.mjs",
+    "packages/proof/units.test.mjs",
+    "packages/proof/visual.mjs",
+    "packages/proof/visual.test.mjs"
+  ],
+  "Require specimen identity and full interval containment": [
+    "packages/proof/counterfactual.mjs",
+    "packages/proof/counterfactual.test.mjs",
+    "packages/proof/inspection-claim.test.mjs",
+    "packages/proof/inspection.mjs",
+    "packages/proof/inspection.test.mjs",
+    "packages/proof/local-inspection.mjs",
+    "packages/proof/local-inspection.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/proof.json"
+  ]
+}

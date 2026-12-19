@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 808" role="img" aria-labelledby="title desc">
+  <title id="title">Iron Bird architecture: records cross boundaries, permissions do not</title>
+  <desc id="desc">Synthetic pump example. The caller passes a Project snapshot pin to Requirements. Six other capabilities are independent. The host controls access and students control their merges.</desc>
+  <style>
+    text { font: 19px system-ui, sans-serif; fill: #F3F5F7 }
+    .name { font-size: 24px; font-weight: 700 }
+    .key { font: bold 17px monospace; letter-spacing: 1px; fill: #D9B46D }
+    .detail { fill: #C8D2DA }
+  </style>
+  <rect width="1040" height="808" fill="#1E252E"/>
+  <rect width="1040" height="108" fill="#6B1D2F"/>
+  <g transform="translate(32 18) scale(.72)"><g stroke="#c8d2da" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M8 16 101 36 125 14 150 16 169 38 147 35 135 62 111 76 66 73 49 58Z" fill="#1e252e"/><path d="m11 18 58 40 56-42M78 74l-9 16h20m29-15 6 15h19" fill="none"/></g><circle cx="132" cy="34" r="5" fill="#c8d2da"/></g>
+  <text x="192" y="48" class="name">Iron Bird / Architecture</text>
+  <text x="192" y="82">Plugins share versioned records, not permissions.</text>
+  <text x="32" y="152" class="key">01   SYNTHETIC HANDOFF   /   CALLER SUPPLIES BOTH TOOLS</text>
+  <rect x="32" y="176" width="300" height="126" fill="#333B46"/>
+  <text x="52" y="212" class="name">Project</text>
+  <text x="52" y="248">Preview supplied fields</text>
+  <text x="52" y="278" class="detail">pump / baseline / rev 3</text>
+  <path d="M332 240H704m-14-12 14 12-14 12" fill="none" stroke="#D9B46D" stroke-width="3"/>
+  <g text-anchor="middle">
+    <text x="520" y="220">traceProject · design pin</text>
+    <text x="520" y="272" class="detail">Schema, project, ID, revision</text>
+  </g>
+  <rect x="708" y="176" width="300" height="126" fill="#333B46"/>
+  <text x="728" y="212" class="name">Requirements</text>
+  <text x="728" y="248">Trace supplied evidence</text>
+  <text x="728" y="278" class="detail">R rev 2 + E rev 4: verified</text>
+  <text x="32" y="340">A different revision makes E stale. A foreign project is rejected. No pump ran.</text>
+  <path d="M32 372H1008M32 700H1008" stroke="#C8D2DA"/>
+  <text x="32" y="414" class="key">02   INDEPENDENT CAPABILITIES   /   NOT A PIPELINE</text>
+  <rect x="32" y="436" width="480" height="76" fill="#333B46"/>
+  <text x="52" y="467" class="name">Risk</text>
+  <text x="52" y="496" class="detail">Trace hazards to mitigations.</text>
+  <rect x="528" y="436" width="480" height="76" fill="#333B46"/>
+  <text x="548" y="467" class="name">Test Stand</text>
+  <text x="548" y="496" class="detail">Match plans to recorded observations.</text>
+  <rect x="32" y="520" width="480" height="76" fill="#333B46"/>
+  <text x="52" y="551" class="name">Proof</text>
+  <text x="52" y="580" class="detail">Flag stale evidence after changes.</text>
+  <rect x="528" y="520" width="480" height="76" fill="#333B46"/>
+  <text x="548" y="551" class="name">Review Board / Checkride</text>
+  <text x="548" y="580" class="detail">Report findings and dissent together.</text>
+  <rect x="32" y="604" width="480" height="76" fill="#333B46"/>
+  <text x="52" y="635" class="name">Black Box</text>
+  <text x="52" y="664" class="detail">Replay history without replacing originals.</text>
+  <rect x="528" y="604" width="480" height="76" fill="#333B46"/>
+  <text x="548" y="635" class="name">Continuous Improvement</text>
+  <text x="548" y="664" class="detail">Compare trials without changing policy.</text>
+  <text x="32" y="742" class="key">03   AUTHORITY</text>
+  <text x="32" y="778">The host controls access. Reviewers recommend. Students direct fixes and merge their work.</text>
+</svg>
