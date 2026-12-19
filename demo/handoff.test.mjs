@@ -25,3 +25,14 @@ test('the same reported pass changes verdict when only the local label changes',
   packet.rerun.outputs[1].days = 1
   assert.match(compare(), /Handoff: failed[\s\S]*Mismatch: B local date label/)
 })
+
+test('missing rerun shows the blocked decision and next step instead of throwing', () => {
+  const { trace, pins, packet } = flightHandoffFixture()
+  const { direction, build } = packet
+  for (const incomplete of [{ direction, build }, { direction, build, rerun:null }]) {
+    const output = compareHandoff(trace, pins, incomplete)
+    assert.match(output, /^Reported: rerun missing \| Handoff: blocked\nImplementation link mismatch\nNext: Stop and resolve/)
+    assert.doesNotMatch(output, /passed|minutes| min,/)
+  }
+  assert.match(compareHandoff(trace, pins, packet), /Handoff: passed/)
+})

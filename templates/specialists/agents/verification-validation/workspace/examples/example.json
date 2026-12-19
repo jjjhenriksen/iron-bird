@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "verification-validation",
+  "agentId": "demo-verification-validation",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Indoor contrast passes; operators cannot read the warning in required daylight."
+}

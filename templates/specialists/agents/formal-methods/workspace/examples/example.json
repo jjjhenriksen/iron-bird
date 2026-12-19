@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "formal-methods",
+  "agentId": "demo-formal-methods",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Mutual exclusion starts at 10 and swaps atomically to 01. A proposed implementation permits 10 to 11 to 01."
+}

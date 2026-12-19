@@ -27,10 +27,11 @@ export function offerFlight(learnerId, outcomes = []) {
 
 if (import.meta.main) {
   const learner = 'demo-learner'
-  const start = offerFlight(learner)
+  const step = outcomes => ({ ...offerFlight(learner, outcomes), outcomes })
+  const start = step([])
   const failed = { ...start.prerequisite, status: 'failed' }
   const unrelated = { ...failed, exerciseId: 'other', status: 'passed' }
-  const retry = offerFlight(learner, [failed, unrelated])
-  const next = offerFlight(learner, [failed, unrelated, { ...failed, status: 'passed' }])
+  const retry = step([failed, unrelated])
+  const next = step([...retry.outcomes, { ...failed, status: 'passed' }])
   console.log(JSON.stringify({ start, retry, next }, null, 2))
 }
