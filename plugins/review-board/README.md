@@ -87,3 +87,44 @@ It does not survive a restart or establish host authorization.
 Dispatch acknowledgment is not a reply, an isolation receipt, a sealed
 finding, or an archived review. The launcher does not grant history access
 or change any role policy. Use synthetic data for qualification.
+
+### Operator job card
+
+The staged entry exports jobCard(job, receipts) to trusted host code only.
+It returns plain text, not a reviewer tool or authorization decision. Supply
+safe projectId and requestId labels, positive integer revision, provenance
+(synthetic, replay or live) and permissions (operation, policy). Resolve
+one authenticated observation per operation outside the model. Repeat the
+four scope fields on each receipt with operation, boundary (sandbox or
+provider), kind (enforcement or prediction) and outcome (permitted or
+refused). Missing evidence and predictions remain not observed. The host
+must verify attribution and actual execution or refusal; this projection
+cannot authenticate a receipt. Never use raw runtime identifiers. No
+findings or file contents belong on the card.
+
+### Offline specialist input check
+
+A trusted in-process coordinator can call `registerSpecialistCoordinator(api)`
+**instead of** normal registration. Keep the exact object returned by the
+launch tool's execute call private in that process. Call
+`coordinator.verify(result, eventsByReviewerId)` with one nonempty array of
+observed inputs per assigned specialist. Copies, hashes, incomplete launches
+and generic seats cannot select a batch. Only counts come back; all verification
+failures use one fixed error. Dispose with `coordinator.dispose()` in a finally
+block. Verification expires five minutes after registration. Disposal drops
+the bindings; it neither cancels launches nor resets the attempt budget.
+
+This checks supplied synthetic events, not their authenticity or completeness,
+reviewer isolation, model behavior or sealing. It registers no observation hook.
+
+For synthetic callback evidence, use `coordinator.verifyPairs(result, pairsByReviewerId)`.
+Each reviewer supplies a nonempty array of `{ event, context }` records from the
+same callback. Both arguments must agree on nonblank `runId` and `sessionId`.
+Within one verification, repeated inputs for a seat must agree on its session
+ID and different seats must have distinct session IDs. Only the context
+supplies the launch key (`sessionKey`); an optional event key must match.
+The coordinator checks the original launch, task, brief and empty tool list
+for every pair and returns the same counts or fixed error as `verify`.
+It retains no callbacks and uses the same expiry and disposal rules.
+Matching IDs cannot authenticate a callback or prove that all events arrived,
+that sessions were isolated or that anything was sealed. No live hook is registered.

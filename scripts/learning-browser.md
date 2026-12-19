@@ -5,12 +5,22 @@ playwright-core (tested with 1.60.0) and sandboxed Chrome, run
 `node scripts/learning-browser.mjs`. No downloads or student data.
 Missing prerequisites block this optional check; failure is not a pass.
 
-Expect restored attempt counts 0, 1, 2, 2, 3, 0. Only 3 shows mastery.
+The successful branch restores counts 0, 1, 2, 2, 3. At mastery the form
+shows Unlocked without another question or hint button.
 The guided bore answer uses a hint and rubric revision 1. The load and
 temperature cases use revision 2 with unchanged criteria. A wrong upper
 bound (+4 instead of -4) stays locked. A separate branch from the same
 pre-temperature snapshot submits -4 on first exposure, not as a retry.
-A fresh blank context must see no progress.
+
+After the first three cases, a locked learner retries the most recent
+unresolved miss. With one independent pass and one miss, the fourth
+prompt targets load or temperature according to which was missed.
+Miss both and the next two correct retries address temperature then
+load. Both remain uncredited. With no outstanding miss, practice cycles
+while locked; repeated families cannot supply fresh transfer evidence.
+If fewer than
+two families earned credit on first exposure, this set alone cannot
+establish mastery. A fresh blank context must see no progress.
 
 Chrome runs the real rubric, hint and mastery modules against a test-only
 form. The harness supplies grading, family labels and exposure history.
