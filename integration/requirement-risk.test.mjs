@@ -109,3 +109,17 @@ test('source review requires an independent Risk snapshot revision', async t => 
   assert.equal(review.link, 'resolved')
   assert.equal(reviewRequirementLink(revised, tagged).link, 'needs-review')
 })
+
+test('matching omissions or invalid revisions cannot create a requirement source', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const revision of [undefined, null, false, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '   ']) {
+    const replay = structuredClone(original)
+    for (const pin of [replay.draft, replay.rows[0]]) {
+      if (revision === undefined) delete pin.revision
+      else pin.revision = revision
+    }
+    assert.throws(() => requirementSource(replay), /requirement revision/)
+    assert.throws(() => reviewRequirementLink(replay, risk), /requirement revision/)
+  }
+})
