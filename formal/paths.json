@@ -233,6 +233,7 @@
     "formal/Reveal2.cfg",
     "formal/Roster.lean",
     "formal/Roster.md",
+    "formal/SeatSessions.lean",
     "formal/continuity.smt2",
     "formal/count.md",
     "formal/count.smt2",
