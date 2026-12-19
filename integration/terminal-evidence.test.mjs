@@ -130,3 +130,15 @@ test('complete imports bind to fixed launch pins, not to a common attempt across
     }
   }
 })
+
+test('aborted or malformed abort flags stop collection before terminal observation', async () => {
+  let observations = 0
+  for (const aborted of [true, 0, null, undefined, 'false']) {
+    await assert.rejects(collectTerminalEvidence(handle, {
+      wait: () => ({ ...reply, aborted }),
+      observe: () => { observations++; return event }
+    }), /No visible terminal reply/)
+  }
+  assert.equal(observations, 0)
+  assert.deepEqual(await collect({ ...reply, aborted:false }), await collect())
+})
