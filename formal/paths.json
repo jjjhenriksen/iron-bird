@@ -141,6 +141,8 @@
     "scripts/gateway-lifecycle.test.mjs",
     "scripts/model-input.mjs",
     "scripts/model-input.test.mjs",
+    "scripts/reviewer-boundaries.mjs",
+    "scripts/reviewer-boundaries.test.mjs",
     "scripts/separation.md",
     "scripts/separation.mjs",
     "scripts/separation.test.mjs"
