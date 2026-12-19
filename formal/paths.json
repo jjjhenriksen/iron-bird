@@ -515,6 +515,7 @@
     "scripts/gate.test.mjs",
     "scripts/style.mjs",
     "scripts/style.test.mjs",
+    "scripts/specimen-fragments.test.mjs",
     "scripts/browser.md",
     "scripts/browser.mjs",
     "scripts/browser.test.mjs",
