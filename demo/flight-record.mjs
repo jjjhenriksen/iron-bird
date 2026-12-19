@@ -78,6 +78,10 @@ export function reopenFlight(path, expected) {
   const trace = traces.find(t => t.finding.id === 'duration')
   const result = checkArchivedFlightHandoff(trace, pins(packet.id))
   console.log('Synthetic CR-001 r2 | Reopened handoff:', result.status)
+  if (result.status === 'blocked') {
+    console.log('Reason:', result.reason ?? result.proof?.reason ?? 'Incomplete correction evidence')
+    console.log('Next: node demo/challenge.mjs --record NEW_FILE from the repository root. Enter challenge, copy the new fix duration command, then enter rerun.')
+  }
   for (const row of result.proof?.cases ?? [])
     console.log(row.id, row.actual.minutes, 'minutes | local day offset:', row.actual.days)
   if (result.status !== 'passed') process.exitCode = 1

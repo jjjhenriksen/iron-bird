@@ -11,6 +11,7 @@
     "demo/dissent.mjs",
     "demo/duplicate-directions.test.mjs",
     "demo/flight-record.mjs",
+    "demo/flight-record.test.mjs",
     "demo/handoff.mjs",
     "demo/handoff.test.mjs",
     "demo/partial-reveal.test.mjs",
