@@ -38,3 +38,21 @@ test('do not combine partial matches across learners, projects, revisions or tas
 test('a pass remains earned within its revision regardless of record order', () => {
   assert.deepEqual(offerFlight('pilot', [pass, fail]), offerFlight('pilot', [pass]))
 })
+
+test('replay the printed decisions and withdraw only the matching pass', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { fileURLToPath } = await import('node:url')
+  const script = fileURLToPath(new URL('./progression.mjs', import.meta.url))
+  const { start, retry, next } = JSON.parse(execFileSync(process.execPath, [script]))
+  const learner = 'demo-learner'
+  const matching = { ...pass, learnerId: learner }
+  assert.deepEqual(start.outcomes, [])
+  assert.deepEqual(retry.outcomes, [
+    { ...matching, status: 'failed' }, { ...matching, exerciseId: 'other' }
+  ])
+  assert.deepEqual(next.outcomes, [...retry.outcomes, matching])
+  for (const { outcomes, ...decision } of [start, retry, next])
+    assert.deepEqual(offerFlight(learner, outcomes), decision)
+  assert.equal(next.exercise.exerciseId, 'A')
+  assert.equal(offerFlight(learner, next.outcomes.slice(0, -1)).exercise.exerciseId, 'B')
+})
