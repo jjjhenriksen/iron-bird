@@ -8,7 +8,7 @@ const origin = 'http://localhost'
 const modules = ['/packs/rubric.mjs', '/packs/mastery.mjs', '/packs/hint.mjs']
 
 // Only the test form and synthetic grading inputs are supplied by the harness.
-async function visit(storageState, history, answer, { unlock = false, expected } = {}) {
+async function visit(storageState, history, answer, { unlock = false, expected, pauseAfterHint = false } = {}) {
   const context = await browser.newContext({ storageState, serviceWorkers: 'block' })
   try {
     const page = await context.newPage()
@@ -59,18 +59,24 @@ async function visit(storageState, history, answer, { unlock = false, expected }
         const button = document.querySelector('button')
         const input = document.querySelector('input')
         input.before(family + ': ' + reading + ' ± ' + uncertainty + ' ')
-        let assisted = false
         button.onclick = () => {
-          assisted = true
+          localStorage.setItem('hintedAttempt', id)
           document.querySelector('p').textContent = benchHint(attempt, { reading }).question
         }
         input.onkeydown = event => {
           if (event.key !== 'Enter' || input.disabled) return
+          const answer = input.value.trim()
+          if (!answer) return
           input.disabled = button.disabled = true
-          const passed = input.value.trim() && Number(input.value) === reading + uncertainty
+          // All three bounds are small integers. Reject nonzero fractional
+          // digits before converting, even when Number would round them away.
+          const passed = /^[+-]?\d+(?:\.0*)?$/.test(answer) &&
+            Number(answer) === reading + uncertainty
+          const assisted = localStorage.getItem('hintedAttempt') === id
           rows.push({ attempt, skill, family, unseen, assisted,
             evidenceId: 'result-' + id, status: passed ? 'passed' : 'failed' })
           localStorage.setItem('rows', JSON.stringify(rows))
+          localStorage.removeItem('hintedAttempt')
           document.querySelector('output').textContent = report().mastered ? 'Unlocked' : 'Locked'
         }
       }
@@ -102,11 +108,28 @@ async function visit(storageState, history, answer, { unlock = false, expected }
       assert.equal(await page.locator('label').textContent(),
         'Upper bound ' + (expected ?? ['bore: 10 ± 2 ', 'load: 50 ± 4 ', 'temperature: -7 ± 3 '][count % 3]))
     }
-    console.log('Restored attempts:', count, 'mastered:', mastered, 'credits:', credited)
-    if (answer === undefined) return
-    if (!count) {
+    const excluded = prior.summary.excluded.map(({ family, attemptId, reasons }) =>
+      family + ' (' + attemptId + '): ' + reasons.join(', '))
+    assert.deepEqual(excluded, history.flatMap((row, i) => row.credit ? [] :
+      [row.family + ' (' + prior.rows[i].attempt.attemptId + '): ' + row.reasons.join(', ')]))
+    console.log('Restored attempts:', prior.rows.length, 'mastered:', prior.summary.mastered,
+      'credits:', prior.summary.credited.map(row => row.family), 'excluded:', excluded.join('; ') || 'none')
+    if (answer === undefined && !pauseAfterHint) return
+    if (!count || pauseAfterHint) {
       await button.click()
       assert.match(await page.locator('p').textContent(), /measurement uncertainty/)
+    }
+    if (pauseAfterHint) return await context.storageState()
+    // Accidental Enter must not consume this chance or erase a pending hint.
+    if (count === 2 && answer === '-4') {
+      const before = await context.storageState()
+      for (const blank of ['', '   ']) {
+        await input.fill(blank)
+        await input.press('Enter')
+        assert.ok(await input.isEditable(), 'blank Enter consumed attempt')
+        assert.ok(await button.isEnabled())
+        assert.deepEqual(await context.storageState(), before)
+      }
     }
     await input.fill(answer)
     await input.press('Enter')
@@ -122,6 +145,11 @@ try {
   const temperature = { family: 'temperature', credit: true }
   const guided = await visit(undefined, [], '12')
   const first = await visit(guided, [bore], '54')
+  // Restore between requesting help and submitting the same attempt.
+  const pending = await visit(first, [bore, load], undefined, { pauseAfterHint: true })
+  const helped = await visit(pending, [bore, load], '-4')
+  await visit(helped, [bore, load, { family: 'temperature', reasons: ['assisted'] }])
+
   const signMiss = await visit(first, [bore, load], '4') // separate counterfactual branch
   const second = await visit(first, [bore, load], '-4', { unlock: true })
   await visit(second, [bore, load, temperature])
@@ -129,6 +157,13 @@ try {
   // Three uncredited attempts, then two correct retries in familiar families.
   const failed = family => ({ family, status: 'failed', reasons: ['not passed'] })
   const repeated = family => ({ family, reasons: ['previously seen'] })
+  // Number conversion alone rounds this wrong bound to the correct integer.
+  const rounded = await visit(first, [bore, load], '-4.0000000000000001')
+  await visit(rounded, [bore, load, failed('temperature')], undefined,
+    { expected: 'temperature: -7 ± 3 ' })
+  const equivalent = await visit(first, [bore, load], '-4.00', { unlock: true })
+  await visit(equivalent, [bore, load, temperature])
+
   const missed = await visit(guided, [bore], '50')
   const retryLoad = { expected: 'load: 50 ± 4 ' }
   const retryTemperature = { expected: 'temperature: -7 ± 3 ' }

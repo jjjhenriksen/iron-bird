@@ -195,13 +195,13 @@ async function measurement(lines) {
 
 const lines = process.argv[2] === '--reopen' ? null : createInterface({ input: process.stdin, output: process.stdout, crlfDelay: Infinity })
 try {
-  if (process.argv[2] === '--measurement') await measurement(lines)
+  if (process.argv[2] === '--measurement' && process.argv.length === 3) await measurement(lines)
   else if (process.argv[2] === '--record' && process.argv.length === 4 && process.argv[3])
     await challenge(lines, process.argv[3])
   else if (process.argv[2] === '--reopen' && process.argv.length === 5)
     reopenFlight(process.argv[3], process.argv[4])
   else if (process.argv.length === 2) await challenge(lines)
-  else throw Error('Expected --record NEW_FILE or --reopen FILE SHA256')
+  else throw Error('Usage: node demo/challenge.mjs [--measurement | --record NEW_FILE | --reopen FILE SHA256]')
 } catch (error) {
   console.error('Challenge blocked:', error.message)
   process.exitCode = 1

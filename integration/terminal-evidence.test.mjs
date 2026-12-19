@@ -93,3 +93,80 @@ test('import distinguishes reused identity, foreign records, swapped seats and b
   receipts.reply.completionId = receipts.event.completionId = prior.completionId
   assert.equal(checkImportedBinding(launch, prior, receipts), 'stale')
 })
+
+test('complete imports bind to fixed launch pins, not to a common attempt across seats', () => {
+  function seat(attempt, reviewerId) {
+    const { launch, prior, receipts } = fixture()
+    const runId = attempt + '-' + reviewerId
+    const binding = { runId, sessionKey:'session-' + runId }
+    Object.assign(launch, binding, { reviewerId })
+    Object.assign(receipts.admission, launch)
+    Object.assign(receipts.wait, binding)
+    const end = { ...binding, completionId:'end-' + runId }
+    Object.assign(receipts.reply, end)
+    Object.assign(receipts.event, end)
+    return { launch, prior, receipts }
+  }
+
+  // Same task and reply bytes throughout. Substitute whole, internally valid records.
+  const metrology = ['A', 'B'].map(id => seat(id, 'metrology'))
+  const safety = ['A', 'B'].map(id => seat(id, 'safety'))
+  const records = [...metrology, ...safety]
+  for (const pin of records) {
+    for (const source of records) {
+      assert.equal(checkImportedBinding(pin.launch, pin.prior, source.receipts),
+        pin === source ? 'consistent' : 'foreign',
+        pin.launch.runId + ' receiving ' + source.launch.runId)
+    }
+  }
+
+  // Moving pins with receipts hides both mixed attempts from a per-launch check.
+  for (const left of metrology) {
+    for (const right of safety) {
+      const results = [left, right].map(({ launch, prior, receipts }) =>
+        checkImportedBinding(launch, prior, receipts))
+      assert.deepEqual(results, ['consistent', 'consistent'],
+        left.launch.runId + ' with ' + right.launch.runId)
+    }
+  }
+})
+
+test('aborted or malformed abort flags stop collection before terminal observation', async () => {
+  let observations = 0
+  for (const aborted of [true, 0, null, undefined, 'false']) {
+    await assert.rejects(collectTerminalEvidence(handle, {
+      wait: () => ({ ...reply, aborted }),
+      observe: () => { observations++; return event }
+    }), /No visible terminal reply/)
+  }
+  assert.equal(observations, 0)
+  assert.deepEqual(await collect({ ...reply, aborted:false }), await collect())
+})
+
+test('negative terminal flags must be absent or false before observation', async () => {
+  let observations = 0
+  for (const key of ['yielded', 'pendingError', 'missingScope', 'retryableTransportError']) {
+    for (const value of [0, '', null, undefined, true, 'false']) {
+      await assert.rejects(collectTerminalEvidence(handle, {
+        wait: () => ({ ...reply, [key]:value }),
+        observe: () => { observations++; return event }
+      }), /No visible terminal reply/)
+    }
+    assert.deepEqual(await collect({ ...reply, [key]:false }), await collect())
+  }
+  assert.equal(observations, 0)
+})
+
+test('hidden terminal flags cannot disappear during cloning', async () => {
+  let observations = 0
+  for (const key of ['yielded', 'pendingError', 'missingScope', 'retryableTransportError', 'aborted']) {
+    for (const descriptor of [{ value: true }, { value: 0 }, { get() { return false } }]) {
+      await assert.rejects(collectTerminalEvidence(handle, {
+        wait: () => Object.defineProperty({ ...reply }, key, descriptor),
+        observe: () => { observations++; return event }
+      }), /No visible terminal reply/)
+    }
+    assert.deepEqual(await collect(Object.defineProperty({ ...reply }, key, { value: false })), await collect())
+  }
+  assert.equal(observations, 0)
+})

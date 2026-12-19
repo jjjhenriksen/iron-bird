@@ -1,4 +1,13 @@
-# Plan a synthetic Checkride
+# Iron Bird Review Board
+
+*Make evidence load-bearing.*
+
+Does a roster mean the reviewers started? A plan assigns work. Launch is
+optional, and an acknowledgment cannot prove isolation.
+
+Synthetic example · `iron_bird_review_plan`, `iron_bird_review_challenge`, `iron_bird_review_launch`
+
+## Use and limits
 
 From the repository root on Node 24, run:
 
