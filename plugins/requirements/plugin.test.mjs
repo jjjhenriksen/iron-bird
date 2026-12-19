@@ -64,3 +64,14 @@ test('missing, stale, conflicting and foreign checks cannot supply a pass', asyn
     assert.equal((await row([check, { ...check, id: 'other', outcome }])).status, 'unresolved')
   await assert.rejects(trace([{ ...check, projectId: 'foreign' }]), /Invalid evidence/)
 })
+
+test('visible stale checks identify the exact revisions they targeted', async t => {
+  const trace = await isolated(t)
+  for (const [r, d, expected] of [[1, 3, '"R"@1 on "D"@3'], [2, 1, '"R"@2 on "D"@1'],
+    ['2', 3, '"R"@"2" on "D"@3']]) {
+    const stale = { ...check, requirement: pin('R', r), design: pin('D', d) }
+    const { content, details } = await trace([check, { ...stale, id: 'old' }])
+    assert.equal(details.rows[0].status, 'verified')
+    assert.ok(content[0].text.includes('Current: "E"@7 pass. Stale: "old"@7 pass for ' + expected))
+  }
+})
