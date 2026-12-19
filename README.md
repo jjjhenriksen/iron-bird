@@ -1,45 +1,68 @@
-![Iron Bird. Make evidence load-bearing. A bench meter reads 182 ms, but the RETRY lead is unplugged.](docs/brand-kit/assets/readme-banner.svg)
+![Iron Bird. Make evidence load-bearing. A synthetic bench meter reads 182 ms, but the RETRY lead is unplugged.](docs/brand-kit/assets/readme-banner.svg)
 
 # Iron Bird
 
-**An overnight flight takes 405 minutes in one calculation and 225 in another.**
-A reviewer wants to remove the `+1 day` label. Would that fix the discrepancy?
+**Private prototype · Synthetic examples.** No live reviewers, proof of
+reviewer isolation or authorization for physical tests.
 
-The flight leaves at 23:30 (UTC−07:00) and lands at 06:15 (UTC−04:00)
-the next morning. The local date really does change. Subtracting the clock
-readings ignores three hours of time difference. Keep the label, fix the
-duration calculation, then rerun it: both calculations should show 225 minutes.
+**One flight, two durations: 405 minutes or 225?**
 
-Iron Bird is an engineering review toolkit for OpenClaw. Follow a finding
-back to its evidence, challenge the reviewer, and see which results need
-a fresh run after a change.
+You leave at 23:30 (UTC−07:00) and land at 06:15 (UTC−04:00) the next
+morning. A reviewer wants to remove the `+1 day` label. Would you change
+the label, the calculation, or both?
 
-**[Walk through the flight and bore reviews](docs/quickstart.md)**
+Iron Bird is an engineering review toolkit for OpenClaw. Trace a finding
+to its evidence, challenge the reviewer and see what needs a fresh test.
 
-Private prototype. These local examples use synthetic records. They do not
-start live reviewers, prove reviewer isolation or authorize physical tests.
+## Try the review
 
-## Run locally
+From the repository root, use Node.js 24 with writable temporary storage.
+No install, credentials or Gateway required.
 
-From the repository root, use Node.js 24 with npm and writable temporary
-storage. No dependency install, credentials or Gateway required.
+```sh
+node demo/challenge.mjs
+```
+
+**Pause at the first prompt.** Decide what you would change before reading
+on. Type `challenge` to dispute the proposed removal of `+1 day` and follow
+the prompts, or type `stop` to exit without running revision 2.
+
+### Replay both reviews
+
+Ready for the answers? This separate, read-only replay prints the flight
+and bore verdicts immediately. It does not use your interactive choices.
 
 ```sh
 node demo/run.mjs
-node demo/run.mjs --jsonl
-node demo/bridge.mjs
-npm run check
 ```
 
-- **Flight and bore:** The first command reopens temporary SQLite logs and
-  prints both reviews. In the bore example, 10.04 ± 0.03 mm spans
-  10.01–10.07 mm. That crosses the 10.05 mm limit, so the measurement is
-  inconclusive. Use `--jsonl` for two packets with observations and event exports.
-- **Stick bridge:** The [separate bridge replay](docs/demo.md#cr-003--replay-the-synthetic-bridge-without-git)
-  shows why a load test on specimen A cannot settle the question for B
-  after a glue change. It is not a third JSON Lines packet.
-- **Repository checks:** `npm run check` runs the tests and launches each
-  package separately. See the [reproduction guide](docs/demo.md) for details.
+### What to look for
+
+- **Flight:** Find `overturned` beside the date challenge. The local date
+  changes, but the clocks are three hours apart. Keep the label. The
+  corrected calculation gives `225/225 minutes` on the revision 2 rerun.
+- **Bore:** Find `inconclusive`. The reading of 10.04 ± 0.03 mm spans
+  10.01–10.07 mm, crossing the 10.05 mm limit. Request a more precise
+  measurement rather than accepting or rejecting the part.
+
+[Follow both reviews step by step](docs/quickstart.md).
+
+## Can one reading cover two specimens?
+
+This separate [browser demo](docs/demo.md#judge-operated-specimen-check) asks whether a measurement
+of S1 can stand in for S2. Choose **Check S1**, **Apply to S2**, then
+**Replay** to see why the second specimen needs its own reading.
+
+![Synthetic browser replay, not live. S1 is 10 µm below the stated maximum. Transfer to S2 is refused. Uncertainty is unknown; no release decision.](demo/revision-navigation/judge-replay.png)
+
+## More local checks
+
+- `node demo/run.mjs --jsonl` — inspect two packets with the original
+  observations and event exports from the reopened SQLite logs.
+- `node demo/bridge.mjs` — see why changing the glue makes specimen A’s
+  load result stale for B. The [stick bridge replay](docs/demo.md#cr-003--replay-the-synthetic-bridge-without-git)
+  runs separately, not as a third packet.
+- `npm run check` — run the tests and launch each package separately.
 
 ## Scope and design
 
