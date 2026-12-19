@@ -80,6 +80,23 @@ test('synthetic Requirements to Test Stand handoff', async t => {
       await assert.rejects(requirementPlan(trace, forbidden, records, { ...plan, ...change }), /design scope/)
   })
 
+  await t.test('a cached untested reply cannot hide current or stale checks', async () => {
+    const cached = await trace.execute('cached', records)
+    const replay = { execute: async () => cached }
+    const check = { ...pin('E', 1), requirement: pin('R', 2),
+      design: pin('baseline', 3), method: 'test', outcome: 'pass' }
+    for (const change of [{}, { design: pin('baseline', 2) }, { requirement: pin('R', 1) }]) {
+      const submitted = { ...records, evidence: [{ ...check, ...change }] }
+      await assert.rejects(requirementPlan(replay, forbidden, submitted, plan), /submitted evidence/)
+    }
+    for (const change of [{ method: 'inspection' }, { design: pin('other', 3) }, { requirement: pin('S', 2) }]) {
+      const unrelated = { ...records, evidence: [{ ...check, ...change }] }
+      const { details } = await requirementPlan(trace, stand, unrelated, plan)
+      assert.equal(details.status, 'not-run')
+      assert.equal(details.plan.hold, 'held')
+    }
+  })
+
   await t.test('neither stale nor verified is untested', async () => {
     for (const revision of [2, 3]) {
       const evidence = [{ ...pin('E', 1), requirement: pin('R', 2),
