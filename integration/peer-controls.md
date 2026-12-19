@@ -84,3 +84,17 @@ launch ending. Only then are the six history probes attempted. The result
 adds inputEvents and listedTools to the access counts. No fallback to the
 request-only helper. This checks literal prompt markers, not system or
 history context, hook coverage, general leakage or host enforcement.
+
+### Optional specialist evidence
+
+For a trusted specialist launch handle, use
+`checkSpecialistInputs(handle, events, JSON.stringify(loadTemplates()))`
+with the loader from `templates/specialists/kit.mjs`. The coordinator must
+retain the original handle, not a public dispatch summary. The checker
+pins the serialized catalog independently; review its digest again when
+templates change. It applies the generic input checks and requires one exact
+delimited brief for the launched reviewer in each observed system prompt.
+Host text may surround it. Extra delimiters and complete catalog briefs
+outside the block are rejected. Only counts come back; do not log inputs.
+This cannot detect paraphrases, authenticate events, prove a complete stream,
+establish history isolation, or say what the model followed.
