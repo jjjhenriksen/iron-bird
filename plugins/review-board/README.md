@@ -116,3 +116,14 @@ the bindings; it neither cancels launches nor resets the attempt budget.
 
 This checks supplied synthetic events, not their authenticity or completeness,
 reviewer isolation, model behavior or sealing. It registers no observation hook.
+
+For synthetic callback evidence, use `coordinator.verifyPairs(result, pairsByReviewerId)`.
+Each reviewer supplies a nonempty array of `{ event, context }` records from the
+same callback. Both arguments must agree on nonblank `runId` and `sessionId`.
+The session ID must stay consistent within that seat's batch. Only the context
+supplies the launch key (`sessionKey`); an optional event key must match.
+The coordinator checks the original launch, task, brief and empty tool list
+for every pair and returns the same counts or fixed error as `verify`.
+It retains no callbacks and uses the same expiry and disposal rules.
+Matching IDs cannot authenticate a callback or prove that all events arrived,
+that sessions were isolated or that anything was sealed. No live hook is registered.
