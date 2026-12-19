@@ -50,6 +50,17 @@ test('synthetic Requirements to Test Stand handoff', async t => {
   })
 
   const forbidden = { execute() { assert.fail('Unexpected Test Stand call') } }
+  await t.test('a returned plan cannot acquire a second requirement revision', async () => {
+    const fresh = { ...plan, conditions: 'Cold start\nNo load' }
+    const { details } = await requirementPlan(trace, stand, records, fresh)
+    assert.equal(details.status, 'not-run')
+    assert.ok(details.plan.conditions.startsWith(fresh.conditions + '\n'))
+    const next = structuredClone(records)
+    next.requirement.revision++
+    await assert.rejects(requirementPlan(trace, forbidden, next, details.plan), /already bound/)
+    assert.equal((await requirementPlan(trace, stand, next, fresh)).details.status, 'not-run')
+  })
+
   await t.test('reject foreign project, requirement revision and coerced or stale design pins', async () => {
     for (const change of [{ projectId: 'other' }, { revision: 2 }, { revision: 4 }, { revision: '3' }])
       await assert.rejects(requirementPlan(trace, forbidden, records, { ...plan, ...change }), /design scope/)
