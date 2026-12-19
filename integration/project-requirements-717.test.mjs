@@ -70,6 +70,18 @@ test('synthetic Project snapshot scopes a Requirements trace without rebinding f
     }
   })
 
+  await t.test('reject a verified Requirements reply for a different preview', async () => {
+    const cached = await run(input('pump', 3))
+    const replay = { execute: async () => cached }
+    for (const revision of [4, '3'])
+      await assert.rejects(traceProject(preview, replay, input('pump', revision), records), /trace target/)
+    for (const change of [{ projectId: 'other' }, { designId: 'other' }]) {
+      const mixed = { execute: async () => ({ details: { ...cached.details, ...change } }) }
+      await assert.rejects(traceProject(preview, mixed, input('pump', 3), records), /trace target/)
+    }
+    assert.equal(await traceProject(preview, replay, input('pump', 3), records), cached)
+  })
+
   await t.test('pending preview keeps the submitted design and failing evidence', async () => {
     const source = input('pump', 3)
     const submitted = structuredClone(records)

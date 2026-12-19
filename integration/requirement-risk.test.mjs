@@ -109,3 +109,50 @@ test('source review requires an independent Risk snapshot revision', async t => 
   assert.equal(review.link, 'resolved')
   assert.equal(reviewRequirementLink(revised, tagged).link, 'needs-review')
 })
+
+test('matching omissions or invalid revisions cannot create a requirement source', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const revision of [undefined, null, false, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '   ']) {
+    const replay = structuredClone(original)
+    for (const pin of [replay.draft, replay.rows[0]]) {
+      if (revision === undefined) delete pin.revision
+      else pin.revision = revision
+    }
+    assert.throws(() => requirementSource(replay), /requirement revision/)
+    assert.throws(() => reviewRequirementLink(replay, risk), /requirement revision/)
+  }
+})
+
+test('matching invalid identities cannot identify a requirement source', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const key of ['projectId', 'id']) {
+    for (const value of [undefined, null, 42, false, '', '   ']) {
+      const replay = structuredClone(original)
+      for (const pin of [replay.draft, key === 'id' ? replay.rows[0] : replay]) {
+        if (value === undefined) delete pin[key]
+        else pin[key] = value
+      }
+      assert.throws(() => requirementSource(replay), /source identity/)
+      assert.throws(() => reviewRequirementLink(replay, risk), /source identity/)
+    }
+  }
+})
+
+test('matching invalid mode IDs cannot resolve a requirement link', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const id of [undefined, null, false, 42, '', '   ']) {
+    const replay = structuredClone(risk)
+    if (id === undefined) {
+      delete replay.modeId
+      delete replay.paths[0].chain[0].id
+    } else {
+      replay.modeId = id
+      replay.paths[0].chain[0].id = id
+    }
+    assert.throws(() => reviewRequirementLink(original, replay), /Risk mode ID/)
+  }
+  assert.equal(reviewRequirementLink(original, risk).link, 'resolved')
+})
