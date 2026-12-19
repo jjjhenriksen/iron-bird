@@ -9,9 +9,10 @@ const next = {
 
 export function compareHandoff(trace, pins, packet) {
   const { status, reason, proof } = checkFlightHandoff(trace, pins, packet)
-  const lines = [`Reported: ${packet.rerun.status} | Handoff: ${status}`]
+  const reported = packet?.rerun == null ? 'rerun missing' : packet.rerun.status ?? 'not stated'
+  const lines = [`Reported: ${reported} | Handoff: ${status}`]
   if (status === 'blocked') {
-    lines.push(packet.direction ? reason ?? proof.reason : 'Student direction missing. Proof not run.')
+    lines.push(packet?.direction ? reason ?? proof.reason : 'Student direction missing. Proof not run.')
   } else {
     for (const { id, actual, expected } of proof.cases) {
       lines.push(`${id}: ${actual.minutes} min, local day ${actual.days} (expected ${expected.minutes} min, local day ${expected.days})`)
