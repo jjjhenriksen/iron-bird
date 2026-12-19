@@ -139,3 +139,20 @@ test('matching invalid identities cannot identify a requirement source', async t
     }
   }
 })
+
+test('matching invalid mode IDs cannot resolve a requirement link', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const id of [undefined, null, false, 42, '', '   ']) {
+    const replay = structuredClone(risk)
+    if (id === undefined) {
+      delete replay.modeId
+      delete replay.paths[0].chain[0].id
+    } else {
+      replay.modeId = id
+      replay.paths[0].chain[0].id = id
+    }
+    assert.throws(() => reviewRequirementLink(original, replay), /Risk mode ID/)
+  }
+  assert.equal(reviewRequirementLink(original, risk).link, 'resolved')
+})
