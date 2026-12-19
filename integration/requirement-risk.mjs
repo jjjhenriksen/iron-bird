@@ -1,8 +1,10 @@
 // Synthetic convention for a mode sourced from one requirement. The Risk
 // snapshot has its own revision. Never regenerate its source during review.
-export function requirementSource({ synthetic, projectId, rows }) {
+export function requirementSource({ synthetic, projectId, rows, draft }) {
   if (synthetic !== true || rows.length !== 1) throw TypeError('Expected one synthetic trace')
   const [{ id, revision }] = rows
+  if (!draft || draft.projectId !== projectId || draft.id !== id || draft.revision !== revision)
+    throw TypeError('Requirements draft pins differ from the trace')
   return JSON.stringify(['requirement/v1', projectId, id, revision])
 }
 
