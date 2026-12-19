@@ -12,11 +12,13 @@ temperature cases use revision 2 with unchanged criteria. A wrong upper
 bound (+4 instead of -4) stays locked. A separate branch from the same
 pre-temperature snapshot submits -4 on first exposure, not as a retry.
 
-From the guided snapshot, miss both remaining cases. Restoring three
-uncredited attempts now offers bore again instead of an empty form.
-Correct retries on bore and load keep the verdict Locked and leave
-temperature available at five attempts. Practice cycles while locked;
-repeated families cannot supply fresh transfer evidence. If fewer than
+After the first three cases, a locked learner retries the most recent
+unresolved miss. With one independent pass and one miss, the fourth
+prompt targets load or temperature according to which was missed.
+Miss both and the next two correct retries address temperature then
+load. Both remain uncredited. With no outstanding miss, practice cycles
+while locked; repeated families cannot supply fresh transfer evidence.
+If fewer than
 two families earned credit on first exposure, this set alone cannot
 establish mastery. A fresh blank context must see no progress.
 

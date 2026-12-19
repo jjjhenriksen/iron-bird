@@ -8,7 +8,7 @@ const origin = 'http://localhost'
 const modules = ['/packs/rubric.mjs', '/packs/mastery.mjs', '/packs/hint.mjs']
 
 // Only the test form and synthetic grading inputs are supplied by the harness.
-async function visit(storageState, history, answer, unlock = false) {
+async function visit(storageState, history, answer, { unlock = false, expected } = {}) {
   const context = await browser.newContext({ storageState, serviceWorkers: 'block' })
   try {
     const page = await context.newPage()
@@ -39,7 +39,16 @@ async function visit(storageState, history, answer, unlock = false) {
         document.querySelector('label').remove()
         document.querySelector('button').remove()
       } else {
-        const [family, reading, uncertainty] = cases[index % cases.length]
+        // Keep first exposures in order. A later pass clears a practice
+        // target, not the transfer record of its first exposure.
+        const pending = new Set()
+        for (const row of rows) {
+          pending.delete(row.family)
+          if (row.status === 'failed') pending.add(row.family)
+        }
+        const target = index >= cases.length ? [...pending].at(-1) : undefined
+        const [family, reading, uncertainty] =
+          cases.find(([name]) => name === target) ?? cases[index % cases.length]
         const unseen = !rows.some(row => row.family === family)
         const id = unseen ? family : family + '-' + index
         const teacher = {}
@@ -91,7 +100,7 @@ async function visit(storageState, history, answer, unlock = false) {
       assert.ok(await input.isEditable())
       assert.ok(await button.isEnabled())
       assert.equal(await page.locator('label').textContent(),
-        'Upper bound ' + ['bore: 10 ± 2 ', 'load: 50 ± 4 ', 'temperature: -7 ± 3 '][count % 3])
+        'Upper bound ' + (expected ?? ['bore: 10 ± 2 ', 'load: 50 ± 4 ', 'temperature: -7 ± 3 '][count % 3]))
     }
     console.log('Restored attempts:', count, 'mastered:', mastered, 'credits:', credited)
     if (answer === undefined) return
@@ -113,18 +122,27 @@ try {
   const temperature = { family: 'temperature', credit: true }
   const guided = await visit(undefined, [], '12')
   const first = await visit(guided, [bore], '54')
-  await visit(first, [bore, load], '4') // separate counterfactual branch
-  const second = await visit(first, [bore, load], '-4', true)
+  const signMiss = await visit(first, [bore, load], '4') // separate counterfactual branch
+  const second = await visit(first, [bore, load], '-4', { unlock: true })
   await visit(second, [bore, load, temperature])
 
   // Three uncredited attempts, then two correct retries in familiar families.
   const failed = family => ({ family, status: 'failed', reasons: ['not passed'] })
   const repeated = family => ({ family, reasons: ['previously seen'] })
   const missed = await visit(guided, [bore], '50')
+  const retryLoad = { expected: 'load: 50 ± 4 ' }
+  const retryTemperature = { expected: 'temperature: -7 ± 3 ' }
+
+  // Same length and credit count, different failed family.
+  const loadMiss = await visit(missed, [bore, failed('load')], '-4')
+  await visit(loadMiss, [bore, failed('load'), temperature], '54', retryLoad)
+  await visit(signMiss, [bore, load, failed('temperature')], '-4', retryTemperature)
+
+  // Resolve the newest miss first, then the older one. Neither earns credit.
   const locked = await visit(missed, [bore, failed('load')], '4')
   const history = [bore, failed('load'), failed('temperature')]
-  const retry = await visit(locked, history, '12')
-  const again = await visit(retry, [...history, repeated('bore')], '54')
-  await visit(again, [...history, repeated('bore'), repeated('load')])
+  const retry = await visit(locked, history, '-4', retryTemperature)
+  const again = await visit(retry, [...history, repeated('temperature')], '54', retryLoad)
+  await visit(again, [...history, repeated('temperature'), repeated('load')])
   await visit(undefined, [])
 } finally { await browser.close() }
