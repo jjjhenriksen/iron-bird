@@ -1,6 +1,9 @@
-![Iron Bird. Make evidence load-bearing. A bench meter reads 182 ms, but the RETRY lead is unplugged.](docs/brand-kit/assets/readme-banner.svg)
+![Iron Bird. Make evidence load-bearing. A synthetic bench meter reads 182 ms, but the RETRY lead is unplugged.](docs/brand-kit/assets/readme-banner.svg)
 
 # Iron Bird
+
+**Private prototype · Synthetic examples.** No live reviewers, proof of
+reviewer isolation or authorization for physical tests.
 
 **One flight, two durations: 405 minutes or 225?**
 
@@ -23,9 +26,6 @@ node demo/challenge.mjs
 **Pause at the first prompt.** Decide what you would change before reading
 on. Type `challenge` to dispute the proposed removal of `+1 day` and follow
 the prompts, or type `stop` to exit without running revision 2.
-
-**Private prototype · Synthetic examples.** No live reviewers, proof of
-reviewer isolation or authorization for physical tests.
 
 ### Replay both reviews
 
