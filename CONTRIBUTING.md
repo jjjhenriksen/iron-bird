@@ -20,6 +20,9 @@
    evidence per issue; close accepted children before parents. Report gaps.
    This does not delegate student merges or confer release authority.
 
+Include the matching [workstream inventory](formal/ledger.md) in the assigned
+scope for new, moved or removed files. Run `node formal/ledger.mjs` before review.
+
 ## The unit of review
 
 One open leaf issue → one independently testable behavior → one revertible

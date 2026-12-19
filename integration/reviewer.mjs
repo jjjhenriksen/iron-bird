@@ -192,3 +192,37 @@ export function checkReviewerInputs(handle, events) {
     throw Error('Reviewer input evidence unconfirmed')
   }
 }
+
+// Independent pin for JSON.stringify(loadTemplates()). Check the same bytes
+// we parse, never a role or a digest supplied by the observed event.
+const catalogPin = '87008ab1dcb2667d49df18b92d42339dbf95340acea5d5d361a5bc43fb0aeb2b'
+
+export function checkSpecialistInputs(handle, events, catalog) {
+  try {
+    const { reviewerId } = launches.get(handle)
+    if (typeof catalog !== 'string' || !catalog.isWellFormed() ||
+        createHash('sha256').update(catalog).digest('hex') !== catalogPin) throw Error()
+    const briefs = JSON.parse(catalog)
+    if (!Object.hasOwn(briefs, reviewerId)) throw Error()
+    const begin = 'BEGIN SPECIALIST BRIEF'
+    const end = 'END SPECIALIST BRIEF'
+    const expected = [begin, briefs[reviewerId], end].join('\n')
+    if (!Array.isArray(events)) throw Error()
+    const inputs = []
+    for (let i = 0; i < events.length; i++) {
+      const event = events[i]
+      const system = Object.getOwnPropertyDescriptor(event, 'systemPrompt')?.value
+      if (typeof system !== 'string' || !system.isWellFormed()) throw Error()
+      const at = system.indexOf(expected)
+      if (at < 0) throw Error()
+      for (const outside of [system.slice(0, at), system.slice(at + expected.length)]) {
+        if (outside.includes(begin) || outside.includes(end) ||
+            Object.values(briefs).some(text => outside.includes(text.trim()))) throw Error()
+      }
+      inputs.push(event)
+    }
+    return checkReviewerInputs(handle, inputs)
+  } catch {
+    throw Error('Specialist input evidence unconfirmed')
+  }
+}

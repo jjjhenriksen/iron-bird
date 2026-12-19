@@ -1,0 +1,31 @@
+{
+  "Require all assigned seals before disclosure and preserve dissent": [
+    "packages/checkride/README.md",
+    "packages/checkride/board.mjs",
+    "packages/checkride/board.test.mjs",
+    "packages/checkride/bridge-challenge.mjs",
+    "packages/checkride/bridge-challenge.test.mjs",
+    "packages/checkride/dispute.test.mjs",
+    "packages/checkride/index.mjs",
+    "packages/checkride/lifecycle.test.mjs",
+    "packages/checkride/receipts.test.mjs",
+    "packages/checkride/references.test.mjs",
+    "packages/checkride/roster.test.mjs",
+    "packages/checkride/smoke.mjs"
+  ],
+  "Reject role aliases that resolve to one principal": [
+    "packages/checkride/duties.mjs",
+    "packages/checkride/duties.test.mjs"
+  ],
+  "Preserve instructor floors and restricted actions": [
+    "packages/checkride/policy.mjs",
+    "packages/checkride/policy.test.mjs"
+  ],
+  "Respect reviewer capacity and release only the matching lease": [
+    "packages/checkride/slots.mjs",
+    "packages/checkride/slots.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/checkride.json"
+  ]
+}

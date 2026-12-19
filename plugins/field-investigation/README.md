@@ -1,4 +1,13 @@
-# Field Investigation
+# Iron Bird Field Investigation
+
+*Make evidence load-bearing.*
+
+Which design was installed when the part failed? Check the serial and time
+before deciding which inspections belong in the follow-up.
+
+Synthetic example · `iron_bird_field_baseline`, `iron_bird_field_cohort`
+
+## Use and limits
 
 From the checkout root, run `node plugins/field-investigation/build.mjs NEW_DIRECTORY`
 on Node 24. Only the resulting directory and the OpenClaw host SDK are needed

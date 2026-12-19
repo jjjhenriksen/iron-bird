@@ -1,4 +1,47 @@
+![Iron Bird. Make evidence load-bearing. The meter reads 182 ms with the retry lead unplugged.](brand-kit/assets/readme-banner.svg)
+
 # Iron Bird coverage and field guide
+
+**What survived the revision?** A record can stay in the history even when
+it stops supporting a decision. Try these two cases before reading the tables.
+
+## Follow one claim across revisions
+
+From the repository root with Node 24, run `node demo/run.mjs` or follow the
+[quickstart](quickstart.md). These are synthetic fixtures, not live sessions.
+The observations below were checked at `350b8d1` on 18 December 2026.
+
+**Flight · CR-001.** Should the reviewer remove the +1 day label?
+Compare the local dates first. They differ even though the UTC dates match.
+Then compare the instants: 405 minutes ignores the offset change. Keep the
+label, overturn the request to remove it and uphold the duration finding.
+Look for `Without runner blocked` before revision 2 shows `225/225 minutes`.
+A code change alone didn't supply that result.
+
+**Inspection · CR-002.** Can the team accept S2 from the S1 report?
+On drawing B, S1 reads 10.04 ± 0.03 mm. Its interval (10.01–10.07 mm)
+extends past 10.05 mm. That's inconclusive, not a rejection. A new interval
+of 10.02–10.04 mm supports acceptance for that dimension on S1 only.
+Look for `Transfer refused` at revision 2. Request a fresh S2 observation
+under drawing C. If S2 passes without one, stop: the example no longer
+demonstrates the scope check.
+
+## Choose the next check
+
+- **What changed?** Use [supplier substitution](../skills/iron-bird-substitution/SKILL.md)
+  to separate retained records from evidence that needs replacing.
+- **Could another explanation fit?** Use [evidence sufficiency](../skills/iron-bird-evidence-sufficiency/SKILL.md)
+  to propose a comparison without inventing its outcome.
+- **Does the order matter?** Use [incident reconstruction](../skills/iron-bird-bridge-incident/SKILL.md)
+  to keep overlapping time windows unresolved.
+- **Would a proof settle it?** Use [formalization triage](../skills/iron-bird-formalization/SKILL.md)
+  to separate a rule about stale evidence from a physical measurement.
+
+## How to read the coverage tables
+
+The tables retain their original snapshots, not a current issue queue or a
+complete plugin inventory. For the checkout in front of you, run
+`node plugins/registry.mjs` from the root. Listing a plugin doesn't activate it.
 
 Baseline snapshot: `d13ddb8`; plugin and bench evidence: `3f3ab95`, 16 December 2026 Pacific. **The two local
 reviews use synthetic inputs. Neither demonstrates independent live sessions.**
