@@ -7,14 +7,14 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
   const snapshot = structuredClone(current)
   const plan = structuredClone(draft)
   const { details: trace } = await risk.execute('trace', snapshot)
-  if (trace.projectId !== mode.projectId || trace.modeId !== mode.id || trace.revision !== mode.revision)
-    throw TypeError('Risk trace target differs from the retained mode.')
   const row = snapshot.records.find(record => record.id === mitigation.id)
   const reachable = trace.paths.some(path => path.chain.some(step =>
     step.kind === 'mitigation' && step.id === mitigation.id &&
     step.text === mitigation.text && step.source === mitigation.source))
   if (!reachable || !isDeepStrictEqual(snapshot.mode, mode) || !isDeepStrictEqual(row, mitigation))
     throw TypeError('Stale or unreachable mitigation; review the Risk snapshot.')
+  if (trace.projectId !== mode.projectId || trace.modeId !== mode.id || trace.revision !== mode.revision)
+    throw TypeError('Risk trace target differs from the retained mode.')
   if (plan.projectId !== trace.projectId || plan.revision !== trace.revision ||
       typeof plan.conditions !== 'string' || !plan.conditions.trim() ||
       !['held', 'cleared'].includes(plan.hold)) throw TypeError('Invalid plan scope or hold')
