@@ -149,6 +149,32 @@ function challenge(api, args) {
   return board.challenge(findingId, actor, reason)
 }
 
+// Project only the fields needed for this check. Never use sessionId as a
+// launch key, or let a callback override the context through object spread.
+function pairedInputs(pairs) {
+  const own = (record, key) => Object.getOwnPropertyDescriptor(record, key)?.value
+  const present = value => typeof value === 'string' && value.trim().length > 0
+  if (!Array.isArray(pairs)) throw Error()
+  const inputs = []
+  let session
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = own(pairs, i)
+    const event = own(pair, 'event')
+    const context = own(pair, 'context')
+    const runId = own(event, 'runId')
+    const sessionId = own(event, 'sessionId')
+    const sessionKey = own(context, 'sessionKey')
+    if (![runId, sessionId, sessionKey].every(present) ||
+        own(context, 'runId') !== runId || own(context, 'sessionId') !== sessionId ||
+        sessionId === sessionKey || (session !== undefined && session !== sessionId) ||
+        ('sessionKey' in event && own(event, 'sessionKey') !== sessionKey)) throw Error()
+    session = sessionId
+    inputs.push({ runId, sessionKey, prompt:own(event, 'prompt'),
+      systemPrompt:own(event, 'systemPrompt'), tools:own(event, 'tools') })
+  }
+  return inputs
+}
+
 // Trusted in-process registration instead of ordinary entry.register.
 // Only the original execute result selects a batch; never read its public fields.
 export function registerSpecialistCoordinator(api) {
@@ -160,27 +186,33 @@ export function registerSpecialistCoordinator(api) {
   register(api, (result, handles) => {
     if (valid()) batches.set(result, handles)
   })
+  function verify(result, observations, project) {
+    try {
+      if (!valid()) throw Error()
+      const handles = batches.get(result)
+      if (!observations || typeof observations !== 'object' || Array.isArray(observations) ||
+          Reflect.ownKeys(observations).length !== handles.size) throw Error()
+      let inputEvents = 0
+      for (const [id, handle] of handles) {
+        const events = Object.getOwnPropertyDescriptor(observations, id)?.value
+        inputEvents += checkSpecialistInputs(handle, project(events), catalog).inputEvents
+      }
+      if (!valid()) throw Error()
+      return { seats: handles.size, inputEvents, listedTools: 0 }
+    } catch {
+      throw Error('Specialist input evidence unconfirmed')
+    }
+  }
   return Object.freeze({
     dispose() {
       clearTimeout(timer)
       dispose()
     },
     verify(result, observations) {
-      try {
-        if (!valid()) throw Error()
-        const handles = batches.get(result)
-        if (!observations || typeof observations !== 'object' || Array.isArray(observations) ||
-            Reflect.ownKeys(observations).length !== handles.size) throw Error()
-        let inputEvents = 0
-        for (const [id, handle] of handles) {
-          const events = Object.getOwnPropertyDescriptor(observations, id)?.value
-          inputEvents += checkSpecialistInputs(handle, events, catalog).inputEvents
-        }
-        if (!valid()) throw Error()
-        return { seats: handles.size, inputEvents, listedTools: 0 }
-      } catch {
-        throw Error('Specialist input evidence unconfirmed')
-      }
+      return verify(result, observations, events => events)
+    },
+    verifyPairs(result, observations) {
+      return verify(result, observations, pairedInputs)
     }
   })
 }

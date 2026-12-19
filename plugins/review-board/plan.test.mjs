@@ -365,3 +365,68 @@ test('only the original complete packaged specialist launch verifies every seat'
   coordinator.dispose()
   reject(result, data)
 })
+
+test('packaged coordinator checks both callback arguments for each specialist input', async t => {
+  const { registerSpecialistCoordinator } = await stage(t)
+  const snapshot = 'synthetic callback input'
+  const common = { projectId:'flight', revision:1, scope:'synthetic',
+    pin:createHash('sha256').update(snapshot).digest('hex') }
+  const required = ['systems', 'safety']
+  const pairs = {}
+  let launch
+  const coordinator = registerSpecialistCoordinator({
+    pluginConfig:{ ...common, required, minimum:2, allowPlanning:true, allowLaunch:true },
+    registerTool(tool) { if (tool.name === 'iron_bird_review_launch') launch = tool },
+    runtime:{ subagent:{ run({ sessionKey, message, extraSystemPrompt }) {
+      const id = required[Object.keys(pairs).length]
+      const runId = 'run-' + id
+      const sessionId = 'session-' + id
+      pairs[id] = [{ event:{ runId, sessionId, prompt:message, systemPrompt:extraSystemPrompt, tools:[] },
+        context:{ runId, sessionId, sessionKey } }]
+      return { sessionKey, runId }
+    } } }
+  })
+  t.after(coordinator.dispose)
+  const result = await launch.execute('fixture', { ...common, schemaVersion:1, id:'pairs', snapshot,
+    reviewers:required.map(id => ({ id, kind:'agent' })) })
+  const [{ event, context }] = pairs.safety
+  const peer = pairs.systems[0]
+  const verify = later => coordinator.verifyPairs(result,
+    { ...pairs, safety:[pairs.safety[0], later] })
+  assert.deepEqual(verify({ event:{ ...event, sessionKey:context.sessionKey }, context }),
+    { seats:2, inputEvents:3, listedTools:0 })
+  const error = { message:'Specialist input evidence unconfirmed' }
+  const reject = pair => assert.throws(() => verify(pair), error)
+  for (const side of ['event', 'context']) {
+    for (const key of ['runId', 'sessionId']) {
+      const pair = structuredClone({ event, context })
+      delete pair[side][key]
+      reject(pair)
+      reject({ event:{ ...event, [key]:' ' }, context:{ ...context, [key]:' ' } })
+    }
+  }
+  reject({ event, context:peer.context })
+  reject({ event:{ ...event, runId:'foreign' }, context:{ ...context, runId:'foreign' } })
+  reject({ event, context:{ ...context, sessionKey:event.sessionId } })
+  reject({ event, context:{ ...context, runId:peer.context.runId } })
+  reject({ event, context:{ ...context, sessionId:peer.context.sessionId } })
+  reject({ event, context:{ ...context, sessionKey:peer.context.sessionKey } })
+  reject({ event:{ ...event, sessionKey:context.sessionKey }, context:{ runId:event.runId, sessionId:event.sessionId } })
+  reject({ event:{ ...event, sessionId:context.sessionKey },
+    context:{ runId:event.runId, sessionId:context.sessionKey } })
+  reject({ event:{ ...event, sessionId:'changed' }, context:{ ...context, sessionId:'changed' } })
+  const { tools, ...withoutTools } = event
+  reject({ event:withoutTools, context })
+  for (const patch of [{ sessionKey:peer.context.sessionKey }, { systemPrompt:peer.event.systemPrompt },
+    { tools:['private'] }, { prompt:peer.event.prompt }]) reject({ event:{ ...event, ...patch }, context })
+  reject(null)
+  reject({ event })
+  assert.throws(() => coordinator.verifyPairs(structuredClone(result), pairs), error)
+  assert.deepEqual(coordinator.verifyPairs(result, pairs), { seats:2, inputEvents:2, listedTools:0 })
+  const expired = performance.now() + 300_001
+  const clock = t.mock.method(performance, 'now', () => expired)
+  assert.throws(() => coordinator.verifyPairs(result, pairs), error)
+  clock.mock.restore()
+  coordinator.dispose()
+  assert.throws(() => coordinator.verifyPairs(result, pairs), error)
+})
