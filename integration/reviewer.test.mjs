@@ -456,3 +456,66 @@ test('each reviewer wait rejects contradictory identity before retry or collecti
   const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
   assert.equal((await reviewerCandidate(handle)).text, visible.text)
 })
+
+import { checkSpecialistInputs } from './reviewer.mjs'
+import { loadTemplates } from '../templates/specialists/kit.mjs'
+
+test('each observed system prompt must carry only the launched specialist brief', async () => {
+  const briefs = loadTemplates()
+  const catalog = JSON.stringify(briefs)
+  const roles = Object.keys(briefs)
+  assert.equal(roles.length, 14)
+  const brief = id => 'BEGIN SPECIALIST BRIEF\n' + briefs[id] + '\nEND SPECIALIST BRIEF'
+  let prompt
+  const launch = reviewerLauncher({ run({ sessionKey, message }) {
+    prompt = message
+    return { sessionKey, runId:'synthetic' }
+  } }, 'reviewer', pin)
+  for (const [i, reviewerId] of roles.entries()) {
+    const handle = await launch({ ...task, reviewerId })
+    const { sessionKey, runId } = handle
+    const own = brief(reviewerId)
+    const peer = roles[(i + 1) % roles.length]
+    const input = { sessionKey, runId, prompt, tools:[], systemPrompt:'host\n' + own + '\ntail' }
+    const counts = { inputEvents:2, listedTools:0 }
+    assert.deepEqual(checkSpecialistInputs(handle, [input, { ...input }], catalog), counts)
+    const reject = (events, source = handle, data = catalog) =>
+      assert.throws(() => checkSpecialistInputs(source, events, data),
+        { message:'Specialist input evidence unconfirmed' })
+    reject([])
+    reject([input], { ...handle })
+    reject([{ ...input, systemPrompt:brief(peer) }], handle,
+      JSON.stringify({ ...briefs, [reviewerId]: briefs[peer] }))
+    const { tools, ...missingTools } = input
+    reject([missingTools])
+    for (const systemPrompt of [undefined, '', brief(peer), own + own, own + brief(peer),
+      brief(peer) + own, own + briefs[peer], own.replace('\n', '\r\n'),
+      own + 'BEGIN SPECIALIST BRIEF\nunknown\nEND SPECIALIST BRIEF']) {
+      reject([input, { ...input, reviewerId:peer, systemPrompt }])
+    }
+    for (const patch of [{ runId:'other' }, { sessionKey:'other' }, { tools:['read'] },
+      { prompt:prompt + own }, { get prompt() { throw Error('private') } }]) {
+      reject([input, Object.defineProperties({ ...input }, Object.getOwnPropertyDescriptors(patch))])
+    }
+    const other = await launch({ ...task, reviewerId:peer })
+    reject([{ ...input, prompt, sessionKey:other.sessionKey }], other)
+  }
+})
+
+test('a matching task containing a brief cannot stand in for system evidence', async () => {
+  const briefs = loadTemplates()
+  const snapshot = 'BEGIN SPECIALIST BRIEF\n' + briefs.systems + '\nEND SPECIALIST BRIEF'
+  const pin = createHash('sha256').update(snapshot).digest('hex')
+  let prompt
+  const launch = reviewerLauncher({ run({ sessionKey, message }) {
+    prompt = message
+    return { sessionKey, runId:'synthetic' }
+  } }, 'systems', pin)
+  for (const reviewerId of ['systems', 'unknown']) {
+    const handle = await launch({ ...task, reviewerId, snapshot, pin })
+    const input = { ...handle, prompt, tools:[], systemPrompt:reviewerId === 'systems' ? 'host' : snapshot }
+    assert.deepEqual(checkReviewerInputs(handle, [input]), { inputEvents:1, listedTools:0 })
+    assert.throws(() => checkSpecialistInputs(handle, [input], JSON.stringify(briefs)),
+      { message:'Specialist input evidence unconfirmed' })
+  }
+})
