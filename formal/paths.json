@@ -956,6 +956,10 @@
     "packages/black-box/derivative.mjs",
     "packages/black-box/derivative.test.mjs"
   ],
+  "Replay a fictional disposition without source identifiers": [
+    "packages/black-box/fictional.mjs",
+    "packages/black-box/fictional.test.mjs"
+  ],
   "Respect reviewer capacity and release only the matching lease": [
     "formal/leases.test.mjs",
     "packages/checkride/slots.mjs",
