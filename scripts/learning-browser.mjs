@@ -108,7 +108,12 @@ async function visit(storageState, history, answer, { unlock = false, expected, 
       assert.equal(await page.locator('label').textContent(),
         'Upper bound ' + (expected ?? ['bore: 10 ± 2 ', 'load: 50 ± 4 ', 'temperature: -7 ± 3 '][count % 3]))
     }
-    console.log('Restored attempts:', count, 'mastered:', mastered, 'credits:', credited)
+    const excluded = prior.summary.excluded.map(({ family, attemptId, reasons }) =>
+      family + ' (' + attemptId + '): ' + reasons.join(', '))
+    assert.deepEqual(excluded, history.flatMap((row, i) => row.credit ? [] :
+      [row.family + ' (' + prior.rows[i].attempt.attemptId + '): ' + row.reasons.join(', ')]))
+    console.log('Restored attempts:', prior.rows.length, 'mastered:', prior.summary.mastered,
+      'credits:', prior.summary.credited.map(row => row.family), 'excluded:', excluded.join('; ') || 'none')
     if (answer === undefined && !pauseAfterHint) return
     if (!count || pauseAfterHint) {
       await button.click()

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExercise } from './rubric.mjs'
@@ -26,6 +28,16 @@ test('repeat A and hinted B do not qualify; fresh C supplies the second link', (
   assert.equal(complete.mastered, true)
   assert.deepEqual(complete.credited.map(row => [row.family, row.evidenceId, row.rubricRevision]),
     [['A', 'result-a1', 1], ['C', 'result-c1', 1]])
+  const guide = readFileSync(new URL('./mastery.md', import.meta.url), 'utf8')
+  const [, input] = guide.match(/node --input-type=module <<'NODE'\n([\s\S]+?)\nNODE\n/)
+  const output = execFileSync(process.execPath, ['--input-type=module'], {
+    cwd: new URL('../', import.meta.url), input, encoding: 'utf8'
+  })
+  assert.deepEqual(output.trim().split(/\r?\n/), [
+    'Before C: locked result-a1',
+    'Guided C: locked result-a1',
+    'Independent C: met result-a1, result-c1'
+  ])
 })
 
 test('an unsuccessful or assisted first exposure cannot be reset by retrying', () => {

@@ -39,7 +39,7 @@ test('reject substituted findings, missing direction, replay and self-verificati
   }
 })
 
-test('archive rejects wrong actors, missing steps and reordering after SQLite reopen', () => {
+function archiveFixture() {
   const { trace, pins, packet, events } = fixture()
   const prefix = events.slice(0, events.findIndex(e => e.id === trace.disposition.id) + 1)
   const base = { schemaVersion:1, projectId:pins.projectId, revision:2 }
@@ -55,6 +55,11 @@ test('archive rejects wrong actors, missing steps and reordering after SQLite re
     const { traces } = replayPacket(archive, join(dir.path, 'history.sqlite'))
     return checkArchivedFlightHandoff(traces.find(t => t.finding.id === 'duration'), pins).status
   }
+  return { check, steps, decision:trace.disposition }
+}
+
+test('archive rejects wrong actors, missing steps and reordering after SQLite reopen', () => {
+  const { check, steps } = archiveFixture()
   assert.equal(check(steps), 'passed')
   for (const i of steps.keys()) {
     const altered = structuredClone(steps)
@@ -63,4 +68,17 @@ test('archive rejects wrong actors, missing steps and reordering after SQLite re
     assert.equal(check(steps.toSpliced(i, 1)), 'blocked')
   }
   assert.equal(check([steps[1], steps[0], steps[2]]), 'blocked')
+})
+
+test('reopened correction requires direction tied to the latest upheld decision', () => {
+  const { check, steps, decision } = archiveFixture()
+  const replacement = { ...decision, id:'replacement' }
+  assert.equal(check([replacement, ...steps]), 'blocked')
+
+  const fresh = structuredClone(steps)
+  fresh[0].payload.record.dispositionId = replacement.id
+  assert.equal(check([replacement, ...fresh]), 'passed')
+
+  const overturned = { ...replacement, payload:{ ...replacement.payload, outcome:'overturned' } }
+  assert.equal(check([overturned, ...fresh]), 'blocked')
 })

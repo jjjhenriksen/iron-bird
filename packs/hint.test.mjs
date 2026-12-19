@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExercise } from './rubric.mjs'
@@ -38,4 +40,15 @@ test('use the pinned criterion, not an unrelated exercise or later rubric', () =
   assert.equal(benchHint(original, work).revision, 1)
   assert.equal(benchHint(course.start('learner', 'new'), work), null)
   assert.equal(benchHint({ ...original, exerciseId: 'flight' }, work), null)
+
+  const guide = readFileSync(new URL('./hint.md', import.meta.url), 'utf8')
+  const [, input] = guide.match(/node --input-type=module <<'NODE'\n([\s\S]+?)\nNODE\n/)
+  const output = execFileSync(process.execPath, ['--input-type=module'], {
+    cwd: new URL('../', import.meta.url), input, encoding: 'utf8'
+  })
+  assert.deepEqual(output.trim().split(/\r?\n/), [
+    'Resumed: revision 1 Which interval applies to your reading once you include measurement uncertainty?',
+    'New: revision 2 no hint',
+    'Updated work: revision 1 no hint'
+  ])
 })
