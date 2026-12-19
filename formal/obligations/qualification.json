@@ -1,0 +1,19 @@
+{
+  "Preserve ordered history and scope across replay and recovery": [
+    "qualification/edit-race.md",
+    "qualification/edit-race.test.mjs",
+    "qualification/restore.md",
+    "qualification/restore.test.mjs"
+  ],
+  "Reject deletion under unresolved holds and prevent cross-tenant evidence access": [
+    "qualification/tenant-switch.md",
+    "qualification/tenant-switch.test.mjs"
+  ],
+  "Respect units, reference values and physical assumptions in calculations": [
+    "qualification/equivalent-units.md",
+    "qualification/equivalent-units.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/qualification.json"
+  ]
+}
