@@ -65,10 +65,11 @@ async function visit(storageState, history, answer, { unlock = false, expected, 
         }
         input.onkeydown = event => {
           if (event.key !== 'Enter' || input.disabled) return
+          const answer = input.value.trim()
+          if (!answer) return
           input.disabled = button.disabled = true
           // All three bounds are small integers. Reject nonzero fractional
           // digits before converting, even when Number would round them away.
-          const answer = input.value.trim()
           const passed = /^[+-]?\d+(?:\.0*)?$/.test(answer) &&
             Number(answer) === reading + uncertainty
           const assisted = localStorage.getItem('hintedAttempt') === id
@@ -114,6 +115,17 @@ async function visit(storageState, history, answer, { unlock = false, expected, 
       assert.match(await page.locator('p').textContent(), /measurement uncertainty/)
     }
     if (pauseAfterHint) return await context.storageState()
+    // Accidental Enter must not consume this chance or erase a pending hint.
+    if (count === 2 && answer === '-4') {
+      const before = await context.storageState()
+      for (const blank of ['', '   ']) {
+        await input.fill(blank)
+        await input.press('Enter')
+        assert.ok(await input.isEditable(), 'blank Enter consumed attempt')
+        assert.ok(await button.isEnabled())
+        assert.deepEqual(await context.storageState(), before)
+      }
+    }
     await input.fill(answer)
     await input.press('Enter')
     assert.equal(await page.locator('output').textContent(), unlock ? 'Unlocked' : 'Locked')
