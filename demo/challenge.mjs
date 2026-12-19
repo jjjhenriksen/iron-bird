@@ -74,9 +74,15 @@ async function challenge(lines, path) {
     if (['challenge', 'disposition', 'dissent'].includes(type))
       console.log('r1', type, payload.outcome ?? '', payload.text)
 
-  if (!await choose('fix duration', 'direct the simulated author to use offsets only for elapsed time')) return record?.save()
+  const decision = report.events.findLast(e =>
+    e.type === 'disposition' && e.payload.findingId === 'duration')
+  if (decision?.payload.outcome !== 'upheld' || decision.revision !== before.contract.revision)
+    throw Error('Expected a current upheld duration finding')
+  const direction = 'fix duration r' + decision.revision + ' ' + decision.id
+  if (!await choose(direction, 'direct the simulated author to correct elapsed time only'))
+    return record?.save()
   const corrected = flightContract(projectId, 2)
-  record?.direct(corrected)
+  record?.direct(corrected, decision.id, decision.revision)
   const [old] = invalidate([before], corrected.dependencies)
   console.log('Direction: fix duration, retain local dates. r1 evidence:', old.status, '| r2: Not run.')
   if (!await choose('rerun', 'check both cases on r2')) return record?.save()
