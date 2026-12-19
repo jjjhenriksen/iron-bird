@@ -1,4 +1,16 @@
-# Compare two synthetic reviewer trials
+# Iron Bird Continuous Improvement
+
+*Make evidence load-bearing.*
+
+Did the new reviewer get more answers right, or just answer fewer questions?
+Compare paired results and count abstentions.
+
+Synthetic example · `iron_bird_compare_trials`
+
+From the repository root on Node.js 24, run
+`node --test plugins/continuous-improvement/trial.test.mjs`. This checks a local fixture, not a live host.
+
+## Use and limits
 
 On Node 24 run `node plugins/continuous-improvement/build.mjs NEW_DIRECTORY`.
 The standalone package registers only `iron_bird_compare_trials`. No database,
