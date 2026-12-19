@@ -10,6 +10,8 @@ export function requirementSource({ synthetic, projectId, rows, draft }) {
   const [{ id, revision }] = rows
   if (!draft || draft.projectId !== projectId || draft.id !== id || draft.revision !== revision)
     throw TypeError('Requirements draft pins differ from the trace')
+  if (![projectId, id].every(value => typeof value === 'string' && value.trim()))
+    throw TypeError('Expected a complete requirement source identity')
   if (!validRevision(revision)) throw TypeError('Expected a requirement revision')
   return JSON.stringify(['requirement/v1', projectId, id, revision])
 }
