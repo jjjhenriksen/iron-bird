@@ -8,7 +8,7 @@ const origin = 'http://localhost'
 const modules = ['/packs/rubric.mjs', '/packs/mastery.mjs', '/packs/hint.mjs']
 
 // Only the test form and synthetic grading inputs are supplied by the harness.
-async function visit(storageState, history, answer, { unlock = false, expected } = {}) {
+async function visit(storageState, history, answer, { unlock = false, expected, pauseAfterHint = false } = {}) {
   const context = await browser.newContext({ storageState, serviceWorkers: 'block' })
   try {
     const page = await context.newPage()
@@ -59,9 +59,8 @@ async function visit(storageState, history, answer, { unlock = false, expected }
         const button = document.querySelector('button')
         const input = document.querySelector('input')
         input.before(family + ': ' + reading + ' ± ' + uncertainty + ' ')
-        let assisted = false
         button.onclick = () => {
-          assisted = true
+          localStorage.setItem('hintedAttempt', id)
           document.querySelector('p').textContent = benchHint(attempt, { reading }).question
         }
         input.onkeydown = event => {
@@ -72,9 +71,11 @@ async function visit(storageState, history, answer, { unlock = false, expected }
           const answer = input.value.trim()
           const passed = /^[+-]?\d+(?:\.0*)?$/.test(answer) &&
             Number(answer) === reading + uncertainty
+          const assisted = localStorage.getItem('hintedAttempt') === id
           rows.push({ attempt, skill, family, unseen, assisted,
             evidenceId: 'result-' + id, status: passed ? 'passed' : 'failed' })
           localStorage.setItem('rows', JSON.stringify(rows))
+          localStorage.removeItem('hintedAttempt')
           document.querySelector('output').textContent = report().mastered ? 'Unlocked' : 'Locked'
         }
       }
@@ -107,11 +108,12 @@ async function visit(storageState, history, answer, { unlock = false, expected }
         'Upper bound ' + (expected ?? ['bore: 10 ± 2 ', 'load: 50 ± 4 ', 'temperature: -7 ± 3 '][count % 3]))
     }
     console.log('Restored attempts:', count, 'mastered:', mastered, 'credits:', credited)
-    if (answer === undefined) return
-    if (!count) {
+    if (answer === undefined && !pauseAfterHint) return
+    if (!count || pauseAfterHint) {
       await button.click()
       assert.match(await page.locator('p').textContent(), /measurement uncertainty/)
     }
+    if (pauseAfterHint) return await context.storageState()
     await input.fill(answer)
     await input.press('Enter')
     assert.equal(await page.locator('output').textContent(), unlock ? 'Unlocked' : 'Locked')
@@ -126,6 +128,11 @@ try {
   const temperature = { family: 'temperature', credit: true }
   const guided = await visit(undefined, [], '12')
   const first = await visit(guided, [bore], '54')
+  // Restore between requesting help and submitting the same attempt.
+  const pending = await visit(first, [bore, load], undefined, { pauseAfterHint: true })
+  const helped = await visit(pending, [bore, load], '-4')
+  await visit(helped, [bore, load, { family: 'temperature', reasons: ['assisted'] }])
+
   const signMiss = await visit(first, [bore, load], '4') // separate counterfactual branch
   const second = await visit(first, [bore, load], '-4', { unlock: true })
   await visit(second, [bore, load, temperature])
