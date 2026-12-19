@@ -1,5 +1,6 @@
 {
   "Keep documented scope and presentation consistent with verified capabilities": [
+    "docs/README.md",
     "docs/architecture/README.md",
     "docs/architecture/map.svg",
     "docs/brand-kit/README-treatment.md",
