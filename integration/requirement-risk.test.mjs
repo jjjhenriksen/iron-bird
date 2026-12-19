@@ -91,3 +91,21 @@ test('a replay cannot turn a source review into a risk decision', async t => {
     assert.equal(reviewRequirementLink(requirements, risk).residualRisk, 'unresolved')
   }
 })
+
+test('source review requires an independent Risk snapshot revision', async t => {
+  const { original, trace, inspect } = await fixture(t)
+  const { revision, ...missing } = await inspect()
+  assert.equal(revision, 9)
+  const revised = await trace(3)
+  for (const requirements of [original, revised]) {
+    assert.throws(() => reviewRequirementLink(requirements, missing), /Risk snapshot revision/)
+    for (const invalid of [null, false, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '   '])
+      assert.throws(() => reviewRequirementLink(requirements, { ...missing, revision: invalid }),
+        /Risk snapshot revision/)
+  }
+  const tagged = { ...missing, revision: '9' }
+  const review = reviewRequirementLink(original, tagged)
+  assert.equal(review.riskRevision, '9')
+  assert.equal(review.link, 'resolved')
+  assert.equal(reviewRequirementLink(revised, tagged).link, 'needs-review')
+})
