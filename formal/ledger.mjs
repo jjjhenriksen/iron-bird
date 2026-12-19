@@ -1,6 +1,28 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
+// Discover only mapping documents, never infer assignments from directory names.
+export function readObligations(paths, read = path =>
+  readFileSync(new URL('../' + path, import.meta.url), 'utf8')) {
+  const groups = Object.create(null)
+  for (const path of paths) {
+    if (!path.startsWith('formal/obligations/')) continue
+    if (!/^formal\/obligations\/[a-z0-9-]+\.json$/.test(path)) {
+      throw Error('Invalid obligation filename: ' + path)
+    }
+    const shard = JSON.parse(read(path))
+    if (!shard || typeof shard !== 'object' || Array.isArray(shard)) {
+      throw Error('Invalid obligation document: ' + path)
+    }
+    for (const [property, files] of Object.entries(shard)) {
+      if (!Array.isArray(files)) throw Error('Invalid obligation in ' + path)
+      // Preserve duplicates so inventory can reject them globally.
+      groups[property] = (groups[property] ?? []).concat(files)
+    }
+  }
+  return groups
+}
+
 export function inventory(paths, groups) {
   const assigned = new Map()
   for (const [property, files] of Object.entries(groups)) {
@@ -20,6 +42,6 @@ export function inventory(paths, groups) {
 if (import.meta.main) {
   const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     { cwd: new URL('../', import.meta.url), encoding: 'utf8' }).split('\0').filter(Boolean)
-  const groups = JSON.parse(readFileSync(new URL('paths.json', import.meta.url), 'utf8'))
+  const groups = readObligations(files)
   console.log(JSON.stringify(inventory(files, groups), null, 2))
 }

@@ -4,6 +4,13 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 
+const args = process.argv.slice(2)
+const check = args.length === 1 && args[0] === '--check'
+if (args.length && !check) {
+  console.error('Usage: node demo/playback.mjs [--check]')
+  process.exit(1)
+}
+
 const recording = JSON.parse(readFileSync(new URL('./recording.json', import.meta.url)))
 assert.equal(recording.schemaVersion, 1)
 // Reproduce and review the capture before changing this pin. Playback needs no Git history.
@@ -15,5 +22,5 @@ assert.equal(output.match(/synthetic fixture; no live sessions/g)?.length, 2)
 assert.doesNotMatch(output, /\x1b|token|secret|password|bearer|private key|github_pat_|gh[pousr]_|\/Users\/|https?:\/\//i)
 for (const line of recording.stdout.trimEnd().split('\n')) {
   console.log(line.trimEnd())
-  if (!process.argv.includes('--check')) await wait(1300)
+  if (!check) await wait(1300)
 }

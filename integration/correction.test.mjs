@@ -1,3 +1,4 @@
+import { replayBuildProvenance } from '../packages/black-box/index.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -64,12 +65,15 @@ function outputs(record) {
   return record.cases.map(({ id, actual }) => ({ id, ...actual }))
 }
 
-function reopen({ archive, pins }) {
+function reopenedTrace({ archive }) {
   using dir = mkdtempDisposableSync(join(tmpdir(), 'correction-'))
   const { exported, traces } = replayPacket(archive, join(dir.path, 'history.sqlite'))
   assert.deepEqual(exported, archive.events)
-  const trace = traces.find(t => t.finding.id === 'duration')
-  return checkArchivedFlightHandoff(trace, pins)
+  return traces.find(t => t.finding.id === 'duration')
+}
+
+function reopen(fixture) {
+  return checkArchivedFlightHandoff(reopenedTrace(fixture), fixture.pins)
 }
 
 test('synthetic directed correction survives SQLite reopen and Proof recheck', () => {
@@ -90,6 +94,7 @@ test('reopened handoff blocks original contract and fails relabeled old measurem
 })
 
 test('changed bytes never launch; relabeled rerun cannot reuse good measurements', () => {
+  checkBuildProvenance()
   let launched = false
   assert.throws(() => measure(Buffer.from(source + ' '), flightContract('flight', 2),
     () => { launched = true }), /Unreviewed fixture/)
@@ -98,3 +103,25 @@ test('changed bytes never launch; relabeled rerun cannot reuse good measurements
   fixture.archive.events.at(-1).payload.record.implementation.sha256 = 'b'.repeat(64)
   assert.equal(reopen(fixture).status, 'blocked')
 })
+
+function checkBuildProvenance() {
+  const fixture = chain()
+  const { pins } = fixture
+  const original = { projectId: pins.projectId, revision: 1, buildId: 'old', sha256: 'b'.repeat(64) }
+  const replay = (input, before = original, after = pins) =>
+    replayBuildProvenance(reopenedTrace(input), before, after)
+  assert.deepEqual(replay(fixture), { mode: 'synthetic', authenticated: false, status: 'evidenced' })
+  assert.equal(replay(fixture, null).status, 'missing')
+  assert.equal(replay(fixture, { ...original, buildId: pins.buildId }).status, 'reused')
+  assert.equal(replay(fixture, { ...original, projectId: 'other' }).status, 'mismatch')
+  assert.equal(replay(fixture, original, { ...pins, sha256: 'c'.repeat(64) }).status, 'mismatch')
+  const missing = structuredClone(fixture)
+  missing.archive.events.splice(-2, 1)
+  assert.equal(replay(missing).status, 'missing')
+  const rows = fixture.archive.events
+  rows.at(-1).payload.record.implementation.sha256 = original.sha256
+  assert.equal(replay(fixture).status, 'mismatch')
+  rows.at(-2).payload.record.implementation.sha256 = original.sha256
+  assert.equal(replay(fixture).status, 'reused')
+  assert.equal(replay(fixture, original, { ...pins, sha256: original.sha256 }).status, 'reused')
+}

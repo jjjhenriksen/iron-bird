@@ -41,8 +41,12 @@ function preview(input) {
   const snapshot = file
     ? fromFile(input.fileJson)
     : normalizeConfiguration('conversation', input.fields)
-  if (snapshot.projectId !== input.projectId || snapshot.id !== input.snapshotId ||
-      snapshot.revision !== input.revision) throw TypeError('Project pin mismatch')
+  const mismatches = []
+  if (snapshot.projectId !== input.projectId) mismatches.push('projectId')
+  if (snapshot.id !== input.snapshotId) mismatches.push('snapshotId')
+  if (snapshot.revision !== input.revision) mismatches.push('revision')
+  if (mismatches.length)
+    throw TypeError('Project pin mismatch: check ' + mismatches.join(', ') + ' against the source.')
   const preset = input.preset === undefined ? 'lifecycle' : input.preset
   if (typeof preset !== 'string' || !Object.hasOwn(presets, preset)) throw TypeError('Unknown preset')
   const { defaults } = composeProject({ previewOnly: true }, presets[preset])

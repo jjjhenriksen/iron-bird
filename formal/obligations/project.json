@@ -1,0 +1,20 @@
+{
+  "Keep documented scope and presentation consistent with verified capabilities": [
+    ".github/ISSUE_TEMPLATE/bug.md",
+    ".github/ISSUE_TEMPLATE/docs-bug.md",
+    ".github/ISSUE_TEMPLATE/feature.md",
+    ".github/pull_request_template.md",
+    ".gitignore",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "CR-001.md",
+    "DESIGN.md",
+    "README.md",
+    "REQUIREMENTS.md",
+    "architecture-proposal.md",
+    "package.json"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/project.json"
+  ]
+}

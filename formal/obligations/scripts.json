@@ -1,0 +1,71 @@
+{
+  "Preserve pins and role boundaries across interface and dispatch transitions": [
+    "scripts/gateway-dispatch.md",
+    "scripts/gateway-dispatch.mjs",
+    "scripts/gateway-dispatch.test.mjs",
+    "scripts/gateway-lifecycle.md",
+    "scripts/gateway-lifecycle.mjs",
+    "scripts/gateway-lifecycle.test.mjs",
+    "scripts/model-input.mjs",
+    "scripts/model-input.test.mjs",
+    "scripts/reviewer-boundaries.mjs",
+    "scripts/reviewer-boundaries.test.mjs",
+    "scripts/separation.md",
+    "scripts/separation.mjs",
+    "scripts/separation.test.mjs"
+  ],
+  "Reject invalid gate inputs without bypassing checks": [
+    "scripts/browser.md",
+    "scripts/browser.mjs",
+    "scripts/browser.test.mjs",
+    "scripts/clean-runner.md",
+    "scripts/clean-runner.mjs",
+    "scripts/coverage.md",
+    "scripts/coverage.mjs",
+    "scripts/coverage.test.mjs",
+    "scripts/fixture.md",
+    "scripts/fixture.mjs",
+    "scripts/fixture.test.mjs",
+    "scripts/gate.mjs",
+    "scripts/gate.test.mjs",
+    "scripts/learning-browser.md",
+    "scripts/learning-browser.mjs",
+    "scripts/profile.md",
+    "scripts/profile.mjs",
+    "scripts/profile.test.mjs",
+    "scripts/regression.mjs",
+    "scripts/regression.test.mjs",
+    "scripts/retries.md",
+    "scripts/retries.mjs",
+    "scripts/retries.test.mjs",
+    "scripts/specimen-fragments.test.mjs",
+    "scripts/style.mjs",
+    "scripts/style.test.mjs",
+    "scripts/trace-plan.json",
+    "scripts/trace-reporter.mjs",
+    "scripts/trace-run.md",
+    "scripts/trace-run.mjs",
+    "scripts/trace-run.test.mjs"
+  ],
+  "Keep evaluation cases separate and report missing outcomes explicitly": [
+    "scripts/score-reference.md",
+    "scripts/score-reference.mjs",
+    "scripts/score-reference.test.mjs"
+  ],
+  "Reject incomplete latency and resource measurements": [
+    "scripts/latency-worker.mjs",
+    "scripts/latency.md",
+    "scripts/latency.mjs",
+    "scripts/latency.test.mjs",
+    "scripts/resources.md",
+    "scripts/resources.mjs",
+    "scripts/resources.test.mjs"
+  ],
+  "Block redistribution of unresolved assets": [
+    "scripts/rights.mjs",
+    "scripts/rights.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/scripts.json"
+  ]
+}
