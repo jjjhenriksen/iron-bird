@@ -18,7 +18,7 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
       return step?.kind === kind && record?.kind === kind &&
         record.projectId === mode.projectId && record.revision === mode.revision &&
         record.text === step.text && record.source === step.source &&
-        (kind === 'mitigation' || record.next.includes(chain[index + 1]?.id))
+        (kind === 'mitigation' || Array.isArray(record.next) && record.next.includes(chain[index + 1]?.id))
     }))
   if (!reachable || !isDeepStrictEqual(snapshot.mode, mode) || !isDeepStrictEqual(row, mitigation))
     throw TypeError('Stale or unreachable mitigation; review the Risk snapshot.')

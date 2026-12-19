@@ -109,6 +109,13 @@ test('synthetic Risk to Test Stand handoff', async t => {
     for (const index of [0, 1, 2]) {
       const current = structuredClone({ mode, records })
       current.records[index].next = []
+      const malformed = structuredClone(current)
+      malformed.records[index].next = 'X' + records[index + 1].id
+      let calls = 0
+      const counted = { execute(...args) { calls++; return stand.execute(...args) } }
+      await assert.rejects(mitigationPlan(replay, counted, retained, malformed, plan),
+        /Stale or unreachable/)
+      assert.equal(calls, 0)
       await assert.rejects(mitigationPlan(replay, forbidden, retained, current, plan),
         /Stale or unreachable/)
     }
