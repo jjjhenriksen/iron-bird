@@ -17,6 +17,12 @@ export function correlate(handle, { reply, event } = {}) {
   return 'matched'
 }
 
+function hasNegativeFlag(reply) {
+  const flags = ['pendingError', 'yielded', 'missingScope', 'retryableTransportError', 'aborted']
+  return flags.some(key => Object.hasOwn(reply, key) &&
+    Object.getOwnPropertyDescriptor(reply, key)?.value !== false)
+}
+
 // The second source must be provisioned by the host, not derived from reply.
 // Return exact bytes to a private board intake; this grants no seal authority.
 export async function collectTerminalEvidence(handle, { wait, observe }) {
@@ -24,12 +30,13 @@ export async function collectTerminalEvidence(handle, { wait, observe }) {
   const { runId, sessionKey } = handle
   if (!id(runId) || !id(sessionKey)) throw Error('Invalid terminal binding')
   const binding = Object.freeze({ runId, sessionKey })
-  const reply = structuredClone(await wait(binding))
+  const source = await wait(binding)
+  // Cloning discards non-enumerable flags and flattens accessors.
+  if (source != null && hasNegativeFlag(source)) throw Error('No visible terminal reply')
+  const reply = structuredClone(source)
   if (reply?.status !== 'ok' || reply.stopReason !== 'stop' ||
       reply.terminalReply?.disposition !== 'visible' || !reply.terminalReply.text?.trim() ||
-      (Object.hasOwn(reply, 'aborted') && reply.aborted !== false) ||
-      reply.error || reply.yielded || reply.pendingError || reply.missingScope ||
-      reply.retryableTransportError || reply.terminalReply.modelRouteChange !== undefined) {
+      reply.error || hasNegativeFlag(reply) || reply.terminalReply.modelRouteChange !== undefined) {
     throw Error('No visible terminal reply')
   }
   const event = structuredClone(await observe(binding))
@@ -85,10 +92,9 @@ function compareImport(launch, prior, receipts) {
       ![expected.promptSha256, expected.briefSha256].every(x => /^[a-f0-9]{64}$/.test(x)))
     return 'digest-mismatch'
   if (delivered.completionId !== audit.completionId) return 'completion-mismatch'
-  const flags = ['pendingError', 'yielded', 'missingScope', 'retryableTransportError', 'aborted']
   if (own(reply, 'status') !== 'ok' || own(reply, 'stopReason') !== 'stop' ||
       own(visible, 'disposition') !== 'visible' || own(reply, 'error') ||
-      flags.some(key => Object.hasOwn(reply, key) && own(reply, key) !== false) ||
+      hasNegativeFlag(reply) ||
       Object.hasOwn(visible, 'modelRouteChange')) return 'nonterminal'
   return correlate(expected, {
     reply: { ...delivered, terminalReply:{ text } }, event: { ...audit, textSha256 }
