@@ -37,7 +37,11 @@ With Node 24, choose a new file in a private directory:
 
     node demo/challenge.mjs --record flight.json
 
-Type `challenge`, then `fix duration`, then `rerun`. Keep the printed SHA256
+Type `challenge`. Inspect the upheld duration finding. To direct the simulated
+author, copy the entire displayed `fix duration r1 <disposition-id>` command
+from this run. A bare command or a prior run’s ID cannot advance the review.
+This binds the choice to the finding, not to a verified identity.
+Type `rerun` separately or `stop`. Keep the printed SHA256
 separately. In a fresh process replace PIN with that value:
 
     node demo/challenge.mjs --reopen flight.json PIN

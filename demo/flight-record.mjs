@@ -34,10 +34,13 @@ export function recordFlight(path, report) {
   }
   let implementation
   return {
-    direct(contract) {
-      const decision = events.find(e => e.type === 'disposition' && e.payload.findingId === 'duration')
+    direct(contract, dispositionId, revision) {
+      const decision = events.findLast(e => e.type === 'disposition' && e.payload.findingId === 'duration')
+      if (!decision || decision.id !== dispositionId || decision.payload.outcome !== 'upheld' ||
+          decision.revision !== revision || contract.revision !== revision + 1)
+        throw Error('Direction does not match the reviewed duration and revision')
       append(directionId, student, 'Correct elapsed time only', {
-        id: directionId, student, projectId, findingId: 'duration', dispositionId: decision.id,
+        id: directionId, student, projectId, findingId: 'duration', dispositionId,
         action: 'correct-duration', revision: 2
       })
       implementation = { ...contract.dependencies[0], sha256 }

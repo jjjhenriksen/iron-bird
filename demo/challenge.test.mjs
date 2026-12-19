@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { once } from 'node:events'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync, spawn } from 'node:child_process'
 
 function play(input, ...args) {
   return execFileSync(process.execPath, ['challenge.mjs', ...args], {
@@ -12,8 +13,8 @@ function play(input, ...args) {
   })
 }
 
-test('challenge preserves dissent and separates the two findings before a directed rerun', () => {
-  const log = play('challenge\nfix duration\nrerun\n')
+test('challenge preserves dissent and separates the two findings before a directed rerun', async () => {
+  const log = await direct(cmd => cmd + '\nrerun\n')
   assert.match(log, /Injected finding: Remove \+1 day.*overturned Keep \+1 day.*dissent .*UTC.*upheld .*405\/225/s)
   assert.match(log, /Direction: fix duration.*r1 evidence: stale.*r2: Not run.*r2 Proof: passed/s)
   assert.match(log, /A 225 minutes .*offset: 1\nB 225 minutes .*offset: 0/)
@@ -27,8 +28,8 @@ test('early commands cannot substitute for challenge or direction', () => {
   }
 })
 
-test('direction alone leaves revision two untested at EOF', () => {
-  const log = play('challenge\nfix duration\n')
+test('direction alone leaves revision two untested at EOF', async () => {
+  const log = await direct(cmd => cmd + '\n')
   assert.match(log, /r1 evidence: stale.*Stopped. r2 rerun: Not run/s)
   assert.doesNotMatch(log, /r2 Proof:|passed/)
 })
@@ -66,9 +67,29 @@ test('stop and EOF cannot turn a requested change into a completed rerun', () =>
 })
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
-const complete = 'challenge\nfix duration\nrerun\n'
-function record(path, input) {
-  const log = play(input, '--record', path)
+async function direct(answer, ...args) {
+  const child = spawn(process.execPath, ['challenge.mjs', ...args], {
+    cwd: import.meta.dirname, timeout: 10000
+  })
+  let log = '', answered = false
+  child.stdout.setEncoding('utf8').on('data', chunk => {
+    log += chunk
+    const prompt = log.match(/Type "(fix duration r1 [a-f0-9-]+)"/)
+    if (prompt && !answered) {
+      answered = true
+      child.stdin.end(answer(prompt[1]))
+    }
+  })
+  child.stdin.write('challenge\n')
+  const [code] = await once(child, 'close')
+  assert.equal(code, 0, log)
+  assert.ok(answered)
+  return log
+}
+
+const complete = cmd => cmd + '\nrerun\n'
+async function record(path, answer) {
+  const log = await direct(answer, '--record', path)
   const bytes = readFileSync(path)
   const pin = digest(bytes)
   assert.ok(log.includes(pin))
@@ -82,17 +103,17 @@ function refused(path, pin) {
   return result.stdout + result.stderr
 }
 
-test('fresh process reopens only the measured challenge history for its pin', () => {
+test('fresh process reopens only the measured challenge history for its pin', async () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), 'flight-record-'))
   const path = join(temp.path, 'flight')
-  const { log, pin, packet } = record(path, complete)
+  const { log, pin, packet } = await record(path, complete)
   const reopened = play('', '--reopen', path, pin)
   assert.match(reopened, /Reopened handoff: passed/)
   assert.deepEqual(reopened.match(/^[AB] .+$/gm), log.match(/^[AB] .+$/gm))
   assert.match(reopened, /A 225 minutes .*offset: 1\nB 225 minutes .*offset: 0/)
   assert.ok(packet.events.some(e => e.type === 'dissent'))
   const other = join(temp.path, 'other')
-  record(other, complete)
+  await record(other, complete)
   assert.match(refused(other, pin), /pin mismatch/)
   // Supply a fresh digest to exercise semantics beyond the outer byte check.
   for (const [change, expected] of [
@@ -108,12 +129,29 @@ test('fresh process reopens only the measured challenge history for its pin', ()
   }
 })
 
-test('stopping before direction or rerun leaves a non-passing archive', () => {
+test('stopping before direction or rerun leaves a non-passing archive', async () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), 'flight-stop-'))
-  for (const [name, input] of [['choice', 'challenge\nstop\n'], ['run', 'challenge\nfix duration\nstop\n']]) {
+  for (const [name, input] of [['choice', () => 'stop\n'], ['run', cmd => cmd + '\nstop\n']]) {
     const path = join(temp.path, name)
-    const { log, pin } = record(path, input)
+    const { log, pin } = await record(path, input)
     assert.match(log, /Stopped.*Not run/)
     assert.match(refused(path, pin), /handoff: blocked/)
+  }
+})
+
+test('missing, bare, stale and substituted directions cannot create a build', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'flight-direction-'))
+  let previous
+  await direct(cmd => { previous = cmd; return 'stop\n' })
+  for (const [name, answer] of [
+    ['missing', () => ''], ['bare', () => 'fix duration'],
+    ['revision', cmd => cmd.replace('r1', 'r2')],
+    ['label', cmd => cmd.replace('duration', 'label')],
+    ['other-run', () => previous]
+  ]) {
+    const { log, packet } = await record(join(temp.path, name), cmd =>
+      name === 'missing' ? '' : answer(cmd) + '\nrerun\n')
+    assert.doesNotMatch(log, /Direction:|r2 Proof:|passed/)
+    assert.ok(packet.events.every(event => event.revision === 1))
   }
 })
