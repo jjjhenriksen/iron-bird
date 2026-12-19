@@ -1,7 +1,7 @@
 @font-face{font-family:Concrete;src:url(cmunorm.otf);font-display:swap}
 @font-face{font-family:Concrete;src:url(cmunobx.otf);font-weight:700;font-display:swap}
 *{box-sizing:border-box}
-body{margin:0;background:#fff7df;color:#173640;font:18px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+body{margin:0;background:#fff7df;color:#173640;font:18px/1.5 Concrete,serif;overflow-wrap:anywhere}
 a{color:inherit;text-underline-offset:5px}
 :focus-visible{outline:4px solid #fff;box-shadow:0 0 0 8px #00669c;outline-offset:0}
 .skip{position:absolute;top:-100px;background:white;padding:12px;z-index:3}.skip:focus{top:8px}
@@ -16,7 +16,7 @@ h1,h2,blockquote,.intro strong,summary,#reading b{font-family:Concrete,Georgia,s
 h1{font-size:7.3vw;margin:.22em 0 .12em;letter-spacing:-.05em}
 .intro strong{font-size:2.2vw;color:#ffda84;font-weight:400}
 .intro p{max-width:39ch;margin:1.5em 0}
-.go,button{display:inline-block;background:#ffcf66;color:#172e35;padding:14px 20px;text-decoration:none;font:bold 1rem system-ui;border:2px solid #173640;box-shadow:0 4px #0a232c;cursor:pointer}
+.go,button{display:inline-block;background:#ffcf66;color:#172e35;padding:14px 20px;text-decoration:none;font:bold 1rem Concrete,serif;border:2px solid #173640;box-shadow:0 4px #0a232c;cursor:pointer}
 .go:hover,button:hover{background:#ffeaad}
 .scene{position:relative;background:url(hangar.png) center/cover;min-height:40vw}
 .scene img{position:absolute;bottom:2%;width:35%;left:1%;filter:drop-shadow(1px 5px 2px #17293255)}
