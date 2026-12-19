@@ -127,3 +127,43 @@ export function openBlackBox({ path, provider = sqliteProvider(path) } = {}) {
   }
 }
 export { eligibleForPromotion } from './promotion.mjs'
+
+// Compare the synthetic flight correction tail with separately supplied pins.
+// This checks build provenance only, not outputs, authorization or real identities.
+export function replayBuildProvenance(trace, original, pins) {
+  const result = status => ({ mode: 'synthetic', authenticated: false, status })
+  const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
+  const id = value => string(value) && value === value.trim()
+  const rows = trace?.events
+  if (!Array.isArray(rows) || !id(original?.buildId) || !digest(original.sha256) ||
+      !digest(pins?.sha256) || ![pins.projectId, pins.directionId, pins.buildId,
+        pins.runId, pins.implementer, pins.runner].every(id)) return result('missing')
+
+  const { projectId, directionId, buildId, runId, implementer, runner, sha256 } = pins
+  const finding = trace.finding
+  if (original.projectId !== projectId || original.revision !== 1 ||
+      finding?.projectId !== projectId || finding.revision !== 1 ||
+      finding.type !== 'finding' || finding.id !== 'duration' ||
+      new Set([directionId, buildId, runId]).size !== 3 || implementer === runner)
+    return result('mismatch')
+
+  const build = rows.at(-2)
+  const run = rows.at(-1)
+  if (!rows.some(row => row?.id === buildId) || !rows.some(row => row?.id === runId) ||
+      !build?.payload?.record?.implementation?.sha256 || !run?.payload?.record?.implementation?.sha256)
+    return result('missing')
+  const matches = (row, key, actor) => row.type === 'evidence' && row.id === key &&
+    row.actor === actor && row.projectId === projectId && row.revision === 2 &&
+    row.payload.findingId === finding.id
+  const b = build.payload.record
+  const r = run.payload.record
+  if (!matches(build, buildId, implementer) || !matches(run, runId, runner) ||
+      b.projectId !== projectId || b.directionId !== directionId || b.runId !== buildId ||
+      b.implementer !== implementer || r.buildId !== buildId || r.runId !== runId ||
+      r.runner !== runner || !isDeepStrictEqual(b.implementation, r.implementation) ||
+      b.implementation.id !== 'flight-implementation' || b.implementation.revision !== 2 ||
+      !digest(b.implementation.sha256)) return result('mismatch')
+  if (original.buildId === buildId || original.sha256 === b.implementation.sha256)
+    return result('reused')
+  return result(b.implementation.sha256 === sha256 ? 'evidenced' : 'mismatch')
+}

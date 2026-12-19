@@ -68,3 +68,91 @@ test('a revised or unrelated requirement cannot advance the saved Risk source', 
     assert.equal(review.residualRisk, 'unresolved')
   }
 })
+
+test('a replayed row cannot bind a different draft to a saved mode', async t => {
+  const { original, trace, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const args of [[3], ['2'], [2, 'S'], [2, 'R', 'other']]) {
+    const mixed = { ...original, draft: (await trace(...args)).draft }
+    assert.throws(() => reviewRequirementLink(mixed, risk), /draft pins/)
+    assert.throws(() => requirementSource(mixed), /draft pins/)
+  }
+  assert.equal(reviewRequirementLink(original, risk).link, 'resolved')
+})
+
+test('a replay cannot turn a source review into a risk decision', async t => {
+  const { original, trace, inspect } = await fixture(t)
+  const risk = await inspect()
+  const { residualRisk, ...missing } = risk
+  assert.equal(residualRisk, 'unresolved')
+  for (const requirements of [original, await trace(3)]) {
+    for (const replay of [missing, { ...risk, residualRisk: 'accepted' }, { ...risk, residualRisk: true }])
+      assert.throws(() => reviewRequirementLink(requirements, replay), /residual risk/)
+    assert.equal(reviewRequirementLink(requirements, risk).residualRisk, 'unresolved')
+  }
+})
+
+test('source review requires an independent Risk snapshot revision', async t => {
+  const { original, trace, inspect } = await fixture(t)
+  const { revision, ...missing } = await inspect()
+  assert.equal(revision, 9)
+  const revised = await trace(3)
+  for (const requirements of [original, revised]) {
+    assert.throws(() => reviewRequirementLink(requirements, missing), /Risk snapshot revision/)
+    for (const invalid of [null, false, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '   '])
+      assert.throws(() => reviewRequirementLink(requirements, { ...missing, revision: invalid }),
+        /Risk snapshot revision/)
+  }
+  const tagged = { ...missing, revision: '9' }
+  const review = reviewRequirementLink(original, tagged)
+  assert.equal(review.riskRevision, '9')
+  assert.equal(review.link, 'resolved')
+  assert.equal(reviewRequirementLink(revised, tagged).link, 'needs-review')
+})
+
+test('matching omissions or invalid revisions cannot create a requirement source', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const revision of [undefined, null, false, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '   ']) {
+    const replay = structuredClone(original)
+    for (const pin of [replay.draft, replay.rows[0]]) {
+      if (revision === undefined) delete pin.revision
+      else pin.revision = revision
+    }
+    assert.throws(() => requirementSource(replay), /requirement revision/)
+    assert.throws(() => reviewRequirementLink(replay, risk), /requirement revision/)
+  }
+})
+
+test('matching invalid identities cannot identify a requirement source', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const key of ['projectId', 'id']) {
+    for (const value of [undefined, null, 42, false, '', '   ']) {
+      const replay = structuredClone(original)
+      for (const pin of [replay.draft, key === 'id' ? replay.rows[0] : replay]) {
+        if (value === undefined) delete pin[key]
+        else pin[key] = value
+      }
+      assert.throws(() => requirementSource(replay), /source identity/)
+      assert.throws(() => reviewRequirementLink(replay, risk), /source identity/)
+    }
+  }
+})
+
+test('matching invalid mode IDs cannot resolve a requirement link', async t => {
+  const { original, inspect } = await fixture(t)
+  const risk = await inspect()
+  for (const id of [undefined, null, false, 42, '', '   ']) {
+    const replay = structuredClone(risk)
+    if (id === undefined) {
+      delete replay.modeId
+      delete replay.paths[0].chain[0].id
+    } else {
+      replay.modeId = id
+      replay.paths[0].chain[0].id = id
+    }
+    assert.throws(() => reviewRequirementLink(original, replay), /Risk mode ID/)
+  }
+  assert.equal(reviewRequirementLink(original, risk).link, 'resolved')
+})
