@@ -5,6 +5,13 @@ playwright-core (tested with 1.60.0) and sandboxed Chrome, run
 `node scripts/learning-browser.mjs`. No downloads or student data.
 Missing prerequisites block this optional check; failure is not a pass.
 
+Read each restored snapshot separately. After three attempts with only load
+credited, compare `temperature (temperature): assisted` with
+`temperature (temperature): not passed`. The first answer was guided;
+the second was wrong. Both leave mastery locked. Parentheses identify the
+attempt, so a later retry such as `temperature-3` is distinct from the
+first exposure. A correct retry marked `previously seen` is practice.
+
 The successful branch restores counts 0, 1, 2, 2, 3. At mastery the form
 shows Unlocked without another question or hint button.
 The guided bore answer uses a hint and rubric revision 1. The load and
