@@ -366,12 +366,11 @@ test('only the original complete packaged specialist launch verifies every seat'
   reject(result, data)
 })
 
-test('packaged coordinator checks both callback arguments for each specialist input', async t => {
+async function pairedLaunch(t, required) {
   const { registerSpecialistCoordinator } = await stage(t)
   const snapshot = 'synthetic callback input'
   const common = { projectId:'flight', revision:1, scope:'synthetic',
     pin:createHash('sha256').update(snapshot).digest('hex') }
-  const required = ['systems', 'safety']
   const pairs = {}
   let launch
   const coordinator = registerSpecialistCoordinator({
@@ -389,6 +388,11 @@ test('packaged coordinator checks both callback arguments for each specialist in
   t.after(coordinator.dispose)
   const result = await launch.execute('fixture', { ...common, schemaVersion:1, id:'pairs', snapshot,
     reviewers:required.map(id => ({ id, kind:'agent' })) })
+  return { coordinator, result, pairs }
+}
+
+test('packaged coordinator checks both callback arguments for each specialist input', async t => {
+  const { coordinator, result, pairs } = await pairedLaunch(t, ['systems', 'safety'])
   const [{ event, context }] = pairs.safety
   const peer = pairs.systems[0]
   const verify = later => coordinator.verifyPairs(result,
@@ -430,3 +434,22 @@ test('packaged coordinator checks both callback arguments for each specialist in
   coordinator.dispose()
   assert.throws(() => coordinator.verifyPairs(result, pairs), error)
 })
+
+for (const roster of [['systems', 'safety'], ['safety', 'systems']]) {
+  test('reject a shared session with ' + roster[0] + ' first', async t => {
+    const { coordinator, result, pairs } = await pairedLaunch(t, roster)
+    const [first, second] = roster
+    pairs[first].push(structuredClone(pairs[first][0]))
+    const counts = { seats:2, inputEvents:3, listedTools:0 }
+    assert.deepEqual(coordinator.verifyPairs(result, pairs), counts)
+    const shared = structuredClone(pairs)
+    const { event, context } = shared[second][0]
+    const other = shared[first][0].context
+    assert.notEqual(context.sessionKey, other.sessionKey)
+    assert.notEqual(event.runId, other.runId)
+    event.sessionId = context.sessionId = other.sessionId
+    assert.throws(() => coordinator.verifyPairs(result, shared),
+      { message:'Specialist input evidence unconfirmed' })
+    assert.deepEqual(coordinator.verifyPairs(result, pairs), counts)
+  })
+}
