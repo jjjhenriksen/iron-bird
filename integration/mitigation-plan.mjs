@@ -15,6 +15,8 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
     throw TypeError('Stale or unreachable mitigation; review the Risk snapshot.')
   if (trace.projectId !== mode.projectId || trace.modeId !== mode.id || trace.revision !== mode.revision)
     throw TypeError('Risk trace target differs from the retained mode.')
+  const { residualRisk } = trace
+  if (residualRisk !== 'unresolved') throw TypeError('Expected unresolved residual risk')
   if (plan.projectId !== trace.projectId || plan.revision !== trace.revision ||
       typeof plan.conditions !== 'string' || !plan.conditions.trim() ||
       !['held', 'cleared'].includes(plan.hold)) throw TypeError('Invalid plan scope or hold')
@@ -26,8 +28,8 @@ export async function mitigationPlan(risk, stand, retained, current, draft) {
   const criterion = { projectId: trace.projectId, revision: trace.revision, modeId: trace.modeId,
     mitigationId: row.id, verify: row.text, source: row.source }
   plan.conditions += '\n' + marker + ' ' + JSON.stringify(criterion)
-  const result = await stand.execute('plan', { plan })
+  const result = await stand.execute('plan', { plan: structuredClone(plan) })
   if (result.details.status !== 'not-run' || !isDeepStrictEqual(result.details.plan, plan))
     throw TypeError('Expected the pinned plan only')
-  return { ...result, details: { ...result.details, criterion, residualRisk: trace.residualRisk } }
+  return { ...result, details: { ...result.details, criterion, residualRisk } }
 }
