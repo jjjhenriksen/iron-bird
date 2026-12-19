@@ -1,4 +1,16 @@
-# Standards Watch
+# Iron Bird Standards Watch
+
+*Make evidence load-bearing.*
+
+Clause 2 changed. Does a decision citing clause 20 need review? Match the
+exact citation before reopening anything.
+
+Synthetic example · `iron_bird_watch_standards`
+
+From the repository root on Node.js 24, run
+`node --test plugins/standards-watch/watch.test.mjs`. This checks a local fixture, not a live host.
+
+## Use and limits
 
 Build with `node plugins/standards-watch/build.mjs NEW_DIRECTORY`. The standalone
 OpenClaw entry declares only `iron_bird_watch_standards`. No registry change.

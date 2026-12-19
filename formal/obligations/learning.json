@@ -1,0 +1,39 @@
+{
+  "Preserve instructor floors and restricted actions": [
+    "packs/hint.md",
+    "packs/hint.mjs",
+    "packs/hint.test.mjs",
+    "packs/mastery.md",
+    "packs/mastery.mjs",
+    "packs/mastery.test.mjs",
+    "packs/progression.md",
+    "packs/progression.mjs",
+    "packs/progression.test.mjs",
+    "packs/rubric.md",
+    "packs/rubric.mjs",
+    "packs/rubric.test.mjs"
+  ],
+  "Treat external discipline data as non-executable scoped criteria": [
+    "packs/README.md",
+    "packs/bench.json",
+    "packs/exercise.mjs",
+    "packs/external.json",
+    "packs/index.mjs",
+    "packs/packs.test.mjs",
+    "packs/scope.test.mjs",
+    "packs/sdk.mjs",
+    "packs/sdk.test.mjs",
+    "packs/software.json"
+  ],
+  "Limit conclusions to the supplied orientation, trace or duty cycle": [
+    "packs/coupon.mjs",
+    "packs/coupon.test.mjs",
+    "packs/interruption.mjs",
+    "packs/interruption.test.mjs",
+    "packs/thermal.mjs",
+    "packs/thermal.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/learning.json"
+  ]
+}

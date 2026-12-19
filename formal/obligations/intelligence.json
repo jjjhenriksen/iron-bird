@@ -1,0 +1,41 @@
+{
+  "Require all assigned seals before disclosure and preserve dissent": [
+    "intelligence/triage.md",
+    "intelligence/triage.mjs",
+    "intelligence/triage.test.mjs"
+  ],
+  "Keep evaluation cases separate and report missing outcomes explicitly": [
+    "intelligence/calibration.md",
+    "intelligence/calibration.mjs",
+    "intelligence/calibration.test.mjs",
+    "intelligence/dataset-manifest.md",
+    "intelligence/dataset-manifest.mjs",
+    "intelligence/dataset-manifest.test.mjs",
+    "intelligence/drift.md",
+    "intelligence/drift.mjs",
+    "intelligence/drift.test.mjs",
+    "intelligence/paired-disagreement.md",
+    "intelligence/paired-disagreement.mjs",
+    "intelligence/paired-disagreement.test.mjs",
+    "intelligence/repeatability.md",
+    "intelligence/repeatability.mjs",
+    "intelligence/repeatability.test.mjs"
+  ],
+  "Require scoped evidence before role selection or promotion and preserve rollback": [
+    "intelligence/profile.md",
+    "intelligence/profile.mjs",
+    "intelligence/profile.test.mjs",
+    "intelligence/promotion.md",
+    "intelligence/promotion.mjs",
+    "intelligence/promotion.test.mjs",
+    "intelligence/rollback.md",
+    "intelligence/rollback.mjs",
+    "intelligence/rollback.test.mjs",
+    "intelligence/routing.md",
+    "intelligence/routing.mjs",
+    "intelligence/routing.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/intelligence.json"
+  ]
+}

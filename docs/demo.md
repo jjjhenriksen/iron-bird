@@ -50,6 +50,22 @@ invalid isolation evidence prevents collective reveal. The synthetic test
 checks authentication and receipt validation, not whether a live host
 actually denied peer access. That requires independent host audit evidence.
 
+## Check the exact terminal reply (current source)
+
+From the repository root on Node 24, run
+`node --test integration/terminal-evidence.test.mjs`. Expect three passing
+tests. Both the reply and the observation are simulated.
+
+- The collector returns the original text when the run, session, completion
+  and SHA-256 digest of the UTF-8 reply match.
+- Removing the trailing space and line break changes the digest. The
+  collector rejects that reply, even though the words look the same.
+- An invalid run ID or session key stops the check before either source
+  is called.
+
+This checks agreement between two inputs. It does not authenticate the
+observer or prove that a live Gateway delivered a reply to anyone.
+
 ## Compare a reported pass with Proof (before switching revisions)
 
 On Node 24, from the root of the private checkout containing this command,

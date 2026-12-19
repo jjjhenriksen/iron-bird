@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "software",
+  "agentId": "demo-software",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "One ID after a timeout produces two distinct committed entries under a single-write guarantee."
+}

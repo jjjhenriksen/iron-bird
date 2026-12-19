@@ -26,3 +26,15 @@ test('current synthetic CLI matches the reviewed recording', () => {
   assert.equal(run.stdout.trimEnd().split('\n').length, 25)
   assert.match(run.stdout, /Observation scope mismatch: revision, specimenId, designRevision, asBuilt/)
 })
+
+test('playback rejects unsupported arguments before loading a capture', () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), 'playback-'))
+  copyFileSync(new URL('./playback.mjs', import.meta.url), join(dir.path, 'playback.mjs'))
+  // No recording or runner: argument errors must take precedence.
+  for (const args of [['--check', 'absent.json'], ['--check', '--check'], ['--unknown'], ['file', '--check']]) {
+    const run = spawnSync(process.execPath, ['playback.mjs', ...args], { cwd: dir.path, encoding: 'utf8' })
+    assert.equal(run.status, 1)
+    assert.equal(run.stdout, '')
+    assert.equal(run.stderr.trim(), 'Usage: node demo/playback.mjs [--check]')
+  }
+})

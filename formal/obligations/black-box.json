@@ -1,0 +1,48 @@
+{
+  "Preserve ordered history and scope across replay and recovery": [
+    "packages/black-box/README.md",
+    "packages/black-box/bridge-history.mjs",
+    "packages/black-box/bridge-history.test.mjs",
+    "packages/black-box/forced-interruption.md",
+    "packages/black-box/forced-interruption.test.mjs",
+    "packages/black-box/index.mjs",
+    "packages/black-box/prefix.test.mjs",
+    "packages/black-box/providers.mjs",
+    "packages/black-box/recovery.test.mjs",
+    "packages/black-box/review.test.mjs",
+    "packages/black-box/smoke.mjs",
+    "packages/black-box/split.test.mjs",
+    "packages/black-box/storage.test.mjs",
+    "packages/black-box/trade.mjs",
+    "packages/black-box/trade.test.mjs"
+  ],
+  "Bind signatures to candidate, evidence and principal": [
+    "packages/black-box/evidence.mjs",
+    "packages/black-box/evidence.test.mjs"
+  ],
+  "Never promote changes to protected policy": [
+    "packages/black-box/critical.mjs",
+    "packages/black-box/critical.test.mjs",
+    "packages/black-box/promotion.mjs",
+    "packages/black-box/promotion.test.mjs"
+  ],
+  "Keep evaluation cases separate and report missing outcomes explicitly": [
+    "packages/black-box/accuracy.mjs",
+    "packages/black-box/accuracy.test.mjs",
+    "packages/black-box/overlap.mjs",
+    "packages/black-box/overlap.test.mjs",
+    "packages/black-box/paired.mjs",
+    "packages/black-box/paired.test.mjs"
+  ],
+  "Export only audience-approved rationales": [
+    "packages/black-box/derivative.mjs",
+    "packages/black-box/derivative.test.mjs"
+  ],
+  "Replay a fictional disposition without source identifiers": [
+    "packages/black-box/fictional.mjs",
+    "packages/black-box/fictional.test.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/black-box.json"
+  ]
+}
