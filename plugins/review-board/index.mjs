@@ -151,7 +151,7 @@ function challenge(api, args) {
 
 // Project only the fields needed for this check. Never use sessionId as a
 // launch key, or let a callback override the context through object spread.
-function pairedInputs(pairs) {
+function pairedInputs(pairs, sessions) {
   const own = (record, key) => Object.getOwnPropertyDescriptor(record, key)?.value
   const present = value => typeof value === 'string' && value.trim().length > 0
   if (!Array.isArray(pairs)) throw Error()
@@ -172,6 +172,8 @@ function pairedInputs(pairs) {
     inputs.push({ runId, sessionKey, prompt:own(event, 'prompt'),
       systemPrompt:own(event, 'systemPrompt'), tools:own(event, 'tools') })
   }
+  if (session === undefined || sessions.has(session)) throw Error()
+  sessions.add(session)
   return inputs
 }
 
@@ -212,7 +214,8 @@ export function registerSpecialistCoordinator(api) {
       return verify(result, observations, events => events)
     },
     verifyPairs(result, observations) {
-      return verify(result, observations, pairedInputs)
+      const sessions = new Set()
+      return verify(result, observations, pairs => pairedInputs(pairs, sessions))
     }
   })
 }
