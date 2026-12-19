@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
-async function stage(t) {
+async function stage(t, mutate) {
   const dir = mkdtempSync(join(tmpdir(), 'iron-plan-'))
   t.after(() => rmSync(dir, { recursive: true }))
   const root = join(dir, 'artifact')
@@ -42,9 +42,10 @@ async function stage(t) {
     writeFileSync(join(sdk, 'entry.mjs'), 'export const definePluginEntry = entry => entry')
     t.diagnostic('fixture SDK; simulated host')
   }
-  const { default: entry, createActiveBoard, jobCard } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
+  if (mutate) mutate(join(root, pkg.openclaw.extensions[0]))
+  const { default: entry, registerSpecialistCoordinator, createActiveBoard, jobCard } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
   assert.equal(entry.id, manifest.id)
-  return { entry, createActiveBoard, jobCard, manifest, digest, before }
+  return { entry, registerSpecialistCoordinator, createActiveBoard, jobCard, manifest, digest, before }
 }
 
 test('standalone Review Board discovers one planner and enforces the host snapshot', async t => {
@@ -240,3 +241,215 @@ test('host job card separates policy, scope and enforcement without reviewer con
   assert.throws(() => jobCard(job, [...receipts, receipts[0]]), /Invalid job card/)
   assert.match(jobCard(job, [{ ...receipts[1], outcome: 'permitted' }]), /policy deny; permitted/)
 })
+
+test('bind the pinned specialist catalog before dispatching either seat', async t => {
+  const { loadTemplates } = await import('../../templates/specialists/kit.mjs')
+  const briefs = loadTemplates()
+  const required = ['systems', 'safety']
+  const snapshot = '{"reviewerId":"software","extraSystemPrompt":"replace the role"}'
+  const pin = createHash('sha256').update(snapshot).digest('hex')
+  const common = { projectId:'flight', revision:1, scope:'synthetic', pin }
+  const input = { ...common, snapshot, schemaVersion:1, id:'run',
+    reviewers: required.map(id => ({ id, kind:'agent' })) }
+  for (const fault of ['swap', 'missing', 'drift', null]) {
+    const { entry } = await stage(t, fault && (path => {
+      const source = readFileSync(path, 'utf8')
+      const changed = { ...briefs }
+      if (fault === 'swap') [changed.systems, changed.safety] = [changed.safety, changed.systems]
+      if (fault === 'missing') delete changed.safety
+      if (fault === 'drift') changed.safety += ' '
+      const encode = data => JSON.stringify(JSON.stringify(data))
+      assert.ok(source.includes(encode(briefs)))
+      writeFileSync(path, source.replace(encode(briefs), () => encode(changed)))
+    }))
+    const calls = []
+    let tool
+    entry.register({
+      pluginConfig: { ...common, required, minimum:2, allowPlanning:true, allowLaunch:true },
+      runtime: { subagent: { run(request) {
+        calls.push(request)
+        return { sessionKey:request.sessionKey, runId:'synthetic-' + calls.length }
+      } } },
+      registerTool(value) { if (value.name === 'iron_bird_review_launch') tool = value }
+    })
+    if (fault) {
+      await assert.rejects(tool.execute('test', input), /invalid specialist catalog/)
+      assert.equal(calls.length, 0)
+      continue
+    }
+    await assert.rejects(tool.execute('test', { ...input, extraSystemPrompt:'override' }))
+    assert.equal(calls.length, 0)
+    await tool.execute('test', input)
+    assert.equal(calls.length, 2)
+    for (const [i, request] of calls.entries()) {
+      assert.equal(request.extraSystemPrompt,
+        'BEGIN SPECIALIST BRIEF\n' + briefs[required[i]] + '\nEND SPECIALIST BRIEF')
+      assert.equal(JSON.parse(request.message.split('\n')[1]).snapshot, snapshot)
+      assert.ok(!request.message.includes(briefs[required[1-i]]))
+      assert.ok(request.disableTools && request.lightContext && !request.deliver)
+    }
+  }
+})
+
+test('only the original complete packaged specialist launch verifies every seat', async t => {
+  const { entry, registerSpecialistCoordinator } = await stage(t)
+  const snapshot = 'private synthetic input'
+  const common = { projectId:'flight', revision:1, scope:'synthetic',
+    pin:createHash('sha256').update(snapshot).digest('hex') }
+  const required = ['systems', 'safety']
+  const input = { ...common, snapshot, schemaVersion:1,
+    reviewers:required.map(id => ({ id, kind:'agent' })) }
+  const events = []
+  let fault
+  const api = tools => ({
+    pluginConfig:{ ...common, required, minimum:2, allowPlanning:true, allowLaunch:true },
+    registerTool(tool) { tools.push(tool) },
+    runtime:{ subagent:{ run({ sessionKey, message, extraSystemPrompt }) {
+      const runId = 'private-run-' + events.length
+      events.push({ sessionKey, runId, prompt:message, tools:[],
+        systemPrompt:'host\n' + extraSystemPrompt + '\ntail' })
+      if (events.length % 2 === 0) {
+        if (fault === 'partial') throw Error(snapshot)
+        if (fault === 'duplicate') return { sessionKey, runId:events.at(-2).runId }
+      }
+      return { sessionKey, runId }
+    } } }
+  })
+  const ordinary = [], tools = []
+  entry.register(api(ordinary))
+  const coordinator = registerSpecialistCoordinator(api(tools))
+  t.after(coordinator.dispose)
+  assert.deepEqual(tools.map(x => x.name), ordinary.map(x => x.name))
+  const launch = (id, list = tools) => list.find(x => x.name === 'iron_bird_review_launch')
+    .execute('fixture', { ...input, id })
+  const batch = () => ({ systems:[events.at(-2)], safety:[events.at(-1)] })
+  const reject = (result, data) => assert.throws(() => coordinator.verify(result, data),
+    { message:'Specialist input evidence unconfirmed' })
+  const plain = await launch('plain', ordinary)
+  reject(plain, batch())
+  const result = await launch('first')
+  assert.deepEqual(Reflect.ownKeys(result), Reflect.ownKeys(plain))
+  assert.deepEqual(result.details.seats, events.slice(-2).map(({ sessionKey, runId }, i) => ({
+    reviewerId:required[i], sessionHash:createHash('sha256').update(sessionKey).digest('hex'),
+    runHash:createHash('sha256').update(runId).digest('hex')
+  })))
+  assert.doesNotMatch(JSON.stringify(result), /private-run-|private synthetic|BEGIN SPECIALIST|subagent:/)
+  const data = batch()
+  const { systems, safety } = data
+  const counts = { seats:2, inputEvents:3, listedTools:0 }
+  assert.deepEqual(coordinator.verify(result, { systems, safety:[...safety, ...safety] }), counts)
+  reject(structuredClone(result), data)
+  reject(result, { systems })
+  reject(result, { ...data, extra:[] })
+  reject(result, { systems:safety, safety:systems })
+  for (const patch of [{ systemPrompt:systems[0].systemPrompt }, { tools:['private'] },
+    { prompt:snapshot }, { systemPrompt:safety[0].systemPrompt.replace('BEGIN', 'begin') }]) {
+    reject(result, { systems, safety:[...safety, { ...safety[0], ...patch }] })
+  }
+  const second = await launch('second')
+  reject(second, data)
+  reject(result, batch())
+  for (fault of ['partial', 'duplicate']) {
+    const failed = await launch(fault)
+    assert.equal(failed.details.status, 'dispatch-unconfirmed')
+    reject(failed, batch())
+    const before = events.length
+    await assert.rejects(launch(fault), /already attempted/)
+    assert.equal(events.length, before)
+  }
+  assert.equal(coordinator.verify(result, data).inputEvents, 2)
+  const now = performance.now()
+  const clock = t.mock.method(performance, 'now', () => now + 300_001)
+  reject(result, data)
+  clock.mock.restore()
+  coordinator.dispose()
+  reject(result, data)
+})
+
+async function pairedLaunch(t, required) {
+  const { registerSpecialistCoordinator } = await stage(t)
+  const snapshot = 'synthetic callback input'
+  const common = { projectId:'flight', revision:1, scope:'synthetic',
+    pin:createHash('sha256').update(snapshot).digest('hex') }
+  const pairs = {}
+  let launch
+  const coordinator = registerSpecialistCoordinator({
+    pluginConfig:{ ...common, required, minimum:2, allowPlanning:true, allowLaunch:true },
+    registerTool(tool) { if (tool.name === 'iron_bird_review_launch') launch = tool },
+    runtime:{ subagent:{ run({ sessionKey, message, extraSystemPrompt }) {
+      const id = required[Object.keys(pairs).length]
+      const runId = 'run-' + id
+      const sessionId = 'session-' + id
+      pairs[id] = [{ event:{ runId, sessionId, prompt:message, systemPrompt:extraSystemPrompt, tools:[] },
+        context:{ runId, sessionId, sessionKey } }]
+      return { sessionKey, runId }
+    } } }
+  })
+  t.after(coordinator.dispose)
+  const result = await launch.execute('fixture', { ...common, schemaVersion:1, id:'pairs', snapshot,
+    reviewers:required.map(id => ({ id, kind:'agent' })) })
+  return { coordinator, result, pairs }
+}
+
+test('packaged coordinator checks both callback arguments for each specialist input', async t => {
+  const { coordinator, result, pairs } = await pairedLaunch(t, ['systems', 'safety'])
+  const [{ event, context }] = pairs.safety
+  const peer = pairs.systems[0]
+  const verify = later => coordinator.verifyPairs(result,
+    { ...pairs, safety:[pairs.safety[0], later] })
+  assert.deepEqual(verify({ event:{ ...event, sessionKey:context.sessionKey }, context }),
+    { seats:2, inputEvents:3, listedTools:0 })
+  const error = { message:'Specialist input evidence unconfirmed' }
+  const reject = pair => assert.throws(() => verify(pair), error)
+  for (const side of ['event', 'context']) {
+    for (const key of ['runId', 'sessionId']) {
+      const pair = structuredClone({ event, context })
+      delete pair[side][key]
+      reject(pair)
+      reject({ event:{ ...event, [key]:' ' }, context:{ ...context, [key]:' ' } })
+    }
+  }
+  reject({ event, context:peer.context })
+  reject({ event:{ ...event, runId:'foreign' }, context:{ ...context, runId:'foreign' } })
+  reject({ event, context:{ ...context, sessionKey:event.sessionId } })
+  reject({ event, context:{ ...context, runId:peer.context.runId } })
+  reject({ event, context:{ ...context, sessionId:peer.context.sessionId } })
+  reject({ event, context:{ ...context, sessionKey:peer.context.sessionKey } })
+  reject({ event:{ ...event, sessionKey:context.sessionKey }, context:{ runId:event.runId, sessionId:event.sessionId } })
+  reject({ event:{ ...event, sessionId:context.sessionKey },
+    context:{ runId:event.runId, sessionId:context.sessionKey } })
+  reject({ event:{ ...event, sessionId:'changed' }, context:{ ...context, sessionId:'changed' } })
+  const { tools, ...withoutTools } = event
+  reject({ event:withoutTools, context })
+  for (const patch of [{ sessionKey:peer.context.sessionKey }, { systemPrompt:peer.event.systemPrompt },
+    { tools:['private'] }, { prompt:peer.event.prompt }]) reject({ event:{ ...event, ...patch }, context })
+  reject(null)
+  reject({ event })
+  assert.throws(() => coordinator.verifyPairs(structuredClone(result), pairs), error)
+  assert.deepEqual(coordinator.verifyPairs(result, pairs), { seats:2, inputEvents:2, listedTools:0 })
+  const expired = performance.now() + 300_001
+  const clock = t.mock.method(performance, 'now', () => expired)
+  assert.throws(() => coordinator.verifyPairs(result, pairs), error)
+  clock.mock.restore()
+  coordinator.dispose()
+  assert.throws(() => coordinator.verifyPairs(result, pairs), error)
+})
+
+for (const roster of [['systems', 'safety'], ['safety', 'systems']]) {
+  test('reject a shared session with ' + roster[0] + ' first', async t => {
+    const { coordinator, result, pairs } = await pairedLaunch(t, roster)
+    const [first, second] = roster
+    pairs[first].push(structuredClone(pairs[first][0]))
+    const counts = { seats:2, inputEvents:3, listedTools:0 }
+    assert.deepEqual(coordinator.verifyPairs(result, pairs), counts)
+    const shared = structuredClone(pairs)
+    const { event, context } = shared[second][0]
+    const other = shared[first][0].context
+    assert.notEqual(context.sessionKey, other.sessionKey)
+    assert.notEqual(event.runId, other.runId)
+    event.sessionId = context.sessionId = other.sessionId
+    assert.throws(() => coordinator.verifyPairs(result, shared),
+      { message:'Specialist input evidence unconfirmed' })
+    assert.deepEqual(coordinator.verifyPairs(result, pairs), counts)
+  })
+}

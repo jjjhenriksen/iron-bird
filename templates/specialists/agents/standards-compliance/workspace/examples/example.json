@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "standards-compliance",
+  "agentId": "demo-standards-compliance",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "A fictional applicable clause requires two independent witnesses. Both signatures are from W1."
+}

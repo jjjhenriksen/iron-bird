@@ -1,0 +1,48 @@
+{
+  "Do not grant execution or release authority through instructions": [
+    "skills/bridge-test-card/SKILL.md",
+    "skills/bridge-test-card/review.mjs",
+    "skills/bridge-test-card/review.test.mjs",
+    "skills/iron-bird-assurance/SKILL.md",
+    "skills/iron-bird-assurance/case.test.mjs",
+    "skills/iron-bird-bridge-incident/SKILL.md",
+    "skills/iron-bird-bridge-incident/method.test.mjs",
+    "skills/iron-bird-calibration/SKILL.md",
+    "skills/iron-bird-calibration/calibration.test.mjs",
+    "skills/iron-bird-causes/SKILL.md",
+    "skills/iron-bird-causes/causes.test.mjs",
+    "skills/iron-bird-challenge/SKILL.md",
+    "skills/iron-bird-evidence-sufficiency/SKILL.md",
+    "skills/iron-bird-evidence-sufficiency/method.test.mjs",
+    "skills/iron-bird-experiment/SKILL.md",
+    "skills/iron-bird-experiment/method.test.mjs",
+    "skills/iron-bird-fault-tree/SKILL.md",
+    "skills/iron-bird-fault-tree/method.test.mjs",
+    "skills/iron-bird-fmea/SKILL.md",
+    "skills/iron-bird-fmea/fmea.test.mjs",
+    "skills/iron-bird-formalization/SKILL.md",
+    "skills/iron-bird-formalization/method.test.mjs",
+    "skills/iron-bird-interface/SKILL.md",
+    "skills/iron-bird-interface/method.test.mjs",
+    "skills/iron-bird-interview/SKILL.md",
+    "skills/iron-bird-interview/interview.test.mjs",
+    "skills/iron-bird-substitution/SKILL.md",
+    "skills/iron-bird-substitution/method.test.mjs",
+    "skills/iron-bird-trade/SKILL.md",
+    "skills/iron-bird-trade/trade.test.mjs",
+    "skills/iron-bird-uncertainty/SKILL.md",
+    "skills/iron-bird-uncertainty/method.test.mjs",
+    "skills/iron-bird-uncertainty/offline.test.mjs",
+    "skills/iron-bird-uncertainty/package.json",
+    "skills/iron-bird-uncertainty/run.mjs",
+    "skills/iron-bird-verification/SKILL.md",
+    "skills/learning.test.mjs",
+    "skills/worksheet-envelope.test-support.mjs"
+  ],
+  "Rank only feasible alternatives under the declared trade policy": [
+    "skills/iron-bird-trade/trade.mjs"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/skills.json"
+  ]
+}
