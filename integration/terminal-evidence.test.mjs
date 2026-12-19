@@ -156,3 +156,17 @@ test('negative terminal flags must be absent or false before observation', async
   }
   assert.equal(observations, 0)
 })
+
+test('hidden terminal flags cannot disappear during cloning', async () => {
+  let observations = 0
+  for (const key of ['yielded', 'pendingError', 'missingScope', 'retryableTransportError', 'aborted']) {
+    for (const descriptor of [{ value: true }, { value: 0 }, { get() { return false } }]) {
+      await assert.rejects(collectTerminalEvidence(handle, {
+        wait: () => Object.defineProperty({ ...reply }, key, descriptor),
+        observe: () => { observations++; return event }
+      }), /No visible terminal reply/)
+    }
+    assert.deepEqual(await collect(Object.defineProperty({ ...reply }, key, { value: false })), await collect())
+  }
+  assert.equal(observations, 0)
+})

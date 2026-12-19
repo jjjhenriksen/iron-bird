@@ -30,7 +30,10 @@ export async function collectTerminalEvidence(handle, { wait, observe }) {
   const { runId, sessionKey } = handle
   if (!id(runId) || !id(sessionKey)) throw Error('Invalid terminal binding')
   const binding = Object.freeze({ runId, sessionKey })
-  const reply = structuredClone(await wait(binding))
+  const source = await wait(binding)
+  // Cloning discards non-enumerable flags and flattens accessors.
+  if (source != null && hasNegativeFlag(source)) throw Error('No visible terminal reply')
+  const reply = structuredClone(source)
   if (reply?.status !== 'ok' || reply.stopReason !== 'stop' ||
       reply.terminalReply?.disposition !== 'visible' || !reply.terminalReply.text?.trim() ||
       reply.error || hasNegativeFlag(reply) || reply.terminalReply.modelRouteChange !== undefined) {
