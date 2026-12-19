@@ -67,7 +67,11 @@ async function visit(storageState, history, answer, { unlock = false, expected }
         input.onkeydown = event => {
           if (event.key !== 'Enter' || input.disabled) return
           input.disabled = button.disabled = true
-          const passed = input.value.trim() && Number(input.value) === reading + uncertainty
+          // All three bounds are small integers. Reject nonzero fractional
+          // digits before converting, even when Number would round them away.
+          const answer = input.value.trim()
+          const passed = /^[+-]?\d+(?:\.0*)?$/.test(answer) &&
+            Number(answer) === reading + uncertainty
           rows.push({ attempt, skill, family, unseen, assisted,
             evidenceId: 'result-' + id, status: passed ? 'passed' : 'failed' })
           localStorage.setItem('rows', JSON.stringify(rows))
@@ -129,6 +133,13 @@ try {
   // Three uncredited attempts, then two correct retries in familiar families.
   const failed = family => ({ family, status: 'failed', reasons: ['not passed'] })
   const repeated = family => ({ family, reasons: ['previously seen'] })
+  // Number conversion alone rounds this wrong bound to the correct integer.
+  const rounded = await visit(first, [bore, load], '-4.0000000000000001')
+  await visit(rounded, [bore, load, failed('temperature')], undefined,
+    { expected: 'temperature: -7 ± 3 ' })
+  const equivalent = await visit(first, [bore, load], '-4.00', { unlock: true })
+  await visit(equivalent, [bore, load, temperature])
+
   const missed = await visit(guided, [bore], '50')
   const retryLoad = { expected: 'load: 50 ± 4 ' }
   const retryTemperature = { expected: 'temperature: -7 ± 3 ' }
