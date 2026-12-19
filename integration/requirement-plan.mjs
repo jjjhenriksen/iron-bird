@@ -3,6 +3,9 @@
 export async function requirementPlan(requirements, stand, records, draft) {
   const design = { ...records.design }
   const requirement = { ...records.requirement }
+  // The matrix counts earlier revisions of this target as stale, not untested.
+  const hasChecks = records.evidence.some(item => item.requirement.id === requirement.id &&
+    item.design.id === design.id && item.method === requirement.method)
   const plan = structuredClone(draft)
   const { details: trace } = await requirements.execute('trace', structuredClone(records))
   const { projectId, designId, designRevision, rows } = trace
@@ -13,6 +16,7 @@ export async function requirementPlan(requirements, stand, records, draft) {
       designId !== design.id || designRevision !== design.revision ||
       row.id !== requirement.id || row.revision !== requirement.revision || row.method !== requirement.method)
     throw TypeError('Requirements trace target differs from the submitted records')
+  if (hasChecks) throw TypeError('Untested trace contradicts submitted evidence')
   if (plan.projectId !== projectId || plan.revision !== designRevision)
     throw TypeError('Plan outside traced design scope')
   if (typeof plan.conditions !== 'string' || !plan.conditions.trim() ||
