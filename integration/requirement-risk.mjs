@@ -19,6 +19,7 @@ export function requirementSource({ synthetic, projectId, rows, draft }) {
 // Inputs are the two registered tools' details, not independent attestations.
 export function reviewRequirementLink(requirements, risk) {
   if (risk.synthetic !== true || !risk.paths.length) throw TypeError('Expected synthetic Risk paths')
+  if (typeof risk.modeId !== 'string' || !risk.modeId.trim()) throw TypeError('Expected a Risk mode ID')
   const { residualRisk, revision: riskRevision } = risk
   if (!validRevision(riskRevision))
     throw TypeError('Expected a Risk snapshot revision')
