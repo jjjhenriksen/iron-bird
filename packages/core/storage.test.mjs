@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -56,4 +58,55 @@ test('second SQLite connection cannot overwrite winner; reopen preserves it', t 
   const reopened = sqliteStore(file)
   try { assert.deepEqual(reopened.read('lab', 'trial'), next) }
   finally { reopened.close() }
+})
+
+test('SQLite project events survive process restarts without stale writes', t => {
+  const file = database(t)
+  function processRun(action) {
+    const script = `
+      import { sqliteStore } from './storage.mjs'
+      import assert from 'node:assert/strict'
+      const store = sqliteStore(process.argv[1])
+      const first = JSON.parse(process.argv[2])
+      const next = JSON.parse(process.argv[3])
+      try { ${action} } finally { store.close() }
+    `
+    execFileSync(process.execPath, ['--input-type=module', '-e', script, file,
+      JSON.stringify(first), JSON.stringify(next)], { cwd: import.meta.dirname })
+  }
+  processRun('store.write(first, 0)')
+  processRun(`
+    assert.deepEqual(store.read('lab', 'trial'), first)
+    store.write({ ...first, id: 'other' }, 0)
+    store.write(next, 1)
+  `)
+  processRun(`
+    assert.throws(() => store.write({ ...next, name: 'Late' }, 1), /Stale revision/)
+  `)
+  processRun(`
+    assert.deepEqual(store.read('lab', 'trial'), next)
+    assert.deepEqual(store.events('lab'), [
+      { sequence: 1, manifest: first },
+      { sequence: 2, manifest: { ...first, id: 'other' } },
+      { sequence: 3, manifest: next }
+    ])
+    assert.deepEqual(store.events('elsewhere'), [])
+  `)
+})
+
+test('a rejected SQLite event rolls back the head', t => {
+  const file = database(t)
+  const store = sqliteStore(file)
+  try {
+    store.write(first, 0)
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(`CREATE TRIGGER reject_event BEFORE INSERT ON ib_project_events
+        BEGIN SELECT RAISE(ABORT, 'event failed'); END`)
+    } finally { db.close() }
+    assert.throws(() => store.write(next, 1), /event failed/)
+    assert.deepEqual(store.read('lab', 'trial'), first)
+    assert.deepEqual(store.events('lab'), [{ sequence: 1, manifest: first }])
+  } finally { store.close() }
+  assert.throws(() => store.events('lab'), /Closed/)
 })
