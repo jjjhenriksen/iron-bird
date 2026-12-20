@@ -3,20 +3,12 @@
 Open `index.html` locally. No dependencies, network calls, or live product data.
 The kit is a design pack, not an Iron Bird installation.
 
-## Identity
-**Make evidence load-bearing.** A curious workshop with a dry sense of humor.
-The bird is a grounded test article. Let the evidence gap deliver the joke.
-Use the same silver outline and dark body on oxblood and gunmetal. No stripe,
-beige, airline insignia, or certification seal. Use the simplified mark for
-16–24 px applications and the one-ink mark on a light print ground.
-Keep one mark per surface and leave at least an eye diameter of clear space.
+## Visual authority
 
-## Color and type
-Oxblood is a brand field, brass a rule or readable highlight, and gunmetal
-and hull grey are working surfaces. Brass carries no verdict on its own.
-Never use oxblood as small text on gunmetal. Use system sans for reading,
-mono for IDs and measurements, and the token spacing scale for rhythm.
-Always pair status color with explicit text.
+The [Iron Bird website](https://jacquelinehenriksen.com/iron-bird/) is canonical for all 14 plugins.
+Follow the [locked design and asset pin](../../DESIGN.md#visual-authority--locked).
+The offline specimen, tokens, artwork and README proposal below predate
+the lock. Use them for interaction examples only, not as production styling.
 
 ## Reuse
 - `tokens.css`: brand, semantic, spacing, and type tokens.
