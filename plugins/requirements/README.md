@@ -27,3 +27,18 @@ untested and obtain a check against the requested pins before relying on it.
 
 Pins, source correspondence and reported outcomes are caller assertions.
 The operation neither authenticates evidence nor approves a draft.
+
+### Compare a sample without adding evidence
+
+For requirement R revision 2 in project fixture (cold startup <= 200 ms),
+add this optional field to the trace inputs:
+
+    "sample": {"schemaVersion":1,"projectId":"fixture","id":"R","revision":2,
+               "quantity":"startup","condition":"cold","unit":"ms","value":200}
+
+The sample repeats the requirement identity, not a check ID. Its quantity,
+condition and unit must match exactly. No conversion or uncertainty analysis
+is performed. The comparison meets this inclusive limit but would miss a
+strict < 200 limit. Read details.comparison.meetsCriterion separately from
+the evidence row: even a matching sample leaves an empty trace untested.
+A contrary sample does not override an existing check. Nothing is saved.

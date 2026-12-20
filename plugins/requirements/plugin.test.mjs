@@ -28,7 +28,7 @@ async function isolated(t) {
   plugin.register({ registerTool: tool => tools.push(tool) })
   assert.deepEqual(tools.map(tool => tool.name), ['iron_bird_trace_requirement'])
   assert.deepEqual(manifest.contracts.tools, [tools[0].name])
-  return evidence => tools[0].execute('synthetic', { answer, requirement, design, evidence })
+  return (evidence, overrides = {}) => tools[0].execute('synthetic', { answer, requirement, design, evidence, ...overrides })
 }
 
 const pin = (id, revision) => ({ schemaVersion: 1, projectId: 'fixture', id, revision })
@@ -74,4 +74,24 @@ test('visible stale checks identify the exact revisions they targeted', async t 
     assert.equal(details.rows[0].status, 'verified')
     assert.ok(content[0].text.includes('Current: "E"@7 pass. Stale: "old"@7 pass for ' + expected))
   }
+})
+
+test('sample comparison respects boundaries without supplying evidence', async t => {
+  const trace = await isolated(t)
+  const sample = { ...pin('R', 2), quantity: 'startup', unit: 'ms', condition: 'cold', value: 200 }
+  assert.equal(Object.hasOwn((await trace([])).details, 'comparison'), false)
+  for (const comparator of ['<=', '<', '>=', '>']) {
+    const { details, content } = await trace([], { sample, requirement: { ...requirement, comparator } })
+    const meetsCriterion = comparator.endsWith('=')
+    assert.deepEqual(details.comparison, { value: 200, meetsCriterion })
+    assert.equal(details.rows[0].status, 'untested')
+    assert.ok(content[0].text.includes(meetsCriterion ? '(met)' : '(not met)'))
+  }
+  const result = await trace([check], { sample: { ...sample, value: 201 } })
+  assert.equal(result.details.comparison.meetsCriterion, false)
+  assert.equal(result.details.rows[0].status, 'verified')
+  for (const change of [{ revision: '2' }, { revision: 1 }, { id: 'other' }, { projectId: 'other' },
+    { unit: 's' }, { quantity: 'mass' }, { condition: 'warm' }, { schemaVersion: 2 },
+    { value: Infinity }, { value: '200' }, { approval: true }])
+    await assert.rejects(trace([], { sample: { ...sample, ...change } }), TypeError)
 })
