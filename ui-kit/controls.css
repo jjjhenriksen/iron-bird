@@ -1,0 +1,18 @@
+@font-face{font-family:IBConcrete;src:url(assets/cmunorm.otf);font-display:swap}
+@font-face{font-family:IBConcrete;src:url(assets/cmunobx.otf);font-weight:700;font-display:swap}
+@font-face{font-family:IBRedline;src:url(assets/HenriksenRedline-Bold.woff2);font-weight:700;font-display:swap}
+.ib-kit,.ib-kit *{box-sizing:border-box}
+.ib-kit{color:#173640;background:#fff7df;font:1.125rem/1.5 IBConcrete,serif;padding:1rem;overflow-wrap:anywhere}
+.ib-kit .ib-header{background:#143640;color:#fff7df;padding:1rem}
+.ib-kit .ib-header img{vertical-align:middle;margin-inline-end:.5rem}
+.ib-kit .ib-note{color:#751e2c;font-family:IBRedline,IBConcrete,serif;font-weight:700}
+.ib-kit .ib-controls{display:flex;flex-wrap:wrap;gap:1rem;align-items:end;margin-block:1rem}
+.ib-kit label{display:block;font-weight:bold}
+.ib-kit select,.ib-kit button,.ib-kit summary{min-height:44px;font:inherit;max-width:100%}
+.ib-kit select{color:#173640;background:#fff7df;padding:.5rem;border:2px solid #173640}
+.ib-kit button{background:#ffcf66;color:#172e35;padding:.5rem 1rem;border:2px solid #173640;box-shadow:0 4px #0a232c;font-weight:bold;cursor:pointer}
+.ib-kit button:hover:not(:disabled){background:#ffeaad}
+.ib-kit button:disabled{opacity:.65;cursor:default}
+.ib-kit summary{cursor:pointer;padding:.5rem}
+.ib-kit :focus-visible{outline:4px solid #fff;box-shadow:0 0 0 8px #00669c;outline-offset:0}
+@media(forced-colors:active){.ib-kit :focus-visible{outline-color:Highlight;outline-offset:2px}}
