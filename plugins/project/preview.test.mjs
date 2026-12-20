@@ -33,7 +33,28 @@ test('standalone project preview preserves pins without writes', async t => {
   const fileJson = readFileSync(path, 'utf8')
   const run = input => tools[0].execute('fixture', { ...pins, ...input })
   const conversation = { fields, confirmed: true }
+  const first = { assemblyId: 'deck', owner: 'Team A' }
+  const second = { assemblyId: 'pier', owner: 'Team B' }
+  const responsibility = {
+    projectId: 'P', snapshotId: 'S', revision: 2, scope: 'Span fit', assemblies: [first, second]
+  }
+  for (const source of [{ fileJson }, conversation]) {
+    const checked = await run({ ...source, responsibility })
+    assert.deepEqual(checked.details.responsibility, responsibility)
+    assert.ok(checked.content[0].text.includes(JSON.stringify(responsibility)))
+    assert.ok(!Object.hasOwn(checked.details.snapshot, 'responsibility'))
+    checked.details.responsibility.assemblies[0].owner = 'changed'
+    assert.equal(first.owner, 'Team A')
+    for (const bad of [
+      { projectId: 'Q' }, { snapshotId: 'other' }, { revision: 1 }, { revision: '2' },
+      { scope: ' ' }, { assemblies: [] }, { assemblies: [first, { ...second, assemblyId: 'deck' }] },
+      { assemblies: [{ assemblyId: 'pier' }] }, { assemblies: [{ ...first, owner: ' ' }] },
+      { assemblies: [{ ...first, approved: true }] }, { approved: true }
+    ]) await assert.rejects(run({ ...source, responsibility: { ...responsibility, ...bad } }),
+      /responsibility|scope|assembly/i)
+  }
   const result = await run({ fileJson })
+  assert.ok(!Object.hasOwn(result.details, 'responsibility'))
   assert.deepEqual(result, await run(conversation))
   assert.deepEqual(result.details.snapshot.claims, [])
   assert.equal(result.details.snapshot.revision, 2)
