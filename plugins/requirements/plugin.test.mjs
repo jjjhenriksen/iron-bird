@@ -95,3 +95,27 @@ test('sample comparison respects boundaries without supplying evidence', async t
     { value: Infinity }, { value: '200' }, { approval: true }])
     await assert.rejects(trace([], { sample: { ...sample, ...change } }), TypeError)
 })
+
+test('closed bounds compare both endpoints without supplying evidence', async t => {
+  const trace = await isolated(t)
+  const interval = { ...pin('R', 2), design, quantity: 'startup', unit: 'ms', condition: 'cold',
+    lower: 199, upper: 201 }
+  for (const [comparator, lower, upper, outcome] of [
+    ['<=', 199, 201, 'inconclusive'], ['<=', 199, 200, 'met'], ['<', 199, 200, 'inconclusive'],
+    ['>', 199, 200, 'not met'], ['>=', 200, 201, 'met'], ['>', 200, 201, 'inconclusive'],
+    ['<', 200, 200, 'not met'], ['>=', 200, 200, 'met']
+  ]) {
+    const { details, content } = await trace([], { requirement: { ...requirement, comparator },
+      interval: { ...interval, lower, upper } })
+    assert.deepEqual(details.bounds, { lower, upper, outcome })
+    assert.equal(details.rows[0].status, 'untested')
+    assert.ok(content[0].text.includes('Interval only (not evidence)'))
+    assert.ok(content[0].text.includes('(' + outcome + ')'))
+  }
+  assert.deepEqual((await trace([check], { interval })).details.rows, (await trace([check])).details.rows)
+  for (const change of [{ lower: 202 }, { upper: Infinity }, { lower: NaN }, { unit: 's' },
+    { condition: 'warm' }, { quantity: 'mass' }, { revision: '2' }, { id: 'other' }, { projectId: 'Q' },
+    { design: pin('D', 2) }, { design: pin('X', 3) }, { design: null }, { outcome: 'accepted' }])
+    await assert.rejects(trace([], { interval: { ...interval, ...change } }), TypeError)
+  await assert.rejects(trace([], { interval, sample: {} }), /Choose/)
+})

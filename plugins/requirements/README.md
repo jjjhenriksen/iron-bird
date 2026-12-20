@@ -42,3 +42,17 @@ is performed. The comparison meets this inclusive limit but would miss a
 strict < 200 limit. Read details.comparison.meetsCriterion separately from
 the evidence row: even a matching sample leaves an empty trace untested.
 A contrary sample does not override an existing check. Nothing is saved.
+
+### Compare a closed interval
+
+Instead of a sample, supply an interval with the exact requirement pin,
+quantity, unit, condition and nested design pin. For example:
+
+    {"schemaVersion":1,"projectId":"fixture","id":"R","revision":2,
+     "quantity":"startup","unit":"ms","condition":"cold","lower":199,"upper":201,
+     "design":{"schemaVersion":1,"projectId":"fixture","id":"D","revision":3}}
+
+For startup <= 200 ms, [199, 201] is inconclusive. Both endpoints must
+meet the criterion for “met”; if neither does, the result is “not met”.
+Supply finite ordered bounds, not an inspection verdict. This synthetic
+comparison neither verifies the origin of the bounds nor changes evidence.
