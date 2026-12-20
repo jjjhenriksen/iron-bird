@@ -16,10 +16,9 @@ existing authority; they do not grant permission to merge, deploy or publish.
 ## Design rules for visible changes
 - Read [DESIGN.md](DESIGN.md) and the [brand kit](docs/brand-kit/README.md)
   before editing plugin interfaces, conversation output, exports, or README art.
-  Reuse their SVG marks and color tokens rather than inventing variants.
-- Use the same reverse bird (dark body, silver outline) on oxblood and
-  gunmetal. Brass is a rule or highlight, not a verdict. No beige, wing
-  stripe, decorative gauges, or certification seals.
+  The [Iron Bird website](https://jacquelinehenriksen.com/iron-bird/) is the canonical visual source
+  for all 14 plugins. Follow the locked gh-pages revision in DESIGN.md,
+  not the legacy specimen palette. Report drift; do not redesign per plugin.
 - Design for conversation first. Make the observation and its limits
   understandable in plain text. Let richer views show evidence gaps and
   invite inspection rather than requiring more reading.

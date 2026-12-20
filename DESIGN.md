@@ -8,26 +8,26 @@ see or try the thing, not by making every surface read like a report.
 [UI specimens](docs/brand-kit/index.html) ·
 [Proposed README treatment](docs/brand-kit/README-treatment.md)
 
-## Identity
+## Visual authority — locked
 
-The bird is a grounded test article: swept wing, folded beak, inspection port,
-planted feet. On dark grounds use the same dark body and silver outline on
-oxblood and gunmetal. Use the simplified mark at 16–24 px and the single-ink
-mark on light print. Use one bird per surface, not one per card. No wing stripe,
-beige, airline insignia, or certification seal.
+The [Iron Bird website](https://jacquelinehenriksen.com/iron-bird/) is canonical for all 14 plugins.
+Use the approved [gh-pages snapshot](https://github.com/jjjhenriksen/iron-bird/tree/91843c665d96b84db28d1b6b8d4f713fa79c95e7)
+as the reproducible baseline. Inspect it offline with
+`git show 91843c6:style.css` and `git show 91843c6:index.html`.
+Update this pin only after an approved site design change. Report conflicts
+rather than inventing a local variant.
 
-| Color | Value | Role |
-| --- | --- | --- |
-| Oxblood | `#6B1D2F` | Brand fields; not small text on dark surfaces |
-| Brass | `#D9B46D` | Rules, links and highlights; never a verdict |
-| Gunmetal | `#333B46` | Raised working surface |
-| Hull | `#1E252E` | Working background and dark bird body |
-| Silver | `#C8D2DA` | Reverse outline and secondary text |
-| Chalk | `#F3F5F7` | Primary text on dark grounds |
-
-Keep typography direct: system sans for reading, monospace for record IDs,
-timestamps and aligned quantities. Use the spacing tokens and flat surfaces
-with rules; skip decorative grids, glow, dense badge stacks and KPI filler.
+- Match the website roster to each plugin by slug. Reuse mark.svg and
+  the corresponding WebP portrait. Do not substitute a certification seal.
+- Use CMU Concrete (cmunorm.otf, cmunobx.otf) for reading and headings.
+  Reserve Henriksen Redline Bold (HenriksenRedline-Bold.woff2) for asides,
+  never measurements, errors or decisions. Keep IDs and quantities legible.
+- Use cream #fff7df, ink #173640, deep teal #143640, oxblood #751e2c
+  and gold #ffcf66. Follow the site button and focus rules. Preserve
+  native host navigation. Gold is an action accent, never a verdict.
+- Check each panel at 320 px and desktop width with real rendered fonts,
+  decoded artwork, keyboard navigation, and long and empty records.
+  The old kit demonstrates interactions only; it cannot override the site.
 
 ## Evidence and interaction
 
