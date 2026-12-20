@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "human-factors",
+  "agentId": "demo-human-factors",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "After validation, focus cycles in a warning with no keyboard exit."
+}

@@ -59,3 +59,27 @@ private logs and verify source revision, build and route before recording
 the sanitized JSON and environment. A match alone cannot authenticate an
 adapter, establish live provenance, reviewer isolation or sealing. Nonzero,
 missing logs, synthetic adapters or uncertain provenance block live acceptance.
+
+### Offline comparison of imported records
+
+For synthetic JSON records, call `checkImportedBinding(launch, prior, receipts)`
+from `integration/terminal-evidence.mjs`. This does not invoke the adapter.
+Keep these inputs separate from the sanitized summary:
+
+- Independently retained launch: runId, sessionKey, taskId, reviewerId,
+  briefSha256 (exact assigned brief), promptSha256 (exact outbound message).
+  Both hashes are lowercase SHA-256 of UTF-8 bytes. Prior: runId, sessionKey,
+  completionId of the previous job.
+- Receipts in coordinator observation order: `admission` with the same fields
+  as launch, `wait` with runId and sessionKey at wait start, `reply` with
+  observed successful wait fields including stopReason, and `event` with
+  independent terminal fields as above. Each has its own nonnegative safe
+  integer sequence; lookup of the audit record follows receipt of the reply.
+  This is observation order, not asserted Gateway event time.
+
+The result is a fixed classification, never the records. Only `consistent`
+means these fields agree. A known prior identity is stale; an unrelated run
+is foreign. Do not fill gaps from launch pins, the reply or the query. In
+particular the operator protocol alone does not supply the additional brief
+and sequence evidence. No claim of independent origin, authentic ordering,
+live qualification or freshness beyond the supplied comparison follows.

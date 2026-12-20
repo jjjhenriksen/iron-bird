@@ -1,4 +1,13 @@
-# Project preview
+# Iron Bird Project
+
+*Make evidence load-bearing.*
+
+Do confirmed fields and a saved file describe the same project? Preview both
+against the same revision without writing a record.
+
+Synthetic example · `iron_bird_preview_project`
+
+## Use and limits
 
 Node 24: run `node plugins/project/build.mjs /path/to/new-directory`.
 The output is the private plugin package. Only the host SDK is external.

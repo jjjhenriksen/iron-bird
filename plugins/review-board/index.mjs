@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { reviewerLauncher } from './integration/reviewer.mjs'
+import { reviewerLauncher, checkSpecialistInputs } from './integration/reviewer.mjs'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import { createCheckride } from './checkride/index.mjs'
 import { requireThat as check, nonblank } from './checkride/policy.mjs'
@@ -54,7 +54,7 @@ const launchFields = record({ ...parameters.properties,
 const agentIdPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const digest = value => createHash('sha256').update(value).digest('hex')
 
-function registerLaunch(api) {
+function registerLaunch(api, retain) {
   const host = api.runtime?.subagent
   if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
   const attempted = new Set()
@@ -77,16 +77,26 @@ function registerLaunch(api) {
         Buffer.byteLength(snapshot) <= 16384 && digest(snapshot) === policy.pin, 'snapshot bytes do not match pin')
       const key = digest(JSON.stringify([planned.projectId, planned.revision, planned.pin, planned.id]))
       check(attempted.size < 64 && !attempted.has(key), 'launch already attempted or budget exhausted')
+      // Validate the complete built catalog before spending a launch attempt.
+      check(digest(catalog) === catalogPin, 'invalid specialist catalog')
+      const briefs = JSON.parse(catalog)
+      const hosts = roster.map(id => {
+        if (!Object.hasOwn(briefs, id)) return host
+        const extraSystemPrompt = 'BEGIN SPECIALIST BRIEF\n' + briefs[id] + '\nEND SPECIALIST BRIEF'
+        return { run: request => host.run({ ...request, extraSystemPrompt }) }
+      })
       attempted.add(key)
       const seats = []
+      const handles = new Map()
       const runs = new Set()
-      for (const reviewerId of roster) {
+      for (const [seat, reviewerId] of roster.entries()) {
         try {
-          const launch = reviewerLauncher(host, reviewerId, planned.pin)
+          const launch = reviewerLauncher(hosts[seat], reviewerId, planned.pin)
           const handle = await launch({ taskId: randomUUID(), reviewerId, revision: planned.revision,
             snapshot, pin: planned.pin, scope: planned.scope })
           check(!runs.has(handle.runId), 'duplicate run')
           runs.add(handle.runId)
+          if (retain && Object.hasOwn(briefs, reviewerId)) handles.set(reviewerId, handle)
           seats.push({ reviewerId, runHash: digest(handle.runId), sessionHash: digest(handle.sessionKey) })
         } catch {
           // An unacknowledged dispatch can still be running; stop, do not retry.
@@ -97,7 +107,9 @@ function registerLaunch(api) {
       const text = seats.length + ' of ' + roster.length + ' reviewer launches acknowledged. ' +
         (status === 'dispatched' ? '' : 'Dispatch unconfirmed; do not retry automatically. ') +
         'Replies not collected; isolation not verified; nothing sealed or archived.'
-      return { content: [{ type:'text', text }], details: { ...planned, status, seats } }
+      const result = { content: [{ type:'text', text }], details: { ...planned, status, seats } }
+      if (retain && handles.size === roster.length) retain(result, handles)
+      return result
     }
   }, { optional: true })
 }
@@ -137,9 +149,83 @@ function challenge(api, args) {
   return board.challenge(findingId, actor, reason)
 }
 
+// Project only the fields needed for this check. Never use sessionId as a
+// launch key, or let a callback override the context through object spread.
+function pairedInputs(pairs, sessions) {
+  const own = (record, key) => Object.getOwnPropertyDescriptor(record, key)?.value
+  const present = value => typeof value === 'string' && value.trim().length > 0
+  if (!Array.isArray(pairs)) throw Error()
+  const inputs = []
+  let session
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = own(pairs, i)
+    const event = own(pair, 'event')
+    const context = own(pair, 'context')
+    const runId = own(event, 'runId')
+    const sessionId = own(event, 'sessionId')
+    const sessionKey = own(context, 'sessionKey')
+    if (![runId, sessionId, sessionKey].every(present) ||
+        own(context, 'runId') !== runId || own(context, 'sessionId') !== sessionId ||
+        sessionId === sessionKey || (session !== undefined && session !== sessionId) ||
+        ('sessionKey' in event && own(event, 'sessionKey') !== sessionKey)) throw Error()
+    session = sessionId
+    inputs.push({ runId, sessionKey, prompt:own(event, 'prompt'),
+      systemPrompt:own(event, 'systemPrompt'), tools:own(event, 'tools') })
+  }
+  if (session === undefined || sessions.has(session)) throw Error()
+  sessions.add(session)
+  return inputs
+}
+
+// Trusted in-process registration instead of ordinary entry.register.
+// Only the original execute result selects a batch; never read its public fields.
+export function registerSpecialistCoordinator(api) {
+  let batches = new WeakMap()
+  const expires = performance.now() + 300_000
+  const valid = () => batches && performance.now() < expires
+  const dispose = () => { batches = null }
+  const timer = setTimeout(dispose, 300_000).unref()
+  register(api, (result, handles) => {
+    if (valid()) batches.set(result, handles)
+  })
+  function verify(result, observations, project) {
+    try {
+      if (!valid()) throw Error()
+      const handles = batches.get(result)
+      if (!observations || typeof observations !== 'object' || Array.isArray(observations) ||
+          Reflect.ownKeys(observations).length !== handles.size) throw Error()
+      let inputEvents = 0
+      for (const [id, handle] of handles) {
+        const events = Object.getOwnPropertyDescriptor(observations, id)?.value
+        inputEvents += checkSpecialistInputs(handle, project(events), catalog).inputEvents
+      }
+      if (!valid()) throw Error()
+      return { seats: handles.size, inputEvents, listedTools: 0 }
+    } catch {
+      throw Error('Specialist input evidence unconfirmed')
+    }
+  }
+  return Object.freeze({
+    dispose() {
+      clearTimeout(timer)
+      dispose()
+    },
+    verify(result, observations) {
+      return verify(result, observations, events => events)
+    },
+    verifyPairs(result, observations) {
+      const sessions = new Set()
+      return verify(result, observations, pairs => pairedInputs(pairs, sessions))
+    }
+  })
+}
+
 export default definePluginEntry({
   id: manifest.id, name: manifest.name, description: 'Plan or launch a Checkride, or challenge an active review.',
-  register(api) {
+  register(api) { register(api) }
+})
+
+function register(api, retain) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
       description: 'Check an agent roster against protected policy and return assignments only.',
@@ -150,7 +236,7 @@ export default definePluginEntry({
         return { content: [{ type: 'text', text }], details }
       }
     })
-    registerLaunch(api)
+    registerLaunch(api, retain)
     if (typeof api.reviewHost?.authenticate !== 'function' ||
         typeof api.reviewHost.resolveChallenge !== 'function') return
     api.registerTool({
@@ -167,5 +253,36 @@ export default definePluginEntry({
         }
       }
     })
+}
+
+// Host-only projection. Never accept receipts from a reviewer tool call.
+export function jobCard(job, receipts) {
+  const { projectId, revision, requestId, provenance, permissions } = job
+  const operations = ['calculation', 'protected-file', 'network', 'model-provider']
+  const valid = condition => check(condition, 'Invalid job card evidence')
+  valid([projectId, requestId].every(x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(x)))
+  valid(Number.isSafeInteger(revision) && revision > 0 && ['synthetic', 'live', 'replay'].includes(provenance))
+  valid(Array.isArray(permissions) && permissions.length > 0 && Array.isArray(receipts))
+  const rows = new Map()
+  for (const { operation, policy } of permissions) {
+    valid(operations.includes(operation) && !rows.has(operation) && ['allow', 'deny'].includes(policy))
+    rows.set(operation, { policy, observed: 'not observed' })
   }
-})
+  for (const receipt of receipts) {
+    valid(['projectId', 'revision', 'requestId', 'provenance'].every(key => receipt[key] === job[key]))
+    const { operation, kind, outcome, boundary } = receipt
+    const row = rows.get(operation)
+    valid(row && boundary === (operation === 'model-provider' ? 'provider' : 'sandbox'))
+    if (kind === 'prediction') continue
+    valid(kind === 'enforcement' && row.observed === 'not observed' &&
+      ['permitted', 'refused'].includes(outcome))
+    row.observed = outcome
+  }
+  return [
+    provenance + ' · ' + projectId + ' r' + revision + ' · request ' + requestId,
+    ...Array.from(rows, ([operation, row]) =>
+      (operation === 'model-provider' ? 'Outside sandbox' : 'Sandbox') +
+      ' · ' + operation + ': policy ' + row.policy + '; ' + row.observed),
+    'Operator: verify missing receipts and discrepancies before relying on this job.'
+  ].join('\n')
+}

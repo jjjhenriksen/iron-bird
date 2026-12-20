@@ -1,4 +1,13 @@
-# Iron Bird Black Box — transient replay
+# Iron Bird Black Box
+
+*Make evidence load-bearing.*
+
+Why did the engineer ask to remeasure S1? Replay the decision and inspect
+the alternative they set aside. Nothing survives the call.
+
+Synthetic example · `iron_bird_history_replay`
+
+## Use and limits
 
 From the Iron Bird checkout run `node plugins/black-box/build.mjs /path/to/new-directory`.
 Only the resulting directory is the plugin. It contains the domain modules;
