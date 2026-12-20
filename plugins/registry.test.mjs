@@ -56,11 +56,30 @@ test('explicit suite inventory', () => {
   assert.deepEqual([...registry.keys()], [
     'iron-bird-black-box', 'iron-bird-proof', 'iron-bird-review-board',
     'iron-bird-requirements', 'iron-bird-risk', 'iron-bird-project',
-    'iron-bird-test-stand', 'iron-bird-continuous-improvement'
+    'iron-bird-test-stand', 'iron-bird-continuous-improvement',
+    'iron-bird-assurance', 'iron-bird-change-impact', 'iron-bird-evidence-exchange',
+    'iron-bird-field-investigation', 'iron-bird-formal-workbench', 'iron-bird-standards-watch'
   ])
+  for (const [id, { directory }] of registry) assert.equal(id, 'iron-bird-' + directory)
+  for (let i = 0; i < 2; i++) {
+    const child = spawnSync(process.execPath, ['registry.mjs'],
+      { cwd: import.meta.dirname, encoding: 'utf8', timeout: 5000 })
+    assert.equal(child.status, 0, child.stderr)
+    assert.deepEqual(JSON.parse(child.stdout), [...registry.keys()])
+  }
   for (const name of ['project', 'requirements', 'risk', 'test-stand', 'continuous-improvement']) {
     const { directory, manifest } = registry.get('iron-bird-' + name)
     assert.equal(directory, name)
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
   }
+})
+
+test('a missing ID after a valid manifest produces no partial list', t => {
+  const { root, list } = fixture(t)
+  list(['one', 'two'])
+  writeFileSync(join(root, 'two/openclaw.plugin.json'), '{}')
+  const child = spawnSync(process.execPath, ['registry.mjs'], { cwd: root, encoding: 'utf8', timeout: 5000 })
+  assert.equal(child.status, 1)
+  assert.match(child.stderr, /Invalid plugin ID/)
+  assert.equal(child.stdout, '')
 })

@@ -1,1 +1,16 @@
-["black-box", "proof", "review-board", "requirements", "risk", "project", "test-stand", "continuous-improvement"]
+[
+  "black-box",
+  "proof",
+  "review-board",
+  "requirements",
+  "risk",
+  "project",
+  "test-stand",
+  "continuous-improvement",
+  "assurance",
+  "change-impact",
+  "evidence-exchange",
+  "field-investigation",
+  "formal-workbench",
+  "standards-watch"
+]
