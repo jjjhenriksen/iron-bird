@@ -81,3 +81,7 @@ footer .handover{justify-content:center;padding:1.8rem 0;border-bottom:1px dashe
 #contribute summary{font-size:18px}#contribute summary img{width:48px;height:65px}
 footer .handover{gap:.5rem}
 }
+
+@font-face{font-family:"Henriksen Redline";src:url(HenriksenRedline-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+.ink{font-family:"Henriksen Redline",Concrete,serif;font-weight:700;transform:none}
+#plugins summary .ink{font-size:clamp(29px,3vw,34px);word-spacing:.16em;letter-spacing:.035em;line-height:1.35;overflow-wrap:anywhere}
