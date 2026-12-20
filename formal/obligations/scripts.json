@@ -41,6 +41,7 @@
     "scripts/specimen-fragments.test.mjs",
     "scripts/style.mjs",
     "scripts/style.test.mjs",
+    "scripts/design-links.test.mjs",
     "scripts/trace-plan.json",
     "scripts/trace-reporter.mjs",
     "scripts/trace-run.md",
