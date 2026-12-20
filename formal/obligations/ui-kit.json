@@ -1,0 +1,20 @@
+{
+  "Preserve evidence scope and explicit states in accessible controls": [
+    "ui-kit/README.md",
+    "ui-kit/controls.css",
+    "ui-kit/controls.mjs",
+    "ui-kit/controls.test.mjs",
+    "ui-kit/index.html",
+    "ui-kit/specimen.mjs"
+  ],
+  "Preserve provenance and legibility of the pinned interface assets": [
+    "ui-kit/assets/HenriksenRedline-Bold.woff2",
+    "ui-kit/assets/OFL.txt",
+    "ui-kit/assets/cmunobx.otf",
+    "ui-kit/assets/cmunorm.otf",
+    "ui-kit/assets/mark.svg"
+  ],
+  "Reject unmapped paths without inferring proof status": [
+    "formal/obligations/ui-kit.json"
+  ]
+}
