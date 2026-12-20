@@ -26,3 +26,25 @@ Both preview the same Core snapshot. Changing the pin to 3 or "2" rejects it.
 Use civil, education or lifecycle (default). Suggestions stay separate from
 records and grant no authority. Confirmation is caller asserted, not identity
 verification. No Git, writes, migration, or sign-off. Share only disclosed data.
+
+## Check responsibility at the same revision
+
+With either source above, optionally supply this top-level field:
+
+```json
+{
+  "responsibility": {
+    "projectId": "P", "snapshotId": "S", "revision": 2, "scope": "Span fit",
+    "assemblies": [
+      { "assemblyId": "deck", "owner": "Team A" },
+      { "assemblyId": "pier", "owner": "Team B" }
+    ]
+  }
+}
+```
+
+Check the scope and owners in the response before acting. The plan stays
+outside the Core snapshot. Each assembly ID must appear only once (exact,
+case-sensitive); labels must be nonblank without surrounding whitespace.
+A stale revision, duplicate ID or absent owner stops preview. The caller
+supplies this list; it proves neither membership nor authority. Nothing is saved.
