@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iron Bird · Hangar 02 controls</title>
+<link rel="stylesheet" href="controls.css">
+<main class="ib-kit">
+  <header class="ib-header">
+    <h1><img src="assets/mark.svg" width="42" alt="">Hangar 02 controls</h1>
+    <p>Synthetic specimen · CR-002 · S1 · Drawing B</p>
+  </header>
+  <p class="ib-note">Pencil first. Verdict later.</p>
+  <form class="ib-controls">
+    <div>
+      <label for="scenario">Evidence scenario</label>
+      <select id="scenario">
+        <option value="empty">Empty</option>
+        <option value="loading">Loading</option>
+        <option value="error">Error</option>
+        <option value="stale">Stale</option>
+        <option value="populated">Populated</option>
+      </select>
+    </div>
+    <button type="submit">Apply scenario</button>
+  </form>
+  <noscript>JavaScript is needed to switch the synthetic scenario.</noscript>
+  <p id="status" role="status" aria-atomic="true">Empty — No evidence supplied.</p>
+  <p id="observation" hidden></p>
+  <details>
+    <summary>What this specimen can show</summary>
+    <p>Physical validation: Not run. No tool execution or authorization. The interval applies only to S1 on Drawing B.</p>
+  </details>
+</main>
+<script type="module" src="specimen.mjs"></script>
+</html>
