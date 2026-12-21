@@ -286,3 +286,66 @@ export function jobCard(job, receipts) {
     'Operator: verify missing receipts and discrepancies before relying on this job.'
   ].join('\n')
 }
+
+const validTraceId = value => typeof value === 'string' && value.length > 0 && value.trim() === value
+const steps = [
+  ['findingId', 'finding'], ['challengeId', 'challenge'], ['dissentId', 'dissent'],
+  ['responseId', 'evidence'], ['directionId', 'decision'], ['correctionId', 'evidence'],
+  ['rerunId', 'evidence']
+]
+
+// The caller supplies append-ordered, reopened events and separately trusted pins.
+// This checks links, not the source, actors, measurements or reviewer independence.
+export function checkCorrectionTrace(events, pins) {
+  const blocked = { status: 'blocked', authenticated: false }
+  if (!pins || !Array.isArray(events)) return blocked
+  const { projectId, revision, originalObservationId, originalResultId,
+    correctedObservationId, rerunResultId } = pins
+  const ids = steps.map(([key]) => pins[key])
+  if (![projectId, ...ids, originalObservationId, originalResultId,
+    correctedObservationId, rerunResultId].every(validTraceId) ||
+    new Set(ids).size !== ids.length || originalObservationId === correctedObservationId ||
+    originalResultId === rerunResultId ||
+    !(validTraceId(revision) || (Number.isSafeInteger(revision) && revision > 0))) return blocked
+
+  const rows = new Map()
+  for (const [index, row] of events.entries()) {
+    if (row?.projectId !== projectId || !validTraceId(row.id) || rows.has(row.id)) return blocked
+    rows.set(row.id, { row, index })
+  }
+  const eventLinks = Object.fromEntries(steps.map(([key]) => [key, pins[key]]))
+  let previous = -1
+  const selected = []
+  for (const [key, type] of steps) {
+    const match = rows.get(pins[key])
+    if (!match || match.index <= previous) return blocked
+    const { row, index } = match
+    if (row.schemaVersion !== 1 || row.type !== type || row.revision !== revision ||
+      !row.payload || !validTraceId(row.payload.text)) return blocked
+    // Optional links may repeat context but must not contradict the pinned trace.
+    const corrected = key === 'correctionId' || key === 'rerunId'
+    const knownLinks = { ...eventLinks, previousObservationId: originalObservationId,
+      observationId: corrected ? correctedObservationId : originalObservationId,
+      proofResultId: corrected ? rerunResultId : originalResultId }
+    if (Object.entries(knownLinks).some(([link, expected]) =>
+      Object.hasOwn(row.payload, link) && row.payload[link] !== expected)) return blocked
+    selected.push(row)
+    previous = index
+  }
+
+  const [finding, objection, dissent, response, direction, correction, rerun] =
+    selected.map(row => row.payload)
+  const { findingId, challengeId, responseId, directionId, correctionId } = pins
+  if (![objection, dissent, response, direction, correction, rerun]
+    .every(payload => payload.findingId === findingId) ||
+    ![dissent, response, direction].every(payload => payload.challengeId === challengeId) ||
+    direction.responseId !== responseId || correction.directionId !== directionId ||
+    rerun.correctionId !== correctionId ||
+    finding.observationId !== originalObservationId ||
+    finding.proofResultId !== originalResultId || response.proofResultId !== originalResultId ||
+    correction.previousObservationId !== originalObservationId ||
+    correction.observationId !== correctedObservationId ||
+    rerun.observationId !== correctedObservationId || rerun.proofResultId !== rerunResultId) return blocked
+
+  return { status: 'linked', authenticated: false, events: structuredClone(selected) }
+}

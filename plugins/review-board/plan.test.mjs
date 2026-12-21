@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { openBlackBox } from '../../packages/black-box/index.mjs'
 
 async function stage(t, mutate) {
   const dir = mkdtempSync(join(tmpdir(), 'iron-plan-'))
@@ -43,9 +44,9 @@ async function stage(t, mutate) {
     t.diagnostic('fixture SDK; simulated host')
   }
   if (mutate) mutate(join(root, pkg.openclaw.extensions[0]))
-  const { default: entry, registerSpecialistCoordinator, createActiveBoard, jobCard } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
+  const { default: entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
   assert.equal(entry.id, manifest.id)
-  return { entry, registerSpecialistCoordinator, createActiveBoard, jobCard, manifest, digest, before }
+  return { entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace, manifest, digest, before }
 }
 
 test('standalone Review Board discovers one planner and enforces the host snapshot', async t => {
@@ -453,3 +454,89 @@ for (const roster of [['systems', 'safety'], ['safety', 'systems']]) {
     assert.deepEqual(coordinator.verifyPairs(result, pairs), counts)
   })
 }
+
+test('packaged correction trace preserves dissent and refuses incomplete or substituted links', async t => {
+  const { checkCorrectionTrace } = await stage(t)
+  const projectId = 'demo-a', revision = 1
+  const pins = { projectId, revision, findingId:'finding', challengeId:'objection',
+    dissentId:'dissent', responseId:'response', directionId:'direction', correctionId:'correction',
+    rerunId:'rerun', originalObservationId:'obs-1', originalResultId:'proof-1',
+    correctedObservationId:'obs-2', rerunResultId:'proof-2' }
+  const event = (id, type, payload) => ({ schemaVersion:1, id, type, projectId, revision,
+    actor:'synthetic fixture', source:'offline regression', timestamp:'2026-12-21T12:00:00Z',
+    payload:{ text:id, ...payload } })
+  const link = { findingId:'finding' }, challenge = { ...link, challengeId:'objection' }
+  const rows = [
+    event('finding', 'finding', { injected:true, observationId:'obs-1', proofResultId:'proof-1' }),
+    event('objection', 'challenge', { ...link, text:'10.04 is below 10.05. Why can’t we accept it?' }),
+    event('dissent', 'dissent', { ...challenge, text:'The nominal reading is inside tolerance.' }),
+    event('response', 'evidence', { ...challenge, proofResultId:'proof-1',
+      text:'10.01–10.07 mm crosses the upper limit; inconclusive.' }),
+    event('direction', 'decision', { ...challenge, responseId:'response', text:'Remeasure A1 width.',
+      alternatives:['Keep the original result'], rationale:'Reduce measurement uncertainty.' }),
+    event('correction', 'evidence', { ...link, directionId:'direction',
+      previousObservationId:'obs-1', observationId:'obs-2' }),
+    event('rerun', 'evidence', { ...link, correctionId:'correction',
+      observationId:'obs-2', proofResultId:'proof-2' })
+  ]
+  const baseline = structuredClone(rows)
+  const check = value => checkCorrectionTrace(value, pins)
+  const dir = mkdtempSync(join(tmpdir(), 'iron-correction-trace-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const path = join(dir, 'trace.sqlite')
+  const writer = openBlackBox({ path })
+  try { assert.equal(writer.importJSON(JSON.stringify(rows)), rows.length) }
+  finally { writer.close() }
+  const reader = openBlackBox({ path })
+  let reopened
+  try { reopened = reader.replay(projectId) }
+  finally { reader.close() }
+  const result = check(reopened)
+  assert.deepEqual(result, { status:'linked', authenticated:false, events:baseline })
+  result.events[2].payload.text = 'not persisted'
+  assert.deepEqual(reopened, baseline)
+  const blocked = { status:'blocked', authenticated:false }
+  for (const [i, row] of rows.entries()) {
+    assert.deepEqual(check(rows.filter((_, j) => i !== j)), blocked, 'missing ' + row.id)
+    for (const [key, value] of Object.entries(row.payload)) {
+      if (!key.endsWith('Id')) continue
+      for (const replacement of [undefined, value === 'obs-1' ? 'obs-2' : 'obs-1']) {
+        const candidate = structuredClone(rows)
+        if (replacement === undefined) delete candidate[i].payload[key]
+        else candidate[i].payload[key] = replacement
+        assert.deepEqual(check(candidate), blocked, row.id + '.' + key)
+      }
+    }
+  }
+  for (const candidate of [
+    [...rows.slice(0, 4), rows[5], rows[4], rows[6]],
+    [...rows, rows[2]],
+    [...rows.slice(0, 6), { ...rows[6], projectId:'other' }],
+    [...rows.slice(0, 6), { ...rows[6], revision:'1' }]
+  ]) assert.deepEqual(check(candidate), blocked)
+  const wrongChallenge = structuredClone(reopened)
+  wrongChallenge.at(-1).payload.challengeId = 'other'
+  assert.deepEqual(check(wrongChallenge), blocked, 'rerun.challengeId contradicts the objection')
+
+  const eventLinks = Object.fromEntries(
+    ['findingId', 'challengeId', 'dissentId', 'responseId', 'directionId', 'correctionId', 'rerunId']
+      .map(key => [key, pins[key]]))
+  for (const [i, row] of reopened.entries()) {
+    const corrected = i >= 5
+    const knownLinks = { ...eventLinks, previousObservationId: pins.originalObservationId,
+      observationId: corrected ? pins.correctedObservationId : pins.originalObservationId,
+      proofResultId: corrected ? pins.rerunResultId : pins.originalResultId }
+    for (const [key, value] of Object.entries(knownLinks)) {
+      if (Object.hasOwn(row.payload, key)) continue
+      const candidate = structuredClone(reopened)
+      candidate[i].payload[key] = value
+      assert.deepEqual(check(candidate), { status:'linked', authenticated:false, events:candidate },
+        'matching optional ' + row.id + '.' + key)
+      for (const wrong of ['other', null]) {
+        candidate[i].payload[key] = wrong
+        assert.deepEqual(check(candidate), blocked, 'contradictory optional ' + row.id + '.' + key)
+      }
+    }
+  }
+  assert.deepEqual(rows, baseline)
+})

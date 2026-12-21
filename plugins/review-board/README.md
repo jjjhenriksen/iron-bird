@@ -137,3 +137,17 @@ for every pair and returns the same counts or fixed error as `verify`.
 It retains no callbacks and uses the same expiry and disposal rules.
 Matching IDs cannot authenticate a callback or prove that all events arrived,
 that sessions were isolated or that anything was sealed. No live hook is registered.
+
+## Check a reopened correction trace (offline)
+
+The packaged entry exports `checkCorrectionTrace(events, pins)` for trusted
+in-process callers. It does not register a tool. Pass append-ordered Black Box
+v1 events for one project and independently selected pins: exact project ID
+and revision; finding, challenge, dissent, response, direction, correction and
+rerun event IDs; the original and corrected observation IDs; and the original
+and rerun Proof result IDs. See the packaged test for the payload links.
+
+A linked result returns copies of all seven events, including the original
+dissent. Missing, reordered, duplicate or mismatched links block the check.
+The check does not authenticate the history or actors, decide CR-002, grant
+authority, or establish an independent rerun. It changes no launch policy.
