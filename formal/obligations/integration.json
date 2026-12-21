@@ -24,6 +24,8 @@
     "integration/handoff-fixture.mjs",
     "integration/handoff.mjs",
     "integration/handoff.test.mjs",
+    "integration/inspection-binding.mjs",
+    "integration/inspection-binding.test.mjs",
     "integration/mitigation-plan.mjs",
     "integration/mitigation-plan.test.mjs",
     "integration/patch-base.mjs",
