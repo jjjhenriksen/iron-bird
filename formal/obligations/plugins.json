@@ -64,6 +64,8 @@
     "plugins/project/openclaw.plugin.json",
     "plugins/project/package.json",
     "plugins/project/panel.js",
+    "plugins/project/inspection-write.test.mjs",
+    "plugins/project/inspection-entry.mjs",
     "plugins/project/preview.test.mjs",
     "plugins/project/project.webp",
     "plugins/proof/README.md",
