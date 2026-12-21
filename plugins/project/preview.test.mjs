@@ -84,7 +84,7 @@ test('packaged panel inspects reopened responsibility pins, not mixed revisions'
   const dir = join(root, 'pkg')
   execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), dir])
   const { controlUi, id } = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json')))
-  const { default: plugin, inspect } = await import(pathToFileURL(join(dir, controlUi.entry)))
+  const { default: plugin, inspect, fileStatus } = await import(pathToFileURL(join(dir, controlUi.entry)))
   assert.equal(plugin.id, id)
   assert.match(readFileSync(join(dir, controlUi.styles[0]), 'utf8'), /data:image\/webp/)
   const file = join(root, 'test.db')
@@ -98,15 +98,19 @@ test('packaged panel inspects reopened responsibility pins, not mixed revisions'
   let record
   try { record = reopened.readProject('P', 'S') } finally { reopened.close() }
   assert.deepEqual(inspect(JSON.stringify(record)), { name: 'Bench', ...plan })
+  const stripped = { ...record }
+  delete stripped.responsibility
+  assert.equal(fileStatus(inspect(JSON.stringify(stripped))),
+    'File revision 1 · No responsibility plan in this file')
   for (const change of [{ projectId: 'Q' }, { snapshotId: 'T' }, { revision: 2 },
     { scope: '' }, { assemblies: [row, row] }, { assemblies: [{ ...row, owner: ' ' }] }])
     assert.throws(() => inspect(JSON.stringify({ manifest, responsibility: { ...plan, ...change } })))
-  for (const text of ['{', 'null', JSON.stringify({ manifest }),
+  for (const text of ['{', 'null', JSON.stringify({ manifest, responsibility: null }),
     JSON.stringify(record).replace('"revision":1', '"revision":1.00000000000000001')])
     assert.throws(() => inspect(text))
 })
 
-test('save, exit and reopen through the packaged tool without a panel', t => {
+test('save without a plan, exit, and inspect the same reopened revision in the packaged panel', async t => {
   const root = mkdtempSync(join(tmpdir(), 'saved-project-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const dir = join(root, 'project')
@@ -130,6 +134,12 @@ test('save, exit and reopen through the packaged tool without a panel', t => {
   assert.equal(run(create).details.manifest.revision, 1)
   const {schemaVersion, projectId, id, revision, name} = run(open).details.manifest
   assert.deepEqual({schemaVersion, projectId, id, revision, name}, {schemaVersion: 1, projectId: 'A', id: 'S', revision: 1, name: 'Demo A'})
+  const { controlUi } = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json')))
+  const { inspect, fileStatus } = await import(pathToFileURL(join(dir, controlUi.entry)))
+  const ordinary = inspect(JSON.stringify(run(open).details))
+  assert.equal(fileStatus(ordinary), 'File revision 1 · No responsibility plan in this file')
+  assert.deepEqual(ordinary,
+    { name, projectId, snapshotId: id, revision })
   assert.throws(() => run({...open, projectId: 'B'}), /No match/)
   assert.throws(() => run({...open, database: 'other'}), /Check the project/)
   assert.throws(() => run({...create, revision: 1, name: ' '}), /Check the project/)
