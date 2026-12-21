@@ -76,3 +76,32 @@ test('standalone project preview preserves pins without writes', async t => {
   assert.equal(JSON.stringify(fields), original)
   assert.equal(readFileSync(path, 'utf8'), original)
 })
+
+test('packaged panel inspects reopened responsibility pins, not mixed revisions', async t => {
+  const { sqliteStore } = await import('../../packages/core/storage.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'project-panel-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'pkg')
+  execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), dir])
+  const { controlUi, id } = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json')))
+  const { default: plugin, inspect } = await import(pathToFileURL(join(dir, controlUi.entry)))
+  assert.equal(plugin.id, id)
+  assert.match(readFileSync(join(dir, controlUi.styles[0]), 'utf8'), /data:image\/webp/)
+  const file = join(root, 'test.db')
+  const manifest = { schemaVersion: 1, projectId: 'P', id: 'S', revision: 1, name: 'Bench',
+    configurations: [], claims: [], dependencies: [], evidence: [] }
+  const row = { assemblyId: 'Wing', owner: 'Structures' }
+  const plan = { projectId: 'P', snapshotId: 'S', revision: 1, scope: 'Load test', assemblies: [row] }
+  const db = sqliteStore(file)
+  try { db.write(manifest, 0, plan) } finally { db.close() }
+  const reopened = sqliteStore(file)
+  let record
+  try { record = reopened.readProject('P', 'S') } finally { reopened.close() }
+  assert.deepEqual(inspect(JSON.stringify(record)), { name: 'Bench', ...plan })
+  for (const change of [{ projectId: 'Q' }, { snapshotId: 'T' }, { revision: 2 },
+    { scope: '' }, { assemblies: [row, row] }, { assemblies: [{ ...row, owner: ' ' }] }])
+    assert.throws(() => inspect(JSON.stringify({ manifest, responsibility: { ...plan, ...change } })))
+  for (const text of ['{', 'null', JSON.stringify({ manifest }),
+    JSON.stringify(record).replace('"revision":1', '"revision":1.00000000000000001')])
+    assert.throws(() => inspect(text))
+})

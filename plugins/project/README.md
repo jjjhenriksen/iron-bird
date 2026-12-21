@@ -48,3 +48,13 @@ outside the Core snapshot. Each assembly ID must appear only once (exact,
 case-sensitive); labels must be nonblank without surrounding whitespace.
 A stale revision, duplicate ID or absent owner stops preview. The caller
 supplies this list; it proves neither membership nor authority. Nothing is saved.
+
+## Inspect a saved revision
+
+In Project, choose a synthetic UTF-8 file (up to 1 MiB) produced by
+`JSON.stringify(store.readProject(projectId, id))` with a responsibility plan.
+Use compact JSON: reformatted or lossy input is rejected. Compare the displayed
+project, snapshot and revision with your intended record. Clear removes the
+preview. This checks the responsibility projection only, not the full manifest,
+file origin, currency or owner authority. No database access, upload or write.
+Portrait: project.webp from the website at 91843c6.
