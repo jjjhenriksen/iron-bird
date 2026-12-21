@@ -103,7 +103,10 @@
     "plugins/requirements/index.mjs",
     "plugins/requirements/openclaw.plugin.json",
     "plugins/requirements/package.json",
-    "plugins/requirements/plugin.test.mjs"
+    "plugins/requirements/panel.js",
+    "plugins/requirements/plugin.test.mjs",
+    "plugins/requirements/requirements.webp",
+    "plugins/requirements/trace.mjs"
   ],
   "Enforce lifecycle ordering, applicability and holds through storage and maintenance": [
     "plugins/field-investigation/baseline.mjs",
