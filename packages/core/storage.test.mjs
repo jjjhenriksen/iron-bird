@@ -2,10 +2,10 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { memoryStore, sqliteNameLookup, sqliteStore } from './storage.mjs'
+import { dirname, join } from 'node:path'
+import { memoryStore, sqlitePairLookup, sqliteNameLookup, sqliteStore } from './storage.mjs'
 
 const first = { schemaVersion: 1, projectId: 'lab', id: 'trial', revision: 1, name: 'Arm',
   claims: [], dependencies: [], evidence: [],
@@ -207,7 +207,8 @@ function writeProcess(file, manifest, pair, interrupt = false) {
     store.write(...args)
     store.close()
   `
-  const args = [manifest, manifest.revision - 1, responsibility(manifest.revision), pair]
+  const args = [manifest, manifest.revision - 1, responsibility(manifest.revision)]
+  if (pair !== undefined) args.push(pair)
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', script, file,
     JSON.stringify(args), String(interrupt)], { cwd: import.meta.dirname })
   assert.equal(child.status, interrupt ? 73 : 0, String(child.stderr))
@@ -325,4 +326,136 @@ test('name lookup fails closed on missing scope, missing file or inconsistent pi
   } finally {
     db.close()
   }
+})
+
+function files(file) {
+  const dir = dirname(file)
+  return readdirSync(dir).sort().map(name => [name, readFileSync(join(dir, name))])
+}
+
+test('fresh scoped pair lookup returns only the exact inconclusive revision', t => {
+  const file = database(t)
+  const pair = samplePair(2)
+  pair.proof = inspect(pair.proof.contract, { ...pair.proof.observation, value: 10.05 })
+  assert.equal(pair.proof.status, 'inconclusive')
+  writeProcess(file, first)
+  writeProcess(file, next, pair)
+  writeProcess(file, { ...next, revision: 3 })
+  const before = files(file)
+  for (const revision of [1, 2, 3]) {
+    const result = execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import { sqlitePairLookup } from './storage.mjs'
+      const lookup = sqlitePairLookup(process.argv[1], ['lab'])
+      console.log(JSON.stringify(lookup('lab', 'trial', Number(process.argv[2]))))
+    `, file, String(revision)], { cwd: import.meta.dirname })
+    assert.deepEqual(JSON.parse(result), revision === 2 ? pair : null)
+    assert.deepEqual(files(file), before)
+  }
+  const scope = ['other']
+  const foreign = sqlitePairLookup(file, scope)
+  scope.push('lab')
+  assert.equal(foreign('lab', 'trial', 2), null)
+  const lookup = sqlitePairLookup(file, ['lab'])
+  assert.equal(lookup('lab', 'other', 2), null)
+  for (const invalid of [0, -1, 1.5, '2', undefined, Number.MAX_SAFE_INTEGER + 1])
+    assert.throws(() => lookup('lab', 'trial', invalid), /exact/)
+  assert.deepEqual(files(file), before)
+})
+
+test('pair lookup refuses missing storage or malformed pins without leaking records', t => {
+  const file = database(t)
+  for (const ids of [undefined, [], [''], ['lab', null], ['lab', 'lab']])
+    assert.throws(() => sqlitePairLookup(file, ids), /scope/)
+  const lookup = sqlitePairLookup(file, ['lab'])
+  const refuse = () => {
+    const before = files(file)
+    assert.throws(() => lookup('lab', 'trial', 1), error =>
+      error.message === 'Cannot verify the stored pair. Ask the host to check the private rollback-journal database.')
+    assert.deepEqual(files(file), before)
+  }
+  refuse()
+  assert.equal(existsSync(file), false)
+  writeProcess(file, first, samplePair(1))
+  for (const sql of [
+    "UPDATE ib_pairs SET payload=json_set(payload,'$.proof.observation.projectId','secret')",
+    "UPDATE ib_pairs SET payload=json_set(payload,'$.criterion.projectId','secret')",
+    "UPDATE ib_pairs SET payload='secret'"
+  ]) {
+    const db = new DatabaseSync(file)
+    try { db.exec(sql) } finally { db.close() }
+    refuse()
+  }
+})
+
+test('pair lookup refuses WAL without sidecar creation or mutation', t => {
+  const file = database(t)
+  writeProcess(file, first, samplePair(1))
+  const db = new DatabaseSync(file)
+  const check = () => {
+    const before = files(file)
+    assert.throws(() => sqlitePairLookup(file, ['lab'])('lab', 'trial', 1), /rollback-journal/)
+    assert.deepEqual(files(file), before)
+  }
+  try {
+    db.exec('PRAGMA journal_mode=WAL; BEGIN IMMEDIATE')
+    assert.ok(existsSync(file + '-wal'))
+    check()
+    db.exec('ROLLBACK')
+  } finally { db.close() }
+  assert.ok(!existsSync(file + '-wal'))
+  check()
+})
+
+test('pair lookup retains a same-process SQLite writer lock', t => {
+  const file = database(t)
+  const pair = samplePair(1)
+  writeProcess(file, first, pair)
+  const probe = () => execFileSync(process.execPath, ['-e', `
+    const db = new (require('node:sqlite').DatabaseSync)(process.argv[1])
+    try { db.exec('BEGIN IMMEDIATE; ROLLBACK'); console.log('free') }
+    catch (e) { console.log(e.message) }
+    finally { db.close() }
+  `, file], { encoding: 'utf8' }).trim()
+  const db = new DatabaseSync(file)
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    assert.match(probe(), /locked/)
+    assert.deepEqual(sqlitePairLookup(file, ['lab'])('lab', 'trial', 1), pair)
+    assert.match(probe(), /locked/)
+    db.exec('ROLLBACK')
+    assert.equal(probe(), 'free')
+  } finally { db.close() }
+})
+
+test('scoped lookup checks each observation independently before disclosure', t => {
+  const file = database(t)
+  const pair = samplePair(2)
+  pair.proof = inspect(pair.proof.contract, { ...pair.proof.observation, value: 10.05 })
+  writeProcess(file, first)
+  writeProcess(file, next, pair)
+  const lookup = sqlitePairLookup(file, ['lab'])
+  function replace(proof) {
+    const db = new DatabaseSync(file)
+    try {
+      db.prepare('UPDATE ib_pairs SET payload=? WHERE rev=2').run(JSON.stringify({ ...pair, proof }))
+    } finally { db.close() }
+    return files(file)
+  }
+  const reading = pair.proof.observation
+  for (const observation of [undefined, null, ...[
+    { schemaVersion: 999 }, { value: 'secret' }, { value: null },
+    { expandedUncertainty: -1 }, { expandedUncertainty: '0' },
+    { expandedUncertainty: undefined }, { revision: 1 }, { id: '' },
+    { specimenId: 'foreign' }, { unit: 'foreign' }, { source: '' }
+  ].map(change => ({ ...reading, ...change }))]) {
+    const before = replace({ ...pair.proof, observation })
+    assert.throws(() => lookup('lab', 'trial', 2), {
+      message: 'Cannot verify the stored pair. Ask the host to check the private rollback-journal database.'
+    })
+    assert.deepEqual(files(file), before)
+  }
+  const blocked = inspect(pair.proof.contract)
+  const before = replace(blocked)
+  assert.deepEqual(lookup('lab', 'trial', 2), { ...pair, proof: blocked })
+  assert.deepEqual(files(file), before)
 })

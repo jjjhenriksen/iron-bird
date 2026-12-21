@@ -68,3 +68,26 @@ Blank names, bad scope, missing files and invalid heads raise errors.
 Each call reads current heads in one read-only query. It does not create
 tables, search old names or grant write access. Check the revision again
 when opening the project; it may have changed.
+
+## Read an exact pair without knowing its criterion ID
+
+The host supplies an existing private SQLite file and a nonempty list of
+authorized project IDs to `sqlitePairLookup(file, projectIds)`. Neither input
+comes from chat. Pass only the returned function onward and replace it when
+access changes. Call `lookup(projectId, snapshotId, revision)` with a positive
+integer revision. An out-of-scope project or absent exact pair returns null.
+Invalid pins, malformed records and unavailable storage raise errors. The
+linked event checks identity only; there is no search for an earlier pair.
+Use `readPair` when a particular criterion ID must match.
+
+Requires a stable regular file in rollback-journal mode and permission to
+launch a bounded Node header probe on each in-scope lookup. No concurrent
+file replacement or journal-mode changes. The reader does not initialize or
+migrate storage. Structural checks do not establish semantic agreement,
+measurement validity, approval or provenance.
+
+Only a blocked result may omit the observation. A present observation must
+have v1 project and revision pins, matching specimen, drawing, build,
+conditions, dimension and unit, nonblank ID, source, author and timestamp,
+a finite numeric value and finite nonnegative expanded uncertainty.
+The reader does not recompute the verdict.

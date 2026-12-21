@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import { decodeManifest, encodeManifest } from './index.mjs'
 
@@ -209,4 +210,63 @@ export function sqliteNameLookup(file, projectIds) {
       db.close()
     }
   }
+}
+
+// A read-only SQLite connection can still create WAL sidecars. Check the
+// stable host file in a child: closing a raw fd here can release POSIX locks.
+function rollbackFile(file) {
+  if (process.permission) return false
+  return execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { openSync, readFileSync, readSync, fstatSync } from 'node:fs'
+    const fd = openSync(readFileSync(0, 'utf8'), 'r')
+    const header = Buffer.alloc(20)
+    if (fstatSync(fd).isFile() && readSync(fd, header, 0, 20, 0) === 20 &&
+        header[18] === 1 && header[19] === 1) process.stdout.write('rollback')
+  `], { input: file, env: {}, encoding: 'utf8', timeout: 2000,
+    maxBuffer: 1024, stdio: ['pipe', 'pipe', 'ignore'] }) === 'rollback'
+}
+
+export function sqlitePairLookup(file, projectIds) {
+  const valid = x => typeof x === 'string' && x.length && x === x.trim() && !x.includes('\0')
+  if (!valid(file) || !Array.isArray(projectIds) || !projectIds.length ||
+      new Set(projectIds).size !== projectIds.length || !Array.from(projectIds).every(valid))
+    throw TypeError('Expected private pair storage and project scope')
+  const allowed = new Set(projectIds)
+  return function lookup(projectId, snapshotId, revision) {
+    if (!valid(projectId) || !valid(snapshotId) || !Number.isSafeInteger(revision) || revision < 1)
+      throw TypeError('Expected exact project, snapshot and revision')
+    if (!allowed.has(projectId)) return null
+    try {
+      if (!rollbackFile(file)) throw Error()
+      const db = new DatabaseSync(file, { readOnly: true })
+      try {
+        const rows = db.prepare(`SELECT p.payload, e.project, e.body FROM ib_pairs p
+          LEFT JOIN ib_project_events e ON e.seq = p.seq
+          WHERE p.k = ? AND p.rev = ? LIMIT 2`).all(key(projectId, snapshotId), revision)
+        if (!rows.length) return null
+        const [{ payload, project, body }] = rows
+        const manifest = decodeManifest(body)
+        if (rows.length !== 1 || project !== JSON.stringify(projectId) ||
+            manifest.projectId !== projectId || manifest.id !== snapshotId ||
+            manifest.revision !== revision) throw Error()
+        const pair = checkPair(JSON.parse(payload), projectId, revision)
+        checkObservation(pair.proof)
+        return pair
+      } finally { db.close() }
+    } catch {
+      throw Error('Cannot verify the stored pair. Ask the host to check the private rollback-journal database.')
+    }
+  }
+}
+
+function checkObservation({ status, contract, observation: reading }) {
+  if (status === 'blocked' && reading === undefined) return
+  const text = value => typeof value === 'string' && value.trim().length > 0
+  const scope = ['specimenId', 'designRevision', 'asBuilt', 'conditions', 'dimension', 'unit']
+  if (reading?.schemaVersion !== 1 || reading.projectId !== contract.projectId ||
+      reading.revision !== contract.revision ||
+      !scope.every(field => text(reading[field]) && reading[field] === contract[field]) ||
+      ![reading.id, reading.source, reading.author, reading.recordedAt].every(text) ||
+      !Number.isFinite(reading.value) || !Number.isFinite(reading.expandedUncertainty) ||
+      reading.expandedUncertainty < 0) throw TypeError('Invalid stored observation')
 }
