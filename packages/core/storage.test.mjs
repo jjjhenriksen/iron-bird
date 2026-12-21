@@ -2,10 +2,10 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { memoryStore, sqliteStore } from './storage.mjs'
+import { memoryStore, sqliteNameLookup, sqliteStore } from './storage.mjs'
 
 const first = { schemaVersion: 1, projectId: 'lab', id: 'trial', revision: 1, name: 'Arm',
   claims: [], dependencies: [], evidence: [],
@@ -268,4 +268,61 @@ test('exit before commit leaves no pair, event or head change on create or repla
   const head = { manifest: first, responsibility: responsibility(1) }
   assert.deepEqual(reopen(file, 1), { head, events: [{ sequence: 1, ...head }], pair: a })
   assert.equal(reopen(file, 2).pair, null)
+})
+
+test('fresh name lookup uses only current heads in the host scope and never writes', t => {
+  const file = database(t)
+  const demo = { ...first, name: 'Demo A' }
+  writeProcess(file, demo, samplePair(1))
+  const fresh = () => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { sqliteNameLookup } from './storage.mjs'
+    console.log(JSON.stringify(sqliteNameLookup(process.argv[1], ['lab'])('Demo A')))
+  `, file], { cwd: import.meta.dirname }))
+  const pins = { projectId: 'lab', snapshotId: 'trial', revision: 1 }
+  const before = readFileSync(file)
+  assert.deepEqual(fresh(), pins)
+  assert.deepEqual(readFileSync(file), before) // includes event, plan and Proof pair
+
+  const scope = ['lab']
+  const lookup = sqliteNameLookup(file, scope)
+  scope.push('other')
+  const store = sqliteStore(file)
+  try {
+    store.write({ ...demo, projectId: 'other', configurations: [
+      { ...demo.configurations[0], projectId: 'other' }] }, 0)
+    assert.deepEqual(lookup('Demo A'), pins)
+    const second = { ...demo, id: 'second' }
+    store.write(second, 0)
+    assert.deepEqual(fresh(), { status: 'ambiguous' })
+    store.write({ ...second, revision: 2, name: 'Demo B' }, 1)
+  } finally {
+    store.close()
+  }
+  const afterRename = readFileSync(file)
+  assert.deepEqual(fresh(), pins)
+  assert.deepEqual(lookup('Demo B'), { ...pins, snapshotId: 'second', revision: 2 })
+  assert.equal(sqliteNameLookup(file, ['other'])('Demo B'), null)
+  for (const name of ['demo A', 'Demo A ', 'Demo', 'missing']) assert.equal(lookup(name), null)
+  assert.deepEqual(readFileSync(file), afterRename)
+})
+
+test('name lookup fails closed on missing scope, missing file or inconsistent pins', t => {
+  const file = database(t)
+  for (const scope of [undefined, [], [' '], 'lab', ['lab', null]])
+    assert.throws(() => sqliteNameLookup(file, scope), /scope/)
+  const lookup = sqliteNameLookup(file, ['lab'])
+  for (const name of [undefined, ' ', { name: 'Arm', projectId: 'lab' }])
+    assert.throws(() => lookup(name), /name/)
+  assert.throws(() => lookup('Arm'))
+  assert.equal(existsSync(file), false)
+  writeProcess(file, first, samplePair(1))
+  const db = new DatabaseSync(file)
+  try {
+    db.exec('UPDATE ib_heads SET rev = 2')
+    assert.throws(() => lookup('Arm'), /Invalid project head/)
+    db.prepare('UPDATE ib_heads SET rev = 1, k = ?').run(JSON.stringify(['lab', 'wrong']))
+    assert.throws(() => lookup('Arm'), /Invalid project head/)
+  } finally {
+    db.close()
+  }
 })

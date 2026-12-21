@@ -178,3 +178,35 @@ export function sqliteStore(file) {
     throw error
   }
 }
+
+// Only the trusted host picks the file and projects. Give callers just the function.
+export function sqliteNameLookup(file, projectIds) {
+  if (!Array.isArray(projectIds) || !projectIds.length)
+    throw TypeError('Expected a private project scope')
+  const allowed = new Set(projectIds)
+  for (const id of allowed)
+    if (typeof id !== 'string' || !id.trim()) throw TypeError('Invalid project scope')
+
+  return function lookup(name) {
+    if (typeof name !== 'string' || !name.trim()) throw TypeError('Expected a project name')
+    const db = new DatabaseSync(file, { readOnly: true })
+    try {
+      // One statement sees one snapshot. Do not open the schema-writing adapter.
+      let match = null
+      for (const { k, rev, body } of db.prepare('SELECT k, rev, body FROM ib_heads').iterate()) {
+        const [projectId] = JSON.parse(k)
+        if (!allowed.has(projectId)) continue
+        const manifest = decodeManifest(body)
+        if (key(manifest.projectId, manifest.id) !== k ||
+            !Number.isSafeInteger(rev) || rev < 1 || rev !== manifest.revision)
+          throw Error('Invalid project head')
+        if (manifest.name !== name) continue
+        if (match) return { status: 'ambiguous' }
+        match = { projectId, snapshotId: manifest.id, revision: rev }
+      }
+      return match
+    } finally {
+      db.close()
+    }
+  }
+}

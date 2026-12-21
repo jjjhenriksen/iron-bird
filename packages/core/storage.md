@@ -52,3 +52,19 @@ pair or null for an absent pin, never a newer substitute. SQLite adds an empty
 companion table. One JSON payload per paired event commits with the new head,
 event and optional plan. No backfill, inheritance, or change to event shape.
 Memory rejects pairs. No chat or panel is wired by this storage operation.
+
+## Find a saved project by name
+
+The trusted host calls `sqliteNameLookup(privateFile, allowedProjectIds)`.
+Use an existing private file and a nonempty list of project IDs the user
+may read. Never take either from chat. Pass only the returned function to
+the caller. Make a new one when access changes. Core copies the list; it
+does not check who the user is or revoke old functions.
+
+Call `lookup('Demo A')` with the exact current name. Case and spaces count.
+A single match returns `{ projectId, snapshotId, revision }`. No match gives
+`null`. On `{ status: 'ambiguous' }`, ask for a clearer name. Do not guess.
+Blank names, bad scope, missing files and invalid heads raise errors.
+Each call reads current heads in one read-only query. It does not create
+tables, search old names or grant write access. Check the revision again
+when opening the project; it may have changed.
