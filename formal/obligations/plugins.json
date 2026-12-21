@@ -15,9 +15,11 @@
     "plugins/change-impact/README.md",
     "plugins/change-impact/build.mjs",
     "plugins/change-impact/impact.test.mjs",
+    "plugins/change-impact/impact.webp",
     "plugins/change-impact/index.mjs",
     "plugins/change-impact/openclaw.plugin.json",
     "plugins/change-impact/package.json",
+    "plugins/change-impact/panel.js",
     "plugins/continuous-improvement/README.md",
     "plugins/continuous-improvement/build.mjs",
     "plugins/continuous-improvement/index.mjs",
@@ -31,10 +33,13 @@
     "plugins/events.mjs",
     "plugins/events.test.mjs",
     "plugins/evidence-exchange/README.md",
+    "plugins/evidence-exchange/build.mjs",
+    "plugins/evidence-exchange/exchange.webp",
     "plugins/evidence-exchange/export.test.mjs",
     "plugins/evidence-exchange/index.mjs",
     "plugins/evidence-exchange/openclaw.plugin.json",
     "plugins/evidence-exchange/package.json",
+    "plugins/evidence-exchange/panel.js",
     "plugins/field-investigation/README.md",
     "plugins/field-investigation/build.mjs",
     "plugins/field-investigation/index.mjs",
@@ -58,7 +63,9 @@
     "plugins/project/index.mjs",
     "plugins/project/openclaw.plugin.json",
     "plugins/project/package.json",
+    "plugins/project/panel.js",
     "plugins/project/preview.test.mjs",
+    "plugins/project/project.webp",
     "plugins/proof/README.md",
     "plugins/proof/build.mjs",
     "plugins/proof/index.mjs",
@@ -95,7 +102,9 @@
     "plugins/test-stand/index.mjs",
     "plugins/test-stand/openclaw.plugin.json",
     "plugins/test-stand/package.json",
-    "plugins/test-stand/stand.test.mjs"
+    "plugins/test-stand/panel.js",
+    "plugins/test-stand/stand.test.mjs",
+    "plugins/test-stand/test-stand.webp"
   ],
   "Maintain scoped traceability from requirements and hazards to inspections and verification": [
     "plugins/requirements/README.md",
@@ -103,7 +112,10 @@
     "plugins/requirements/index.mjs",
     "plugins/requirements/openclaw.plugin.json",
     "plugins/requirements/package.json",
-    "plugins/requirements/plugin.test.mjs"
+    "plugins/requirements/panel.js",
+    "plugins/requirements/plugin.test.mjs",
+    "plugins/requirements/requirements.webp",
+    "plugins/requirements/trace.mjs"
   ],
   "Enforce lifecycle ordering, applicability and holds through storage and maintenance": [
     "plugins/field-investigation/baseline.mjs",

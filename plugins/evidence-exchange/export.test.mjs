@@ -89,3 +89,31 @@ test('reject changed manifest, content, extra or missing files and repinned appr
   input.expectedManifestSha256 = digest(input.bundle.manifest)
   await assert.rejects(receive(input), /Scope/)
 })
+
+test('packaged local comparison matches Node and rejects altered inputs', async t => {
+  const { mkdtempSync, rmSync, readFileSync } = await import('node:fs')
+  const { execFileSync } = await import('node:child_process')
+  const { tmpdir } = await import('node:os')
+  const { fileURLToPath, pathToFileURL } = await import('node:url')
+  const root = mkdtempSync(tmpdir() + '/exchange-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = root + '/pkg/'
+  execFileSync(process.execPath, [fileURLToPath(new URL('build.mjs', import.meta.url)), dir])
+  const config = JSON.parse(readFileSync(dir + 'openclaw.plugin.json'))
+  const panel = await import(pathToFileURL(dir + config.controlUi.entry))
+  assert.equal(panel.default.id, plugin.id)
+  assert.match(readFileSync(dir + config.controlUi.styles[0], 'utf8'), /data:image\/webp/)
+  const { bundle, manifestSha256 } = exportEvidence(request)
+  const criteria = { projectId: 'rig', revision: 1, expectedManifestSha256: manifestSha256,
+    provenance: [second, first].map(({ id, actor, source }) => ({ id, actor, source })) }
+  const check = (data, pins) => panel.compare(JSON.stringify(data), JSON.stringify(pins))
+  const { importEvidence } = await import('./index.mjs')
+  assert.deepEqual(await check(bundle, criteria), importEvidence({ ...criteria, bundle }))
+  for (const change of [{ revision: '1' }, { projectId: 'other' }, { bundle },
+    { provenance: criteria.provenance.toReversed() }, { expectedManifestSha256: 'wrong' }])
+    await assert.rejects(check(bundle, { ...criteria, ...change }))
+  await assert.rejects(panel.compare(JSON.stringify(bundle), '{"revision":3,' + JSON.stringify(criteria).slice(1)))
+  await assert.rejects(check({ ...bundle, manifest: bundle.manifest + ' ' }, criteria))
+  bundle.files['evidence-1.txt'] += '\n'
+  await assert.rejects(check(bundle, criteria))
+})
