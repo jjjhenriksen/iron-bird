@@ -1,4 +1,13 @@
-# Formal Workbench: synthetic guard interlock
+# Iron Bird Formal Workbench
+
+*Make evidence load-bearing.*
+
+Can the guard open while the motor runs? Compare the two finite models and
+inspect the shortest path to the fault. Neither model tests hardware.
+
+Synthetic example · `iron_bird_check_interlock`
+
+## Use and limits
 
 From the repository root on Node 24, run
 `node plugins/formal-workbench/build.mjs NEW_DIRECTORY` to package the plugin.

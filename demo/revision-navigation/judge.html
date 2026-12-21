@@ -36,27 +36,36 @@
   <p>Uncertainty unknown. No release decision. Reset clears this page’s findings only.</p>
 </main>
 <script type="module">
-  import { scope, walkthrough } from './judge.mjs'
-  const run = walkthrough()
-  const actions = document.querySelector('#actions')
-  document.querySelector('#scope').textContent = scope
-  function render(action) {
-    const rows = run(action)
-    document.querySelector('#heading').textContent = !rows.length ? 'Not run'
-      : action === 'replay' ? 'Synthetic replay' : 'Latest check'
-    document.querySelector('#events').replaceChildren(...rows.map(text => {
-      const item = document.createElement('li')
-      item.textContent = text
-      return item
-    }))
-    actions.querySelector('[value=replay]').disabled = !rows.length
+  try {
+    const { scope, walkthrough } = await import('./judge.mjs')
+    start(scope, walkthrough)
+  } catch {
+    document.querySelector('#heading').textContent =
+      'Could not load the specimen check. Restore judge.mjs in the demo folder, then reload this page.'
   }
-  for (const button of actions.children) button.onclick = () => {
-    render(button.value)
-    if (button.value === 'reset') actions.firstElementChild.focus()
+
+  function start(scope, walkthrough) {
+    const run = walkthrough()
+    const actions = document.querySelector('#actions')
+    document.querySelector('#scope').textContent = scope
+    function render(action) {
+      const rows = run(action)
+      document.querySelector('#heading').textContent = !rows.length ? 'Not run'
+        : action === 'replay' ? 'Synthetic replay' : 'Latest check'
+      document.querySelector('#events').replaceChildren(...rows.map(text => {
+        const item = document.createElement('li')
+        item.textContent = text
+        return item
+      }))
+      actions.querySelector('[value=replay]').disabled = !rows.length
+    }
+    for (const button of actions.children) button.onclick = () => {
+      render(button.value)
+      if (button.value === 'reset') actions.firstElementChild.focus()
+    }
+    render('reset')
+    actions.hidden = false
   }
-  render('reset')
-  actions.hidden = false
 </script>
 </body>
 </html>

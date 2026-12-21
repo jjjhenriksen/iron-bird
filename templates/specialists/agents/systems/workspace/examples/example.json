@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "projectId": "demo",
+  "revision": 2,
+  "role": "systems",
+  "agentId": "demo-systems",
+  "source": "fixture",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "packet": "Two serial 60 ms stages each have 70 ms allocations. Path limit 100 ms."
+}

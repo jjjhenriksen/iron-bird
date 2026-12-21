@@ -33,14 +33,40 @@ test('standalone project preview preserves pins without writes', async t => {
   const fileJson = readFileSync(path, 'utf8')
   const run = input => tools[0].execute('fixture', { ...pins, ...input })
   const conversation = { fields, confirmed: true }
+  const first = { assemblyId: 'deck', owner: 'Team A' }
+  const second = { assemblyId: 'pier', owner: 'Team B' }
+  const responsibility = {
+    projectId: 'P', snapshotId: 'S', revision: 2, scope: 'Span fit', assemblies: [first, second]
+  }
+  for (const source of [{ fileJson }, conversation]) {
+    const checked = await run({ ...source, responsibility })
+    assert.deepEqual(checked.details.responsibility, responsibility)
+    assert.ok(checked.content[0].text.includes(JSON.stringify(responsibility)))
+    assert.ok(!Object.hasOwn(checked.details.snapshot, 'responsibility'))
+    checked.details.responsibility.assemblies[0].owner = 'changed'
+    assert.equal(first.owner, 'Team A')
+    for (const bad of [
+      { projectId: 'Q' }, { snapshotId: 'other' }, { revision: 1 }, { revision: '2' },
+      { scope: ' ' }, { assemblies: [] }, { assemblies: [first, { ...second, assemblyId: 'deck' }] },
+      { assemblies: [{ assemblyId: 'pier' }] }, { assemblies: [{ ...first, owner: ' ' }] },
+      { assemblies: [{ ...first, approved: true }] }, { approved: true }
+    ]) await assert.rejects(run({ ...source, responsibility: { ...responsibility, ...bad } }),
+      /responsibility|scope|assembly/i)
+  }
   const result = await run({ fileJson })
+  assert.ok(!Object.hasOwn(result.details, 'responsibility'))
   assert.deepEqual(result, await run(conversation))
   assert.deepEqual(result.details.snapshot.claims, [])
   assert.equal(result.details.snapshot.revision, 2)
   assert.ok(Object.keys(result.details.defaults.milestones).length)
   for (const source of [{ fileJson }, conversation]) {
-    for (const revision of [3, '2'])
-      await assert.rejects(run({ ...source, revision }), /pin mismatch/)
+    for (const mismatch of [{ projectId: 'other' }, { snapshotId: 'T' }, { revision: 3 },
+      { revision: '2' }, { projectId: 'other', snapshotId: 'T', revision: 3 }]) {
+      await assert.rejects(run({ ...source, ...mismatch }), {
+        name: 'TypeError',
+        message: 'Project pin mismatch: check ' + Object.keys(mismatch).join(', ') + ' against the source.'
+      })
+    }
   }
   await assert.rejects(run({ fileJson: '{"revision":3,' + original.slice(1) }), /Duplicate/)
   await assert.rejects(run({ fileJson, ...conversation }), /one source/)
@@ -49,4 +75,33 @@ test('standalone project preview preserves pins without writes', async t => {
   await assert.rejects(run({ fileJson, preset: '__proto__' }), /Unknown preset/)
   assert.equal(JSON.stringify(fields), original)
   assert.equal(readFileSync(path, 'utf8'), original)
+})
+
+test('packaged panel inspects reopened responsibility pins, not mixed revisions', async t => {
+  const { sqliteStore } = await import('../../packages/core/storage.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'project-panel-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'pkg')
+  execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), dir])
+  const { controlUi, id } = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json')))
+  const { default: plugin, inspect } = await import(pathToFileURL(join(dir, controlUi.entry)))
+  assert.equal(plugin.id, id)
+  assert.match(readFileSync(join(dir, controlUi.styles[0]), 'utf8'), /data:image\/webp/)
+  const file = join(root, 'test.db')
+  const manifest = { schemaVersion: 1, projectId: 'P', id: 'S', revision: 1, name: 'Bench',
+    configurations: [], claims: [], dependencies: [], evidence: [] }
+  const row = { assemblyId: 'Wing', owner: 'Structures' }
+  const plan = { projectId: 'P', snapshotId: 'S', revision: 1, scope: 'Load test', assemblies: [row] }
+  const db = sqliteStore(file)
+  try { db.write(manifest, 0, plan) } finally { db.close() }
+  const reopened = sqliteStore(file)
+  let record
+  try { record = reopened.readProject('P', 'S') } finally { reopened.close() }
+  assert.deepEqual(inspect(JSON.stringify(record)), { name: 'Bench', ...plan })
+  for (const change of [{ projectId: 'Q' }, { snapshotId: 'T' }, { revision: 2 },
+    { scope: '' }, { assemblies: [row, row] }, { assemblies: [{ ...row, owner: ' ' }] }])
+    assert.throws(() => inspect(JSON.stringify({ manifest, responsibility: { ...plan, ...change } })))
+  for (const text of ['{', 'null', JSON.stringify({ manifest }),
+    JSON.stringify(record).replace('"revision":1', '"revision":1.00000000000000001')])
+    assert.throws(() => inspect(text))
 })

@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "contractVersions": ["1.0.0"],
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "controlUi": { "entry": "dist/control-ui/panel.js", "styles": ["dist/control-ui/panel.css"] },
   "contracts": { "tools": ["iron_bird_trace_requirement"] }
 }

@@ -36,6 +36,23 @@ test('standalone synthetic Test Stand', async t => {
   const observation = { ...scope, author: 'fixture', source: 'synthetic log',
     recordedAt: '2026-12-18T10:00Z', reading: 'support lost at 45 s' }
   const run = input => tools[0].execute('fixture', input)
+  await t.test('panel reopens only consistent synthetic tool details', async () => {
+    const panel = await import(pathToFileURL(join(dir, manifest.controlUi.entry)))
+    assert.equal(panel.default.id, manifest.id)
+    assert.match(readFileSync(join(dir, manifest.controlUi.styles[0]), 'utf8'), /IBStandConcrete/)
+    const open = value => panel.inspect(JSON.stringify(value))
+    for (const input of [{ plan }, { plan: { ...plan, hold: 'held' }, observation }, { plan, observation }]) {
+      const { details } = await run(input)
+      assert.deepEqual(open(details), details)
+    }
+    const { details } = await run({ plan, observation })
+    for (const patch of [{ planId: 'other' }, { revision: '1' }, { runId: 'other' },
+      { recordedAt: 'bad' }, { source: '' }, { conditions: 'wet' }])
+      assert.throws(() => open({ ...details, observation: { ...observation, ...patch } }))
+    for (const patch of [{ synthetic: false }, { status: 'not-run' }, { observation: null },
+      { plan: { ...plan, hold: 'held' } }, { reason: 'Passed' }])
+      assert.throws(() => open({ ...details, ...patch }))
+  })
   await t.test('a hold overrides even a matching record; a cleared plan alone is not a run', async () => {
     const held = await run({ plan: { ...plan, hold: 'held' }, observation })
     assert.equal(held.details.status, 'not-run')

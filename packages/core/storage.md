@@ -8,7 +8,31 @@ successor. Only the head needs numeric safe-integer revisions. A successful
 write returns the revision. On Stale revision, reread and reconcile explicitly.
 Do not retry blindly. Validation, locking and I/O errors are not stale edits.
 
-SQLite uses a conditional statement per write; memory is instance-local.
-Neither supplies history, authorization, or transactions across projects.
-Run node --test packages/core/storage.test.mjs for synthetic conformance,
-two local connections and file reopen. No shared database is needed.
+SQLite commits the conditional head write and one project event in the same
+transaction. Use store.events(projectId) to read detached { sequence, manifest }
+entries in commit order across snapshot IDs. Sequence is database-wide, not
+a revision: gaps between entries are normal. Empty history returns [].
+Older heads remain readable; only writes through this version create events.
+Do not infer a complete past from an upgraded database or mix old writers.
+History retains full snapshots and reads the whole project into memory.
+Use private files for bounded offline projects. The memory adapter remains
+head-only. Neither adapter supplies authorization or multi-project transactions.
+
+Run node --test packages/core/storage.test.mjs on Node 24 for synthetic
+conformance, process restart, stale edits and event failure rollback.
+
+## SQLite: retain a Project preview with its revision
+
+After separately deciding to save, pass the preview fields explicitly:
+`store.write(details.snapshot, expected, details.responsibility)`. The plan
+must match projectId, snapshotId and numeric revision exactly. Provide a
+nonblank scope and a nonempty assemblies list of unique assemblyId values
+with owner labels. No surrounding whitespace or extra fields. These are
+caller-supplied descriptions, not identity, approval or access rights.
+
+`store.readProject(projectId, id)` returns null or a detached { manifest }
+with optional responsibility. Events include the same optional field.
+A revision without a plan does not inherit one. Existing read() still
+returns only the manifest. SQLite adds an initially empty companion table;
+no backfill. The head, event and plan commit or roll back together. Memory
+rejects plans. Preview alone never writes.

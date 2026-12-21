@@ -1,4 +1,13 @@
-# Project preview
+# Iron Bird Project
+
+*Make evidence load-bearing.*
+
+Do confirmed fields and a saved file describe the same project? Preview both
+against the same revision without writing a record.
+
+Synthetic example · `iron_bird_preview_project`
+
+## Use and limits
 
 Node 24: run `node plugins/project/build.mjs /path/to/new-directory`.
 The output is the private plugin package. Only the host SDK is external.
@@ -17,3 +26,35 @@ Both preview the same Core snapshot. Changing the pin to 3 or "2" rejects it.
 Use civil, education or lifecycle (default). Suggestions stay separate from
 records and grant no authority. Confirmation is caller asserted, not identity
 verification. No Git, writes, migration, or sign-off. Share only disclosed data.
+
+## Check responsibility at the same revision
+
+With either source above, optionally supply this top-level field:
+
+```json
+{
+  "responsibility": {
+    "projectId": "P", "snapshotId": "S", "revision": 2, "scope": "Span fit",
+    "assemblies": [
+      { "assemblyId": "deck", "owner": "Team A" },
+      { "assemblyId": "pier", "owner": "Team B" }
+    ]
+  }
+}
+```
+
+Check the scope and owners in the response before acting. The plan stays
+outside the Core snapshot. Each assembly ID must appear only once (exact,
+case-sensitive); labels must be nonblank without surrounding whitespace.
+A stale revision, duplicate ID or absent owner stops preview. The caller
+supplies this list; it proves neither membership nor authority. Nothing is saved.
+
+## Inspect a saved revision
+
+In Project, choose a synthetic UTF-8 file (up to 1 MiB) produced by
+`JSON.stringify(store.readProject(projectId, id))` with a responsibility plan.
+Use compact JSON: reformatted or lossy input is rejected. Compare the displayed
+project, snapshot and revision with your intended record. Clear removes the
+preview. This checks the responsibility projection only, not the full manifest,
+file origin, currency or owner authority. No database access, upload or write.
+Portrait: project.webp from the website at 91843c6.

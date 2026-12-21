@@ -1,4 +1,13 @@
-# Evidence Exchange: synthetic export and import
+# Iron Bird Evidence Exchange
+
+*Make evidence load-bearing.*
+
+Would you notice a changed lab record? Compare the incoming bundle with a
+digest you kept separately. Matching bytes do not identify the sender.
+
+Synthetic example · `iron_bird_export_evidence`, `iron_bird_import_evidence`
+
+## Use and limits
 
 Run `node --test plugins/evidence-exchange/export.test.mjs` on Node 24.
 Call `exportEvidence({ projectId, revision, ids, records })` from index.mjs
@@ -26,3 +35,14 @@ export bytes. The receiver rebuilds the manifest with file hashes and rejects
 any difference. A digest copied from the sender alone is not a trust anchor.
 Review the returned records before use: approved is always false. No identity
 authentication, storage, live exchange or approval occurs.
+
+## Compare beside chat
+Build with Node 24: `node plugins/evidence-exchange/build.mjs NEW_DIRECTORY`.
+Select the compact JSON.stringify output of the export's `bundle` (not
+the entire export), then a separate compact JSON object with projectId,
+revision, expectedManifestSha256 and ordered provenance as described above.
+Keep the revision type exact. Use synthetic files only, at most 1 MiB each
+and 256 records. Requires Web Crypto in a secure context. No network or
+storage. Replacing a file rechecks the pair; Clear, hide or switching
+sessions discards both. A match does not authenticate the sender or approve
+anything. Never use a sender-supplied digest as independent verification.

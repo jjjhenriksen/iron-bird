@@ -7,9 +7,10 @@ if (!playwright || !executablePath) throw Error('Supply the installed Playwright
 const { chromium } = await import(pathToFileURL(resolve(playwright)))
 const browser = await chromium.launch({ executablePath, headless: true })
 try {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ offline: true })
   await page.route(/^https?:/, route => route.abort())
-  await page.goto(new URL('../docs/brand-kit/index.html', import.meta.url).href)
+  const fixture = new URL('../docs/brand-kit/index.html', import.meta.url).href
+  await page.goto(fixture)
   const names = ['Identity', 'Review Board', 'Proof', 'Black Box', 'Conversation']
   const nav = page.getByRole('navigation', { name: 'Specimens', exact: true })
   async function checkTabs() {
@@ -21,18 +22,35 @@ try {
       assert.equal(await link.evaluate(el => el === document.activeElement), true, 'Tab missed ' + name)
     }
   }
-  await checkTabs()
-  await page.keyboard.press('Enter')
-  assert.equal(new URL(page.url()).hash, '#voice')
-  await page.reload()
+  async function checkConversationDestination() {
+    await checkTabs()
+    await page.keyboard.press('Enter')
+    await page.waitForURL(url => url.hash === '#voice')
+    assert.equal(new URL(page.url()).hash, '#voice')
+    const section = page.locator('section#voice:target')
+    assert.equal(await section.count(), 1, 'Missing Conversation fragment target')
+    const heading = section.getByRole('heading', { name: 'Conversation', exact: true })
+    assert.equal(await heading.count(), 1, 'Missing Conversation heading inside fragment target')
+    assert.equal(await heading.evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      return rect.width > 0 && rect.height > 0 &&
+        rect.right > 0 && rect.bottom > 0 && rect.left < innerWidth && rect.top < innerHeight
+    }), true, 'Conversation heading did not intersect the viewport')
+  }
+  await checkConversationDestination()
+  await page.goto(fixture)
+  await page.locator('section#voice').evaluate(el => el.removeAttribute('id'))
+  await assert.rejects(checkConversationDestination(), /Missing Conversation fragment target/)
+  assert.equal(new URL(page.url()).hash, '#voice', 'Missing-ID control must still set the hash')
+  await page.goto(fixture)
   await nav.getByRole('link', { name: 'Identity', exact: true })
     .evaluate(el => { el.tabIndex = -1 })
   await assert.rejects(checkTabs(), /Tab missed Identity/)
-  await page.reload()
+  await page.goto(fixture)
   await nav.getByRole('link', { name: 'Identity', exact: true })
     .evaluate(el => el.setAttribute('aria-label', 'Wrong name'))
   await assert.rejects(checkTabs(), /Missing accessible link: Identity/)
-  console.log('Specimen keyboard order, accessible names, Enter and negative controls passed; no screen reader tested')
+  console.log('Specimen keyboard order, accessible names, Enter destination and all three negative controls passed; no screen reader tested')
 } finally {
   await browser.close()
 }
