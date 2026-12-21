@@ -39,6 +39,7 @@
     "scripts/retries.mjs",
     "scripts/retries.test.mjs",
     "scripts/specimen-fragments.test.mjs",
+    "scripts/specimen-keyboard.mjs",
     "scripts/style.mjs",
     "scripts/style.test.mjs",
     "scripts/design-links.test.mjs",
