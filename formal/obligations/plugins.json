@@ -102,7 +102,9 @@
     "plugins/test-stand/index.mjs",
     "plugins/test-stand/openclaw.plugin.json",
     "plugins/test-stand/package.json",
-    "plugins/test-stand/stand.test.mjs"
+    "plugins/test-stand/panel.js",
+    "plugins/test-stand/stand.test.mjs",
+    "plugins/test-stand/test-stand.webp"
   ],
   "Maintain scoped traceability from requirements and hazards to inspections and verification": [
     "plugins/requirements/README.md",
