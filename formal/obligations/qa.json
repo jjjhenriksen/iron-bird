@@ -1,0 +1,7 @@
+{
+  "Reject unmapped paths without inferring proof status": ["formal/obligations/qa.json"],
+  "Preserve ordered disputed findings and revision evidence across restart": [
+    "qa/restart.mjs",
+    "qa/restart.test.mjs"
+  ]
+}
