@@ -110,3 +110,65 @@ test('a rejected SQLite event rolls back the head', t => {
   } finally { store.close() }
   assert.throws(() => store.events('lab'), /Closed/)
 })
+
+function responsibility(revision) {
+  return { projectId: 'lab', snapshotId: 'trial', revision, scope: 'Span ' + revision,
+    assemblies: [{ assemblyId: 'deck', owner: 'Team ' + revision }] }
+}
+
+test('SQLite restores the exact responsibility at each revision across processes', t => {
+  const file = database(t)
+  for (const manifest of [first, next]) {
+    execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import { sqliteStore } from './storage.mjs'
+      const store = sqliteStore(process.argv[1])
+      const snapshot = JSON.parse(process.argv[2])
+      try { store.write(snapshot, snapshot.revision - 1, JSON.parse(process.argv[3])) }
+      finally { store.close() }
+    `, file, JSON.stringify(manifest), JSON.stringify(responsibility(manifest.revision))],
+    { cwd: import.meta.dirname })
+  }
+  const store = sqliteStore(file)
+  try {
+    const current = () => store.readProject('lab', 'trial')
+    const winner = { manifest: next, responsibility: responsibility(2) }
+    assert.equal(store.readProject('other', 'trial'), null)
+    assert.throws(() => store.write(next, 1, { ...responsibility(2), scope: 'late' }), /Stale/)
+    current().responsibility.assemblies[0].owner = 'changed'
+    assert.deepEqual(current(), winner)
+    assert.deepEqual(store.read('lab', 'trial'), next)
+    store.write({ ...next, revision: 3 }, 2)
+    assert.deepEqual(current(), { manifest: { ...next, revision: 3 } })
+    assert.deepEqual(store.events('lab'), [
+      { sequence: 1, manifest: first, responsibility: responsibility(1) },
+      { sequence: 2, ...winner },
+      { sequence: 3, ...current() }
+    ])
+  } finally { store.close() }
+})
+
+test('wrong pins, invalid owners and failed plan insert never advance head or history', t => {
+  const file = database(t)
+  const store = sqliteStore(file)
+  try {
+    store.write(first, 0, responsibility(1))
+    const plan = responsibility(2)
+    for (const patch of [{ projectId: 'other' }, { snapshotId: 'other' }, { revision: 1 },
+      { revision: '2' }, { scope: '' }, { assemblies: [] }, { approved: true },
+      { assemblies: [...plan.assemblies, ...plan.assemblies] },
+      { assemblies: [{ assemblyId: 'deck', owner: ' ' }] }])
+      assert.throws(() => store.write(next, 1, { ...plan, ...patch }), TypeError)
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(`CREATE TRIGGER reject_plan BEFORE INSERT ON ib_responsibilities
+        BEGIN SELECT RAISE(ABORT, 'plan failed'); END`)
+    } finally { db.close() }
+    assert.throws(() => store.write(next, 1, plan), /plan failed/)
+  } finally { store.close() }
+  const reopened = sqliteStore(file)
+  try {
+    const prior = { manifest: first, responsibility: responsibility(1) }
+    assert.deepEqual(reopened.readProject('lab', 'trial'), prior)
+    assert.deepEqual(reopened.events('lab'), [{ sequence: 1, ...prior }])
+  } finally { reopened.close() }
+})
