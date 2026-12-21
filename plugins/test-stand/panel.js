@@ -51,7 +51,7 @@ function mount(container, initial) {
   }
   const root = add(container, 'section', '', 'ib-stand')
   add(add(root, 'header', '', 'ib-header'), 'h2', 'Iron Bird / Test Stand')
-  add(root, 'p', 'Synthetic files only · Local preview', 'ib-note')
+  add(root, 'p', 'Synthetic files only · Local preview')
   add(root, 'p', 'A recorded reading is not a pass. No test runs here. File origin and latest revision are not verified.')
   const input = add(add(root, 'label', 'Reconciliation details · compact JSON, up to 1 MiB'), 'input')
   input.type = 'file'
