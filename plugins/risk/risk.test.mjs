@@ -61,3 +61,35 @@ test('reject foreign evidence rather than filtering or inheriting it', async t =
   }
   await assert.rejects(tool.execute('inspect', { mode, records: [...records, records[0]] }), /Invalid/)
 })
+
+test('direct Risk calls reject undeclared fields before tracing', async t => {
+  const tool = await standalone(t)
+  const inspect = input => tool.execute('inspect', input)
+  const baseline = await inspect({ mode, records })
+  await assert.rejects(inspect({ mode, records, approved: true }), /Remove request\.approved/)
+  await assert.rejects(inspect({ mode: { ...mode, approved: false }, records }), /Remove mode\.approved/)
+  await assert.rejects(inspect({ mode, records: [{ ...records[0], approved: true }] }),
+    /Remove records\[0\]\.approved/)
+  const foreign = { ...records[0], id: 'unused', projectId: 'other' }
+  await assert.rejects(inspect({ mode, records: [...records, foreign] }), /Mixed project/)
+  assert.deepEqual(await inspect({ mode, records }), baseline)
+})
+
+test('direct Risk calls identify missing and malformed inputs', async t => {
+  const tool = await standalone(t)
+  for (const input of [null, undefined, []])
+    await assert.rejects(tool.execute('inspect', input), /request.*object/)
+  await assert.rejects(tool.execute('inspect', {}), /mode/)
+  await assert.rejects(tool.execute('inspect', { mode }), /records/)
+  await assert.rejects(tool.execute('inspect', { mode, records: [] }), /records/)
+  for (const key of Object.keys(records[0])) {
+    const incomplete = { ...records[0] }
+    delete incomplete[key]
+    await assert.rejects(tool.execute('inspect', { mode, records: [incomplete] }),
+      error => error.message.includes('records[0].' + key))
+  }
+  for (const change of [{ next: [null] }, { kind: 'approved' }, { schemaVersion: 2 },
+    { revision: 0 }, { source: ' ' }, { text: 1 }])
+    await assert.rejects(tool.execute('inspect', { mode, records: [{ ...records[0], ...change }] }),
+      /records\[0\]/)
+})
