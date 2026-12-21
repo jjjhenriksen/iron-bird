@@ -36,6 +36,16 @@ test('standalone synthetic change impact', async t => {
     row('test', 'load', pin('strength')),
     row('requirement', 'strength', component)
   ] }
+  await t.test('reopened panel agrees with tool and refuses wrong pins', async () => {
+    const { inspect } = await import(pathToFileURL(join(dir, manifest.controlUi.entry)))
+    const expected = (await tools[0].execute('synthetic', input)).details
+    assert.deepEqual(inspect(JSON.stringify(input)), expected)
+    const wrong = structuredClone(input)
+    wrong.records[0].dependencies[0].revision = 9
+    assert.throws(() => inspect(JSON.stringify(wrong)), /dependency pins/)
+    assert.throws(() => inspect(JSON.stringify({ ...input, projectId: 'other' })), /project/)
+    assert.throws(() => inspect('{"records":[],"records":[]}'), /compact/)
+  })
   const run = overrides => tools[0].execute('synthetic', { ...input, ...overrides })
   await t.test('only the affected chain becomes stale, without writing back', async () => {
     const before = structuredClone(input)
