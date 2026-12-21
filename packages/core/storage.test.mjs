@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -171,4 +171,101 @@ test('wrong pins, invalid owners and failed plan insert never advance head or hi
     assert.deepEqual(reopened.readProject('lab', 'trial'), prior)
     assert.deepEqual(reopened.events('lab'), [{ sequence: 1, ...prior }])
   } finally { reopened.close() }
+})
+
+import { inspectionContract, inspect } from '../proof/index.mjs'
+
+function samplePair(revision) {
+  const scope = { specimenId: 'S1', designRevision: 'B', asBuilt: 'B',
+    conditions: '20 C', dimension: 'width' }
+  const contract = inspectionContract('lab', revision, { ...scope, nominal: 10, tolerance: 0.05 })
+  const proof = inspect(contract, { ...scope, schemaVersion: 1, id: 'reading', projectId: 'lab',
+    revision, source: 'bench', author: 'fixture', recordedAt: '2026-12-01T12:00Z', unit: 'mm',
+    value: revision === 1 ? 10 : 11, expandedUncertainty: 0.01 })
+  const criterion = { schemaVersion: 1, projectId: 'lab', id: contract.id, revision,
+    quantity: 'absolute width deviation from 10 mm', condition: '20 C',
+    unit: 'mm', method: 'inspection', comparator: '<=', limit: 0.05 }
+  return { criterion, proof }
+}
+
+function writeProcess(file, manifest, pair, interrupt = false) {
+  const script = `
+    import { sqliteStore } from './storage.mjs'
+    import { DatabaseSync } from 'node:sqlite'
+    const store = sqliteStore(process.argv[1])
+    const args = JSON.parse(process.argv[2])
+    if (process.argv[3] === 'true') {
+      // Only this child exits, after the new row is visible inside the transaction.
+      const exec = DatabaseSync.prototype.exec
+      DatabaseSync.prototype.exec = function(sql) {
+        if (sql === 'COMMIT' && this.isTransaction &&
+            this.prepare('SELECT 1 FROM ib_pairs WHERE rev = ?').get(args[0].revision))
+          process.exit(73)
+        return exec.call(this, sql)
+      }
+    }
+    store.write(...args)
+    store.close()
+  `
+  const args = [manifest, manifest.revision - 1, responsibility(manifest.revision), pair]
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', script, file,
+    JSON.stringify(args), String(interrupt)], { cwd: import.meta.dirname })
+  assert.equal(child.status, interrupt ? 73 : 0, String(child.stderr))
+}
+
+function reopen(file, revision) {
+  return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { sqliteStore } from './storage.mjs'
+    const store = sqliteStore(process.argv[1])
+    const [project, id, rev, criterion] = JSON.parse(process.argv[2])
+    console.log(JSON.stringify({
+      head: store.readProject(project, id), events: store.events(project),
+      pair: store.readPair(project, id, rev, criterion)
+    }))
+    store.close()
+  `, file, JSON.stringify(['lab', 'trial', revision, 'CR-002'])], { cwd: import.meta.dirname }))
+}
+
+test('fresh readers recover exact criterion and Proof pins, never latest by default', t => {
+  const file = database(t)
+  const a = samplePair(1), b = samplePair(2)
+  assert.deepEqual([a.proof.status, b.proof.status], ['accepted', 'rejected'])
+  writeProcess(file, first, a)
+  const before = reopen(file, 1)
+  assert.deepEqual(before.pair, a)
+  const store = sqliteStore(file)
+  try {
+    for (const change of [{ projectId: 'other' }, { revision: 1 }, { id: 'other' }]) {
+      for (const pair of [
+        { ...b, criterion: { ...b.criterion, ...change } },
+        { ...b, proof: { ...b.proof, contract: { ...b.proof.contract, ...change } } }
+      ]) assert.throws(() => store.write(next, 1, undefined, pair), /pins/)
+    }
+    for (const change of [{ contractId: 'other' }, { contractRevision: 1 },
+      { revision: 1 }, { projectId: 'other' }])
+      assert.throws(() => store.write(next, 1, undefined,
+        { ...b, proof: { ...b.proof, ...change } }), /pins/)
+    assert.deepEqual(reopen(file, 1), before)
+    writeProcess(file, next, b)
+    const after = reopen(file, 2)
+    assert.deepEqual(after.pair, b)
+    assert.deepEqual(reopen(file, 1).pair, a)
+    assert.throws(() => store.write(next, 1, undefined, samplePair(2)), /Stale/)
+    assert.deepEqual(reopen(file, 2), after)
+    assert.equal(store.readPair('other', 'trial', 2, 'CR-002'), null)
+    assert.equal(store.readPair('lab', 'trial', 2, 'other'), null)
+    assert.equal(reopen(file, 3).pair, null)
+  } finally { store.close() }
+})
+
+test('exit before commit leaves no pair, event or head change on create or replacement', t => {
+  const file = database(t)
+  const a = samplePair(1)
+  writeProcess(file, first, a, true)
+  assert.deepEqual(reopen(file, 1), { head: null, events: [], pair: null })
+  writeProcess(file, first, a)
+  writeProcess(file, next, samplePair(2), true)
+  const head = { manifest: first, responsibility: responsibility(1) }
+  assert.deepEqual(reopen(file, 1), { head, events: [{ sequence: 1, ...head }], pair: a })
+  assert.equal(reopen(file, 2).pair, null)
 })
