@@ -11,6 +11,8 @@ for (const file of ['package.json', 'openclaw.plugin.json', 'README.md']) {
 }
 copyFileSync(new URL('index.mjs', import.meta.url), join(output, 'dist/index.mjs'))
 copyFileSync(new URL('../../packages/core/index.mjs', import.meta.url), join(output, 'dist/core.mjs'))
+const storage = readFileSync(new URL('../../packages/core/storage.mjs', import.meta.url), 'utf8')
+writeFileSync(join(output, 'dist/storage.mjs'), storage.replace("'./index.mjs'", "'./core.mjs'"))
 const presets = new URL('../../templates/projects/', import.meta.url)
 copyFileSync(new URL('index.mjs', presets), join(output, 'dist/compose.mjs'))
 for (const name of ['civil', 'education', 'lifecycle']) {

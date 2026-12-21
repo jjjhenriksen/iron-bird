@@ -2,7 +2,7 @@
   "id": "iron-bird-project",
   "version": "0.1.0",
   "name": "Iron Bird Project",
-  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "configSchema": { "type": "object", "properties": { "database": { "type": "string", "description": "Full path to a private SQLite file for one trusted workspace." } }, "additionalProperties": false },
   "controlUi": { "entry": "dist/control-ui/panel.js", "styles": ["dist/control-ui/panel.css"] },
   "contracts": { "tools": ["iron_bird_preview_project"] }
 }
