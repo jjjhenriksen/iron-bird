@@ -13,6 +13,13 @@ copyFileSync(new URL('index.mjs', import.meta.url), join(output, 'dist/index.mjs
 copyFileSync(new URL('../../packages/core/index.mjs', import.meta.url), join(output, 'dist/core.mjs'))
 const storage = readFileSync(new URL('../../packages/core/storage.mjs', import.meta.url), 'utf8')
 writeFileSync(join(output, 'dist/storage.mjs'), storage.replace("'./index.mjs'", "'./core.mjs'"))
+copyFileSync(new URL('inspection-entry.mjs', import.meta.url), join(output, 'dist/inspection-entry.mjs'))
+const binding = readFileSync(new URL('../../integration/inspection-binding.mjs', import.meta.url), 'utf8')
+writeFileSync(join(output, 'dist/inspection-binding.mjs'),
+  binding.replace("'../packages/proof/inspection.mjs'", "'./inspection.mjs'"))
+for (const file of ['inspection.mjs', 'records.mjs']) {
+  copyFileSync(new URL('../../packages/proof/' + file, import.meta.url), join(output, 'dist', file))
+}
 const presets = new URL('../../templates/projects/', import.meta.url)
 copyFileSync(new URL('index.mjs', presets), join(output, 'dist/compose.mjs'))
 for (const name of ['civil', 'education', 'lifecycle']) {

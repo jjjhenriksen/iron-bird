@@ -2,7 +2,133 @@
   "id": "iron-bird-project",
   "version": "0.1.0",
   "name": "Iron Bird Project",
-  "configSchema": { "type": "object", "properties": { "database": { "type": "string", "description": "Full path to a private SQLite file for one trusted workspace." }, "projectIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Host-only project IDs for exact name lookup." } }, "additionalProperties": false },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "database": {
+        "type": "string",
+        "description": "Full path to a private SQLite file for one trusted workspace."
+      },
+      "projectIds": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Host-only project IDs for exact name lookup."
+      },
+      "inspectionBinding": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "snapshotId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "type": "object",
+            "properties": {
+              "specimenId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "designRevision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "asBuilt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "conditions": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dimension": {
+                "type": "string",
+                "minLength": 1
+              },
+              "nominal": {
+                "type": "number",
+                "minimum": 0
+              },
+              "tolerance": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "specimenId",
+              "designRevision",
+              "asBuilt",
+              "conditions",
+              "dimension",
+              "nominal",
+              "tolerance"
+            ],
+            "additionalProperties": false
+          },
+          "criterion": {
+            "type": "object",
+            "properties": {
+              "quantity": {
+                "type": "string",
+                "minLength": 1
+              },
+              "condition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "unit": {
+                "type": "string",
+                "const": "mm"
+              },
+              "comparator": {
+                "type": "string",
+                "const": "<="
+              },
+              "limit": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "quantity",
+              "condition",
+              "method",
+              "unit",
+              "comparator",
+              "limit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "projectId",
+          "snapshotId",
+          "expectedRevision",
+          "scope",
+          "criterion"
+        ],
+        "additionalProperties": false,
+        "description": "Host-owned CR-002 criterion and independently resolved inspection scope for one pinned project version."
+      }
+    },
+    "additionalProperties": false
+  },
   "controlUi": { "entry": "dist/control-ui/panel.js", "styles": ["dist/control-ui/panel.css"] },
   "contracts": { "tools": ["iron_bird_preview_project"] }
 }
