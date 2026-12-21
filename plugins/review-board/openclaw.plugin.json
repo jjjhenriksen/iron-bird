@@ -8,6 +8,7 @@
     "additionalProperties": false,
     "required": ["allowPlanning", "projectId", "revision", "scope", "pin", "minimum", "required"],
     "properties": {
+      "sharedReviewer": { "type": "boolean" },
       "allowLaunch": { "type": "boolean" },
       "allowPlanning": { "type": "boolean" },
       "projectId": { "type": "string", "minLength": 1 },
