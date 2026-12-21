@@ -17,7 +17,7 @@ node integration/stage-plugins.mjs verify "$out" "$pin"
 Keep the commit and pin separately from the package set. Each existing
 builder runs in its own Node process. The new 0700 directory contains
 three standalone plugin directories and one inventory.json with sorted
-relative paths and SHA-256 values for all 19 files. No runtime IDs,
+relative paths and SHA-256 values for all 21 files. No runtime IDs,
 timestamps or machine paths enter the inventory.
 
 ## Operator check before any authorized testing
@@ -70,3 +70,36 @@ or a live review. To start the isolated instance, use that profile's
 `state` directory as `OPENCLAW_STATE_DIR` and its `state/openclaw.json` as
 `OPENCLAW_CONFIG_PATH`; use loopback, token authentication and an unused port.
 The preset only plans synthetic time and dates assignments.
+
+## Stage and verify the full private suite
+
+The full suite is a separate profile. Its inventory covers all fourteen
+registry packages and is not interchangeable with the three-package profile.
+Use a clean, reviewed checkout and a trusted private parent. Keep the
+trusted verifier and pin separately from the bundle:
+
+```sh
+parent=$(mktemp -d)
+node integration/stage-plugins.mjs stage-suite "$parent/suite"
+```
+
+Retain the printed pin with the source revision. On receipt, verify against
+that separately retained pin with the same reviewed source revision:
+
+```sh
+node integration/stage-plugins.mjs verify-suite "$parent/suite" "$retained_pin"
+```
+
+Expect “Verified 14 plugin packages (full suite)”. Verification checks
+registry agreement, the explicit file list, package identity and entries,
+and exact bytes. It rejects extra or missing paths, even if the inventory
+shipped alongside the packages is replaced. Never obtain the expected
+pin from the received copy. Discard a failed disposable bundle and use a
+new directory to retry; do not overlay it. The existing `stage` and
+`verify` commands and day-zero Review Board workflow still use only the
+legacy profile. Neither profile installs packages or authorizes host work.
+
+The full suite requires Project’s `dist/inspection-entry.mjs` extension,
+its existing `dist/index.mjs`, and the packaged inspection binder, inspection
+and records modules. Binder byte changes require a fresh reviewed inventory pin,
+not an allowlist change unless the shipped paths also change.

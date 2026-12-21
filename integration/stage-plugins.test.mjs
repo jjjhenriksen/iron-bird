@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync,
+import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempDisposableSync,
   readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,8 +12,8 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 function run(script, ...args) {
   return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: {} })
 }
-function stage(root) {
-  const result = run(cli, 'stage', root)
+function stage(root, command = 'stage') {
+  const result = run(cli, command, root)
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /^[a-f0-9]{64}\n$/)
   return result.stdout.trim()
@@ -80,5 +80,105 @@ test('a failing builder leaves neither a partial set nor a pin', () => {
   writeFileSync(join(builder, 'build.mjs'), "import { mkdirSync } from 'node:fs'; mkdirSync(process.argv[2]); process.exit(2)")
   const root = join(temp.path, 'set')
   reject(run(script, 'stage', root))
+  assert.equal(existsSync(root), false)
+})
+
+test('full suite is reproducible, matches the registry, and cannot substitute for legacy', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'plugin-suite-'))
+  const root = join(temp.path, 'suite')
+  const pin = stage(root, 'stage-suite')
+  assert.equal(stage(join(temp.path, 'repeat'), 'stage-suite'), pin)
+  const legacy = join(temp.path, 'legacy')
+  const legacyPin = stage(legacy)
+  const inventory = root => JSON.parse(readFileSync(join(root, 'inventory.json')))
+  const { profile, sha256 } = inventory(root)
+  assert.equal(profile, 'full-suite')
+  assert.equal(Object.keys(sha256).length, 125)
+  const registry = JSON.parse(readFileSync(new URL('../plugins/registry.json', import.meta.url)))
+  assert.equal(registry.length, 14)
+  assert.deepEqual([...new Set(Object.keys(sha256).map(path => path.split('/')[0]))].sort(), registry.sort())
+  for (const [path, digest] of Object.entries(inventory(legacy).sha256)) assert.equal(sha256[path], digest)
+  assert.equal(run(cli, 'verify', legacy, legacyPin).status, 0)
+  reject(run(cli, 'verify-suite', legacy, legacyPin))
+  reject(run(cli, 'verify', root, pin))
+  reject(run(cli, 'verify-suite', root, legacyPin))
+  reject(run(cli, 'stage-suite', root))
+  assert.equal(run(cli, 'verify-suite', root, pin).status, 0)
+})
+
+test('full-suite verification refuses missing packages, drift, links, and public roots', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'plugin-suite-'))
+  const root = join(temp.path, 'suite')
+  const pin = stage(root, 'stage-suite')
+  const check = () => reject(run(cli, 'verify-suite', root, pin))
+  const pkg = join(root, 'project')
+  const moved = join(temp.path, 'saved')
+  renameSync(pkg, moved)
+  check()
+  renameSync(moved, pkg)
+  const inventoryFile = join(root, 'inventory.json')
+  const inventory = readFileSync(inventoryFile)
+  for (const file of ['inspection-entry.mjs', 'inspection-binding.mjs', 'inspection.mjs', 'records.mjs']) {
+    const path = 'project/dist/' + file
+    assert.ok(JSON.parse(inventory).sha256[path], path)
+    const incomplete = JSON.parse(inventory)
+    delete incomplete.sha256[path]
+    const truncated = JSON.stringify(incomplete, null, 2) + '\n'
+    renameSync(join(root, path), moved)
+    writeFileSync(inventoryFile, truncated)
+    reject(run(cli, 'verify-suite', root, hash(truncated)))
+    renameSync(moved, join(root, path))
+  }
+  const wrongEntry = 'project/package.json'
+  const originalPackage = readFileSync(join(root, wrongEntry))
+  const packageJson = JSON.parse(originalPackage)
+  packageJson.openclaw.extensions = ['./dist/index.mjs']
+  const wrongPackage = JSON.stringify(packageJson)
+  const wrongInventory = JSON.parse(inventory)
+  wrongInventory.sha256[wrongEntry] = hash(wrongPackage)
+  const wrongBytes = JSON.stringify(wrongInventory, null, 2) + '\n'
+  writeFileSync(join(root, wrongEntry), wrongPackage)
+  writeFileSync(inventoryFile, wrongBytes)
+  const wrong = run(cli, 'verify-suite', root, hash(wrongBytes))
+  reject(wrong)
+  assert.match(wrong.stderr, /Unexpected plugin identity or entry: project/)
+  writeFileSync(join(root, wrongEntry), originalPackage)
+  writeFileSync(inventoryFile, inventory)
+  const extra = join(pkg, 'extra')
+  writeFileSync(extra, 'extra')
+  check()
+  unlinkSync(extra)
+  const entry = join(pkg, 'dist/index.mjs')
+  renameSync(entry, moved)
+  check()
+  symlinkSync(moved, entry)
+  check()
+  unlinkSync(entry)
+  linkSync(moved, entry)
+  check()
+  unlinkSync(entry)
+  renameSync(moved, entry)
+  const manifest = join(pkg, 'openclaw.plugin.json')
+  const original = readFileSync(manifest)
+  writeFileSync(manifest, original.toString() + '\n')
+  check()
+  writeFileSync(manifest, original)
+  chmodSync(root, 0o755)
+  check()
+  chmodSync(root, 0o700)
+  assert.equal(run(cli, 'verify-suite', root, pin).status, 0)
+})
+
+test('registry mismatch refuses suite staging before creating a destination', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'plugin-suite-'))
+  const script = join(temp.path, 'integration/stage-plugins.mjs')
+  mkdirSync(join(temp.path, 'integration'))
+  mkdirSync(join(temp.path, 'plugins'))
+  copyFileSync(cli, script)
+  writeFileSync(join(temp.path, 'plugins/registry.json'), '["black-box"]')
+  const root = join(temp.path, 'suite')
+  const result = run(script, 'stage-suite', root)
+  reject(result)
+  assert.match(result.stderr, /does not match the plugin registry/)
   assert.equal(existsSync(root), false)
 })
