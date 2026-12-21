@@ -66,3 +66,7 @@ same trace function locally with text revision labels, a synthetic answer,
 method test and no evidence. Use chat for supplied evidence or numeric pins.
 It reads no messages and writes no records. Switching sessions, hiding or
 closing the panel clears inputs. Offline browser checks are not host sign-off.
+
+The panel accepts plain decimal values that round-trip as plain decimals
+through the numeric tool interface. It rejects precision loss and values
+that would display in exponential notation. Portrait: 91843c6:requirements.webp.

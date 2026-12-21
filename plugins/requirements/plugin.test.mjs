@@ -127,12 +127,20 @@ test('packaged panel registers and shares the trace calculation with chat', asyn
   execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), dir])
   const manifest = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json'), 'utf8'))
   const entry = pathToFileURL(join(dir, manifest.controlUi.entry))
-  const { default: plugin } = await import(entry)
+  const { default: plugin, decimal } = await import(entry)
+  for (const key of ['lower', 'upper', 'limit']) {
+    for (const value of ['200.000000000000001', '199.999999999999999', '9007199254740993'])
+      assert.throws(() => decimal(value, key), /precision/)
+    assert.equal(decimal('+0200.000', key), 200)
+    assert.equal(decimal('-.1250', key), -0.125)
+  }
   assert.equal(plugin.id, manifest.id)
   let panel
   plugin.activate({ ui: { registerPanel(value) { panel = value } } })
   assert.equal(panel.label, 'Requirements')
   const css = readFileSync(join(dir, manifest.controlUi.styles[0]), 'utf8')
+  assert.ok(css.includes('data:image/webp;base64,' +
+    readFileSync(join(import.meta.dirname, 'requirements.webp')).toString('base64')))
   assert.match(css, /data:font\/otf/)
   assert.match(css, /data:image\/svg/)
   const { tool } = await import(new URL('./trace.mjs', entry))

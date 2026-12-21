@@ -39,7 +39,9 @@ const css = readFileSync(new URL('../../ui-kit/controls.css', import.meta.url), 
     'url(data:font/' + file.split('.').pop() + ';base64,' + asset(file).toString('base64') + ')')
   .replaceAll('.ib-kit', '.ib-req').replaceAll('IBConcrete', 'IBReqConcrete').replaceAll('IBRedline', 'IBReqRedline')
 writeFileSync(join(ui, 'panel.css'), css + `
-.ib-req .ib-header { display:flex; align-items:center; gap:1rem }
+.ib-req .ib-header { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap }
+.ib-req .ib-header::after { content:""; flex:0 0 4rem; height:4rem; margin-inline-start:auto; background:center/contain no-repeat url(data:image/webp;base64,${readFileSync(new URL('requirements.webp', import.meta.url)).toString('base64')}) }
+.ib-req .ib-header h2 { flex:1 1 8rem; min-width:0 }
 .ib-req .ib-header::before { content:""; flex:0 0 3rem; height:2rem; background:center/contain no-repeat url(data:image/svg+xml;base64,${asset('mark.svg').toString('base64')}) }
 .ib-req .ib-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem }
 .ib-req input,.ib-req select { font:inherit; width:100%; min-width:0; padding:.45rem; color:#173640; background:white; border:2px solid #143640; min-height:44px }

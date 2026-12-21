@@ -1,5 +1,19 @@
 import { tool } from './trace.mjs'
 
+// Accept only decimals that round-trip through the tool's numeric interface.
+// Distinct accepted inputs must never collapse onto the same threshold.
+export function decimal(value, field) {
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value))
+    throw Error('Use plain decimal numbers for the limit and bounds.')
+  const [whole, fraction = ''] = value.replace(/^[+-]/, '').split('.')
+  const tail = fraction.replace(/0+$/, '')
+  const magnitude = (whole.replace(/^0+/, '') || '0') + (tail ? '.' + tail : '')
+  const n = Number(magnitude)
+  if (!Number.isFinite(n) || String(n) !== magnitude)
+    throw Error('Unsupported precision or range for ' + field + '. Change units and retry.')
+  return value.startsWith('-') && n !== 0 ? -n : n
+}
+
 function mount(container, initial) {
   const doc = container.ownerDocument
   const root = doc.createElement('section')
@@ -71,12 +85,7 @@ function mount(container, initial) {
     try {
       const values = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value.trim()]))
       if (Object.values(values).some(value => !value)) throw Error('Complete every field.')
-      const number = key => {
-        const value = values[key]
-        if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value) || !Number.isFinite(Number(value)))
-          throw Error('Use finite decimal numbers for the limit and bounds.')
-        return Number(value)
-      }
+      const number = key => decimal(values[key], key)
       const lower = number('lower'), upper = number('upper')
       if (lower > upper) throw Error('Lower bound exceeds upper bound.')
       const pin = (id, revision) => ({ schemaVersion: 1, projectId: values.project, id, revision })
