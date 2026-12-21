@@ -16,6 +16,32 @@ const parameters = object({
   }) }
 })
 
+// Direct tool calls can skip host validation. Use the same field lists here.
+function checkFields(value, schema, path) {
+  if (schema.type === 'array') {
+    if (!Array.isArray(value)) throw TypeError('Supply ' + path + ' as a list.')
+    for (const [i, item] of value.entries()) checkFields(item, schema.items, path + '[' + i + ']')
+  } else if (schema.type === 'object') {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      throw TypeError('Supply ' + path + ' as an object.')
+    for (const key of Object.keys(value)) {
+      if (!Object.hasOwn(schema.properties, key)) throw TypeError('Remove ' + path + '.' + key + '.')
+    }
+    for (const key of schema.required) {
+      const field = path + '.' + key
+      if (!Object.hasOwn(value, key)) throw TypeError('Add ' + field + '.')
+      checkFields(value[key], schema.properties[key], field)
+    }
+  } else if (schema === revision) {
+    if (!nonblank(value) && !(Number.isSafeInteger(value) && value > 0))
+      throw TypeError('Use text or a positive whole number for ' + path + '.')
+  } else if (schema.enum) {
+    if (!schema.enum.includes(value)) throw TypeError('Choose ' + schema.enum.join(', ') + ' for ' + path + '.')
+  } else if (!nonblank(value)) {
+    throw TypeError('Supply text for ' + path + '.')
+  }
+}
+
 function preview({ projectId, component, nextRevision, records }) {
   envelope(projectId, component.id, component.revision)
   if (Object.hasOwn(component, 'projectId') && component.projectId !== projectId) throw TypeError('Component scope')
@@ -90,7 +116,13 @@ const tool = {
   description: 'Preview a synthetic component revision against supplied dependencies. Read only.',
   parameters,
   async execute(_id, input) {
-    const details = preview(structuredClone(input))
+    const request = structuredClone(input)
+    checkFields(request, parameters, 'request')
+    for (const [i, record] of request.records.entries()) {
+      if (record.projectId !== request.projectId)
+        throw TypeError('Set records[' + i + '].projectId to match the request project.')
+    }
+    const details = preview(request)
     const { affected, unchanged, decisions, ...scope } = details
     const lines = [
       'Synthetic preview: ' + affected.length + ' affected. Supplied links only; no approval or rerun.',
