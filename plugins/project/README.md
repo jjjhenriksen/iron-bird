@@ -52,7 +52,9 @@ supplies this list; it proves neither membership nor authority. Nothing is saved
 ## Inspect a saved revision
 
 In Project, choose a synthetic UTF-8 file (up to 1 MiB) produced by
-`JSON.stringify(store.readProject(projectId, id))` with a responsibility plan.
+`JSON.stringify(store.readProject(projectId, id))`. An ordinary save without a
+responsibility plan shows the project, snapshot, and revision and explicitly
+reports that no plan was saved. A supplied plan must match all three pins.
 Use compact JSON: reformatted or lossy input is rejected. Compare the displayed
 project, snapshot and revision with your intended record. Clear removes the
 preview. This checks the responsibility projection only, not the full manifest,

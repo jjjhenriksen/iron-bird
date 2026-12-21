@@ -1,4 +1,4 @@
-// Inspect the responsibility projection only, never authenticate a file.
+// Inspect saved revision pins and optional responsibility, never authenticate a file.
 export function inspect(text) {
   const record = JSON.parse(text)
   if (JSON.stringify(record) !== text.trim())
@@ -6,12 +6,16 @@ export function inspect(text) {
   const exact = (row, keys) => row && typeof row === 'object' && !Array.isArray(row) &&
     Object.keys(row).length === keys.length && keys.every(k => Object.hasOwn(row, k))
   const label = s => typeof s === 'string' && s.length && s.trim() === s
-  if (!exact(record, ['manifest', 'responsibility']))
-    throw Error('Select a Project record with a responsibility plan.')
+  const hasPlan = Object.hasOwn(record ?? {}, 'responsibility')
+  if (!exact(record, hasPlan ? ['manifest', 'responsibility'] : ['manifest']))
+    throw Error('Select a saved Project record.')
   const { manifest: m, responsibility: r } = record
   if (m?.schemaVersion !== 1 || ![m.projectId, m.id, m.name].every(label) ||
-      !Number.isSafeInteger(m.revision) || m.revision < 1 ||
-      !exact(r, ['projectId', 'snapshotId', 'revision', 'scope', 'assemblies']) ||
+      !Number.isSafeInteger(m.revision) || m.revision < 1)
+    throw Error('Check project, snapshot and revision. The pins are missing or invalid.')
+  const pins = { name: m.name, projectId: m.projectId, snapshotId: m.id, revision: m.revision }
+  if (!hasPlan) return pins
+  if (!exact(r, ['projectId', 'snapshotId', 'revision', 'scope', 'assemblies']) ||
       r.projectId !== m.projectId || r.snapshotId !== m.id || r.revision !== m.revision)
     throw Error('Check project, snapshot and revision. The pins are missing or do not match.')
   if (!label(r.scope) || !Array.isArray(r.assemblies) || !r.assemblies.length)
@@ -51,7 +55,7 @@ function mount(container, initial) {
     generation++
     input.value = ''
     details.replaceChildren()
-    status.textContent = 'Empty · Choose a file to see scope and assembly owners.'
+    status.textContent = 'Empty · Choose a file to see the saved revision.'
   }
   clear.onclick = reset
   input.onchange = async () => {
@@ -68,10 +72,16 @@ function mount(container, initial) {
       add(details, 'h3', r.name)
       const list = add(details, 'dl')
       for (const [label, value] of [['Project', r.projectId], ['Snapshot', r.snapshotId],
-        ['Revision', r.revision], ['Scope', r.scope]]) {
+        ['Revision', r.revision]]) {
         add(list, 'dt', label)
         add(list, 'dd', value)
       }
+      if (!r.assemblies) {
+        status.textContent = 'File revision ' + r.revision + ' · No responsibility plan saved'
+        return
+      }
+      add(list, 'dt', 'Scope')
+      add(list, 'dd', r.scope)
       add(details, 'h3', 'Assembly owners')
       const owners = add(details, 'dl')
       for (const row of r.assemblies) {
