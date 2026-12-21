@@ -153,3 +153,22 @@ test('packaged panel registers and shares the trace calculation with chat', asyn
     else assert.deepEqual(await run(), await chat([], { interval }))
   }
 })
+
+test('packaged draft keeps the supplied method without creating evidence', async t => {
+  const trace = await isolated(t)
+  for (const method of ['test', 'inspection']) {
+    const input = Object.freeze({ ...requirement, method })
+    const { details } = await trace([], { requirement: input })
+    assert.equal(details.draft.method, method)
+    assert.deepEqual(details.draft.source, answer)
+    assert.equal(details.draft.id, input.id)
+    assert.equal(details.draft.revision, input.revision)
+    assert.equal(details.draft.projectId, input.projectId)
+    assert.equal(details.rows[0].status, 'untested')
+  }
+  const missing = { ...requirement }
+  delete missing.method
+  for (const input of [missing, { ...requirement, method: ' ' }])
+    await assert.rejects(trace([], { requirement: input }), /Missing method/)
+  await assert.rejects(trace([], { requirement: { ...requirement, method: undefined } }), /Invalid portable JSON/)
+})
