@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { readdirSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -122,11 +123,11 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   const script = `
     import plugin from './dist/index.mjs'
     let tool
-    plugin.register({pluginConfig: {database: process.argv[1]}, registerTool: x => tool = x})
+    plugin.register({pluginConfig: {database: process.argv[1], ...JSON.parse(process.argv[3])}, registerTool: x => tool = x})
     console.log(JSON.stringify(await tool.execute('test', JSON.parse(process.argv[2]))))
   `
-  const run = (input, file = join(root, 'demo.sqlite')) => JSON.parse(execFileSync(process.execPath,
-    ['--input-type=module', '-e', script, file, JSON.stringify(input)], {cwd: dir, stdio: 'pipe'}))
+  const run = (input, file = join(root, 'demo.sqlite'), config = {}) => JSON.parse(execFileSync(process.execPath,
+    ['--input-type=module', '-e', script, file, JSON.stringify(input), JSON.stringify(config)], {cwd: dir, stdio: 'pipe'}))
   const pins = {projectId: 'A', snapshotId: 'S'}
   const create = {...pins, action: 'save', revision: 0, name: 'Demo A'}
   const open = {...pins, action: 'open', revision: 1}
@@ -150,4 +151,77 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   assert.throws(() => run(open), /out of date/)
   assert.equal(run({...open, revision: 0}).details.manifest.revision, 2)
   assert.equal(run({...open, revision: 2}).details.manifest.name, change.name)
+
+  // Each call registers the packaged tool in a new process.
+  const db = join(root, 'demo.sqlite')
+  const config = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json'))).configSchema
+  assert.equal(config.additionalProperties, false)
+  assert.equal(config.properties.projectIds.minItems, 1)
+  const query = {action: 'open', name: change.name}
+  const lookup = (projectIds, input = query) => run(input, db, {projectIds})
+  const before = readFileSync(db)
+  assert.deepEqual(lookup(['A']).details, {...pins, revision: 2})
+  for (const ids of [undefined, [], 'A', ['A', ' '], ['A', null], ['A', 'A']])
+    assert.throws(() => lookup(ids), /configure the project list/)
+  for (const name of [create.name, 'Missing', change.name.toLowerCase()])
+    assert.throws(() => lookup(['A'], {...query, name}), /No match/)
+  assert.throws(() => lookup(['B']), /No match/)
+  for (const extra of [{projectIds: ['A']}, {database: db}, {revision: 0}, pins, {action: 'save'}])
+    assert.throws(() => lookup(['A'], {...query, ...extra}), /Use only|Check the project/)
+  assert.throws(() => run({...change, name: 'Pending'}), /new edit decision/)
+  assert.deepEqual(readFileSync(db), before)
+  run({...create, projectId: 'B', name: change.name})
+  const duplicate = readFileSync(db)
+  assert.throws(() => lookup(['A', 'B']), /Multiple matches/)
+  assert.deepEqual(lookup(['A']).details, {...pins, revision: 2})
+  assert.deepEqual(readFileSync(db), duplicate)
+  const absent = join(root, 'absent.sqlite')
+  assert.throws(() => run(query, absent, {projectIds: ['A']}), /check storage/)
+  assert.throws(() => readFileSync(absent), {code: 'ENOENT'})
+
+  // Hold the transaction in the same process as the packaged tool.
+  const entry = (await import(pathToFileURL(join(dir, 'dist/index.mjs')))).default
+  let local
+  entry.register({ pluginConfig: {database: db, projectIds: ['A']}, registerTool: x => local = x })
+  const contender = () => execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { DatabaseSync } from 'node:sqlite'
+    const other = new DatabaseSync(process.argv[1])
+    try {
+      other.exec('BEGIN IMMEDIATE; ROLLBACK')
+      process.stdout.write('free')
+    } catch (error) {
+      if (error.errcode !== 5) throw error
+      process.stdout.write('busy')
+    } finally { other.close() }
+  `, db], {encoding: 'utf8', stdio: 'pipe'})
+  const writer = new DatabaseSync(db)
+  try {
+    writer.exec('BEGIN IMMEDIATE')
+    assert.equal(contender(), 'busy')
+    assert.deepEqual((await local.execute('test', query)).details, {...pins, revision: 2})
+    assert.equal(contender(), 'busy')
+    writer.exec('ROLLBACK')
+    assert.equal(contender(), 'free')
+  } finally { writer.close() }
+
+  const wal = new DatabaseSync(db)
+  const files = () => readdirSync(root).sort()
+  const snapshot = () => files().filter(f => f.startsWith('demo.sqlite'))
+    .map(f => [f, readFileSync(join(root, f))])
+  function refuseWal() {
+    const names = files()
+    const bytes = snapshot()
+    for (const ids of [['A'], ['A', 'B']]) {
+      assert.throws(() => lookup(ids), /requires a rollback-journal database/)
+      assert.deepEqual(files(), names)
+      assert.deepEqual(snapshot(), bytes)
+    }
+  }
+  try {
+    assert.equal(wal.prepare('PRAGMA journal_mode=WAL').get().journal_mode, 'wal')
+    wal.exec('CREATE TABLE wal_control (id INTEGER)')
+    refuseWal()
+  } finally { wal.close() }
+  assert.deepEqual(snapshot().map(([name]) => name), ['demo.sqlite'])
+  refuseWal()
 })

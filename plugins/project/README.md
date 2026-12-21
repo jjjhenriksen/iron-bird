@@ -76,3 +76,23 @@ To rename it, save with the version you just read. If it changed, open
 it again and check the new name first. Projects with owner plans cannot
 be renamed here. With no action the tool still just shows a preview.
 The panel does not read the database yet.
+
+For “Open Demo A” in a fresh conversation, the host must also set
+`projectIds` to a nonempty list of distinct allowed project IDs.
+This limits name lookup only, not the existing ID-based operations.
+Never take this list from chat or derive it from the database.
+
+Use `{"action":"open","name":"Demo A"}` alone. A unique exact current
+match returns project ID, snapshot ID and revision without writing.
+Ask for clarification on duplicates. Never save by name or substitute
+fresh pins for a pending edit. If stale, show what changed and ask for
+a new decision before saving.
+
+Name lookup supports a stable private SQLite file in rollback-journal
+mode only. It refuses WAL before SQLite can create sidecar files.
+Do not replace the file or switch journal modes during lookup. This
+preflight does not protect against concurrent file or mode changes.
+
+The header check runs in a separate Node process so closing the file
+cannot release this process's SQLite locks. Name lookup fails closed
+if the helper is unavailable, times out or Node permissions are enabled.
