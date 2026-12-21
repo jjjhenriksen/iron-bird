@@ -105,3 +105,39 @@ test('packaged panel inspects reopened responsibility pins, not mixed revisions'
     JSON.stringify(record).replace('"revision":1', '"revision":1.00000000000000001')])
     assert.throws(() => inspect(text))
 })
+
+test('save, exit and reopen through the packaged tool without a panel', t => {
+  const root = mkdtempSync(join(tmpdir(), 'saved-project-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'project')
+  execFileSync(process.execPath, [fileURLToPath(new URL('./build.mjs', import.meta.url)), dir])
+  const sdk = join(root, 'node_modules/openclaw')
+  mkdirSync(sdk, { recursive: true })
+  writeFileSync(join(sdk, 'package.json'), '{"exports":{"./plugin-sdk/plugin-entry":"./stub.mjs"}}')
+  writeFileSync(join(sdk, 'stub.mjs'), 'export const definePluginEntry = entry => entry')
+  const script = `
+    import plugin from './dist/index.mjs'
+    let tool
+    plugin.register({pluginConfig: {database: process.argv[1]}, registerTool: x => tool = x})
+    console.log(JSON.stringify(await tool.execute('test', JSON.parse(process.argv[2]))))
+  `
+  const run = (input, file = join(root, 'demo.sqlite')) => JSON.parse(execFileSync(process.execPath,
+    ['--input-type=module', '-e', script, file, JSON.stringify(input)], {cwd: dir, stdio: 'pipe'}))
+  const pins = {projectId: 'A', snapshotId: 'S'}
+  const create = {...pins, action: 'save', revision: 0, name: 'Demo A'}
+  const open = {...pins, action: 'open', revision: 1}
+  assert.throws(() => run(create, ''), /private project database/)
+  assert.equal(run(create).details.manifest.revision, 1)
+  const {schemaVersion, projectId, id, revision, name} = run(open).details.manifest
+  assert.deepEqual({schemaVersion, projectId, id, revision, name}, {schemaVersion: 1, projectId: 'A', id: 'S', revision: 1, name: 'Demo A'})
+  assert.throws(() => run({...open, projectId: 'B'}), /No match/)
+  assert.throws(() => run({...open, database: 'other'}), /Check the project/)
+  assert.throws(() => run({...create, revision: 1, name: ' '}), /Check the project/)
+  const change = {...create, revision: 1, name: 'Demo A revised'}
+  assert.equal(run(change).details.manifest.revision, 2)
+  assert.throws(() => run({...change, name: 'Lost'}), /out of date/)
+  assert.throws(() => run(create), /out of date/)
+  assert.throws(() => run(open), /out of date/)
+  assert.equal(run({...open, revision: 0}).details.manifest.revision, 2)
+  assert.equal(run({...open, revision: 2}).details.manifest.name, change.name)
+})

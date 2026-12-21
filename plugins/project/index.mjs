@@ -91,12 +91,58 @@ function preview(input) {
   return result
 }
 
+// Only the host picks the file. Never take a path from chat.
+import { isAbsolute } from 'node:path'
+import { sqliteStore } from './storage.mjs'
+
+function saved(input, database) {
+  if (typeof database !== 'string' || !isAbsolute(database))
+    throw Error('Ask the host to set a private project database first.')
+  const { action, projectId, snapshotId, revision, name } = input
+  const label = x => typeof x === 'string' && x.length && x === x.trim()
+  const read = action === 'open'
+  const keys = ['action', 'projectId', 'snapshotId', 'revision']
+  if (!read) keys.push('name')
+  if (!['open', 'save'].includes(action) || !label(projectId) || !label(snapshotId) ||
+      !Number.isSafeInteger(revision) || revision < 0 ||
+      (!read && !label(name)) || Object.keys(input).some(k => !keys.includes(k)))
+    throw TypeError('Check the project, snapshot, name and version.')
+  const db = sqliteStore(database)
+  try {
+    const old = db.readProject(projectId, snapshotId)
+    if (!old && (read || revision !== 0))
+      throw Error('No match. Check the project and snapshot.')
+    const stale = 'This version is out of date. Open the latest version first.'
+    if (old && !(read && revision === 0) && old.manifest.revision !== revision) throw Error(stale)
+    let details = old
+    if (!read) {
+      const manifest = normalizeConfiguration('conversation', {
+        ...(old?.manifest ?? { schemaVersion: 1, projectId, id: snapshotId }),
+        name, revision: revision + 1
+      })
+      const plan = old?.responsibility
+      if (plan) throw Error('This project has owners. Review their roles before a change.')
+      try { db.write(manifest, revision) }
+      catch (e) {
+        if (e.message === 'Stale revision') throw Error(stale)
+        throw e
+      }
+      details = { manifest }
+    }
+    const row = details.manifest
+    const text = (read ? 'Opened ' : 'Saved ') + JSON.stringify(row.name) +
+      '. Project: ' + JSON.stringify(projectId) + '. Snapshot: ' + JSON.stringify(snapshotId) +
+      '. Version: ' + row.revision + '.'
+    return { content: [{ type: 'text', text }], details }
+  } finally { db.close() }
+}
+
 const tool = {
   name: 'iron_bird_preview_project',
-  label: 'Preview project',
-  description: 'Preview supplied file contents or confirmed fields at exact project and snapshot pins. Optionally check assembly owners against those pins. No writes.',
+  label: 'Open, save or preview a project',
+  description: 'Preview by default. To save a new project, use action save, a name, stable project and snapshot IDs and revision 0. To rename, use its current revision. To open, use action open and the saved IDs with revision 0 for latest or a saved version to check it. Never guess a change.',
   parameters: {
-    type: 'object', properties, required: ['projectId', 'snapshotId', 'revision'], additionalProperties: false
+    type: 'object', properties: { ...properties, action: { type: 'string', enum: ['open', 'save'] }, name: text, revision: { anyOf: [text, { type: 'integer', minimum: 0 }] } }, required: ['projectId', 'snapshotId', 'revision'], additionalProperties: false
   },
   async execute(_id, input) {
     const details = preview(input)
@@ -112,5 +158,10 @@ const tool = {
 
 export default definePluginEntry({
   id: 'iron-bird-project', name: 'Iron Bird Project', description: tool.description,
-  register(api) { api.registerTool(tool) }
+  register(api) {
+    api.registerTool({ ...tool, async execute(id, input) {
+      if (Object.hasOwn(input, 'action')) return saved(input, api.pluginConfig?.database)
+      return tool.execute(id, input)
+    } })
+  }
 })

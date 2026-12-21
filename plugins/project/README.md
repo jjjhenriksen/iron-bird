@@ -58,3 +58,18 @@ project, snapshot and revision with your intended record. Clear removes the
 preview. This checks the responsibility projection only, not the full manifest,
 file origin, currency or owner authority. No database access, upload or write.
 Portrait: project.webp from the website at 91843c6.
+
+## Save and open a project
+
+Use a private test workspace with one trusted user. Set the plugin's
+`database` to the full path of a SQLite file in a private folder.
+Do not share it across users. The tool does not check who owns a project.
+
+Ask the agent to save Demo A. The agent picks stable project and snapshot
+IDs. It calls `iron_bird_preview_project` with `action: save`, the IDs,
+the name and version 0. Use `action: open` with both IDs and version 0
+to see the latest copy. A positive version asks for an exact match.
+To rename it, save with the version you just read. If it changed, open
+it again and check the new name first. Projects with owner plans cannot
+be renamed here. With no action the tool still just shows a preview.
+The panel does not read the database yet.
