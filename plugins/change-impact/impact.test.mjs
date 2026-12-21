@@ -47,6 +47,25 @@ test('standalone synthetic change impact', async t => {
     assert.throws(() => inspect('{"records":[],"records":[]}'), /compact/)
   })
   const run = overrides => tools[0].execute('synthetic', { ...input, ...overrides })
+  await t.test('reject extra fields at every level before checking the change', async () => {
+    for (const select of [x => x, x => x.component, x => x.records[0], x => x.records[0].dependencies[0]]) {
+      const request = structuredClone(input)
+      select(request).approved = true
+      await assert.rejects(run(request), /Remove .*approved/)
+    }
+    await assert.rejects(run({ nextRevision: 'A', approved: true }), /Remove .*approved/)
+  })
+  await t.test('name missing fields, malformed entries and mixed projects', async () => {
+    await assert.rejects(tools[0].execute('synthetic', {}), /Add .*projectId/)
+    await assert.rejects(run({ component: null }), /component.*object/)
+    await assert.rejects(run({ records: [null] }), /records\[0\].*object/)
+    const record = structuredClone(input.records[0])
+    record.projectId = 'other'
+    await assert.rejects(run({ records: [record] }), /records\[0\].projectId.*project/)
+    record.projectId = projectId
+    delete record.dependencies[0].revision
+    await assert.rejects(run({ records: [record] }), /Add .*dependencies\[0\].revision/)
+  })
   await t.test('only the affected chain becomes stale, without writing back', async () => {
     const before = structuredClone(input)
     const { details, content } = await run({})
