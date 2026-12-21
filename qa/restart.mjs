@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import assert from 'node:assert/strict'
 import { sqliteStore } from '../packages/core/storage.mjs'
 import { openBlackBox } from '../packages/black-box/index.mjs'
@@ -35,10 +36,10 @@ export function phase(path, action, expectedEvents) {
     const first = project(1)
     const second = project(2)
     if (action === 'start') store.write(first, 0)
-    const final = action === 'replay'
-    const expected = final ? [first, second] : [first]
-    assert.deepEqual(store.events(projectId), expected.map((manifest, i) => ({ sequence: i + 1, manifest })))
     const head = store.read(projectId, 'trial')
+    const advanced = action === 'replay' || (action === 'resume' && head?.revision === 2)
+    const expected = advanced ? [first, second] : [first]
+    assert.deepEqual(store.events(projectId), expected.map((manifest, i) => ({ sequence: i + 1, manifest })))
     assert.deepEqual(head, expected.at(-1))
     if (action === 'start') {
       const initial = measure(head)
@@ -50,31 +51,72 @@ export function phase(path, action, expectedEvents) {
       for (const row of prefix) assert.equal(box.append(row), 1)
       return prefix
     }
-    const prefix = expectedEvents.slice(0, 2)
     const history = box.replay(projectId)
-    assert.deepEqual(history.slice(0, 2), prefix, 'dispute history changed')
-    if (final) {
+    if (action === 'replay') {
       assert.deepEqual(history, expectedEvents, 'revision history changed')
       assert.deepEqual(box.trace(projectId, 'defect').events, expectedEvents)
       return
     }
     assert.equal(action, 'resume')
-    assert.equal(history.length, 2)
-    store.write(second, head.revision)
-    const fresh = measure(store.read(projectId, 'trial'))
-    const [stale] = invalidate([history[0].payload.result], fresh.contract.dependencies)
+    const prefix = expectedEvents
+    assert.deepEqual(history.slice(0, prefix.length), prefix, 'dispute history changed')
+    assert.ok(prefix.length >= 2 && prefix[0].id === 'defect' && prefix[0].type === 'finding' &&
+      prefix[1].id === 'dispute' && prefix[1].type === 'challenge')
+    for (const [i, row] of prefix.entries()) {
+      assert.equal(row.projectId, projectId)
+      assert.equal(row.revision, 1)
+      if (i > 0) assert.equal(row.payload.findingId, 'defect')
+      if (i > 1) assert.equal(row.type, 'dissent')
+    }
+    if (!advanced) assert.deepEqual(history, prefix, 'unexpected events before correction')
+    const planned = correctionPlan(path, prefix, second, advanced)
+    assert.deepEqual(history, planned.slice(0, history.length), 'revision history changed')
+    if (!advanced) store.write(second, 1)
+    for (const row of planned.slice(history.length)) assert.equal(box.append(row), 1)
+    assert.deepEqual(box.replay(projectId), planned, 'revision history changed')
+    return planned
+  } finally {
+    box.close()
+    store.close()
+  }
+}
+
+// Single-writer synthetic fixture only. Persist Proof's generated identity and time
+// before the first correction commit, independently of the replayed event log.
+function correctionPlan(path, prefix, second, advanced) {
+  const db = new DatabaseSync(path)
+  try {
+    const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='restart_plan'").get()
+    const saved = exists && db.prepare('SELECT events, proof_id, proof_time FROM restart_plan WHERE id=1').get()
+    if (advanced) assert.ok(saved, 'missing correction plan')
+    const prior = saved && JSON.parse(saved.events)
+    const fresh = measure(second)
+    const [stale] = invalidate([prefix[0].payload.result], fresh.contract.dependencies)
     assert.equal(stale.status, 'stale')
     assert.equal(fresh.result.status, 'accepted')
-    const suffix = [
+    if (saved) {
+      // Never take the expected identity from the JSON being checked.
+      const { proof_id: id, proof_time: recordedAt } = saved
+      assert.match(id, /^[0-9a-f-]{36}$/)
+      assert.equal(new Date(recordedAt).toISOString(), recordedAt)
+      Object.assign(fresh.result, { id, recordedAt })
+    }
+    const planned = [...prefix,
       event('obsolete', 2, 'disposition', stale.reason, {
         findingId: 'defect', evidenceIds: [], outcome: 'stale' }),
       event('recheck', 2, 'evidence', 'Fresh width on C', { findingId: 'defect', ...fresh })
     ]
-    for (const row of suffix) assert.equal(box.append(row), 1)
-    assert.deepEqual(box.replay(projectId), [...prefix, ...suffix], 'revision history changed')
-    return [...prefix, ...suffix]
+    if (saved) assert.deepEqual(prior, planned, 'revision history changed: correction plan changed')
+    else {
+      // Atomic independent fields detect plan drift, not coordinated database edits.
+      db.exec(`CREATE TABLE IF NOT EXISTS restart_plan (
+        id INTEGER PRIMARY KEY CHECK(id=1), events TEXT NOT NULL,
+        proof_id TEXT NOT NULL, proof_time TEXT NOT NULL)`)
+      db.prepare('INSERT INTO restart_plan (id, events, proof_id, proof_time) VALUES (1, ?, ?, ?)')
+        .run(JSON.stringify(planned), fresh.result.id, fresh.result.recordedAt)
+    }
+    return planned
   } finally {
-    box.close()
-    store.close()
+    db.close()
   }
 }
