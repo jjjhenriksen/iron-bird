@@ -30,6 +30,13 @@ export function inspect(text) {
   return { name: m.name, ...r }
 }
 
+export function fileStatus(r) {
+  const detail = r.assemblies
+    ? 'Responsibility pins match · Assemblies: ' + r.assemblies.length
+    : 'No responsibility plan in this file'
+  return 'File revision ' + r.revision + ' · ' + detail
+}
+
 function mount(container, initial) {
   function add(parent, tag, text = '', style = '') {
     const node = container.ownerDocument.createElement(tag)
@@ -76,10 +83,8 @@ function mount(container, initial) {
         add(list, 'dt', label)
         add(list, 'dd', value)
       }
-      if (!r.assemblies) {
-        status.textContent = 'File revision ' + r.revision + ' · No responsibility plan saved'
-        return
-      }
+      status.textContent = fileStatus(r)
+      if (!r.assemblies) return
       add(list, 'dt', 'Scope')
       add(list, 'dd', r.scope)
       add(details, 'h3', 'Assembly owners')
@@ -88,7 +93,6 @@ function mount(container, initial) {
         add(owners, 'dt', row.assemblyId)
         add(owners, 'dd', row.owner)
       }
-      status.textContent = 'File revision ' + r.revision + ' · Responsibility pins match · Assemblies: ' + r.assemblies.length
     } catch (error) {
       if (run === generation) status.textContent = 'Cannot inspect · ' +
         (error.constructor === Error ? error.message : 'Choose a readable UTF-8 JSON record.')
