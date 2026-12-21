@@ -1,6 +1,8 @@
 {
   "Preserve ordered history and scope across replay and recovery": [
     "packages/black-box/README.md",
+    "packages/black-box/archive-compare.mjs",
+    "packages/black-box/archive-compare.test.mjs",
     "packages/black-box/bridge-history.mjs",
     "packages/black-box/bridge-history.test.mjs",
     "packages/black-box/forced-interruption.md",
