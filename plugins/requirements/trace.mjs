@@ -49,6 +49,8 @@ export const tool = {
   parameters,
   async execute(_callId, { answer, requirement, design, evidence, sample, interval }) {
     const draft = draftRequirement(answer, requirement)
+    if (!Object.hasOwn(requirement, 'method')) throw TypeError('Missing method')
+    draft.method = requirement.method
     if (draft.gaps.length) throw TypeError('Incomplete requirement: ' + draft.gaps.join(', '))
     if (sample !== undefined && interval !== undefined) throw TypeError('Choose sample or interval')
     const bounds = interval === undefined ? undefined : compareInterval(draft, answer, design, interval)
@@ -59,7 +61,7 @@ export const tool = {
         throw TypeError('Invalid requirement sample')
       comparison = { value: sample.value, meetsCriterion: evaluateDraft(draft, answer, sample) }
     }
-    const matrix = verificationMatrix(design, [{ ...draft, method: requirement.method }], evidence)
+    const matrix = verificationMatrix(design, [draft], evidence)
     const [row] = matrix.rows
     const ref = item => JSON.stringify(item.id) + '@' + JSON.stringify(item.revision)
     const checks = (items, stale = false) => items.map(item => {
