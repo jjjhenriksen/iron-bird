@@ -34,13 +34,40 @@ function projectRecord({ body, plan }) {
   return { manifest, responsibility: checkPlan(JSON.parse(plan), manifest) }
 }
 
-function adapter(get, commit, dispose, events, current) {
+function checkPair(pair, projectId, revision) {
+  const { criterion, proof } = pair ?? {}
+  const text = x => typeof x === 'string' && x.trim().length > 0
+  const pinned = x => x?.schemaVersion === 1 && x.projectId === projectId &&
+    x.revision === revision && text(x.id)
+  if (!pinned(criterion) || !pinned(proof) || !pinned(proof.contract) ||
+      proof.contractId !== criterion.id || proof.contract.id !== criterion.id ||
+      proof.contractRevision !== revision)
+    throw TypeError('Invalid criterion or Proof pins')
+  if (![criterion.quantity, criterion.condition, criterion.unit, criterion.method,
+        proof.reason].every(text) || !Number.isFinite(criterion.limit) ||
+      !['<', '<=', '>', '>='].includes(criterion.comparator) ||
+      !['accepted', 'rejected', 'inconclusive', 'blocked'].includes(proof.status))
+    throw TypeError('Expected measurable criterion and Proof evaluation')
+  return pair
+}
+
+function adapter(get, commit, dispose, events, current, findPair) {
   let closed = false
   function ready() {
     if (closed) throw Error('Closed store')
   }
   return {
     ...(events && {
+      readPair(projectId, id, revision, criterionId) {
+        ready()
+        if (!Number.isSafeInteger(revision) || revision < 1 ||
+            typeof criterionId !== 'string' || !criterionId.trim())
+          throw TypeError('Expected exact revision and criterion ID')
+        const row = findPair(key(projectId, id), revision)
+        if (!row) return null
+        const pair = checkPair(JSON.parse(row.payload), projectId, revision)
+        return pair.criterion.id === criterionId ? pair : null
+      },
       readProject(projectId, id) {
         ready()
         const row = current(key(projectId, id))
@@ -58,7 +85,7 @@ function adapter(get, commit, dispose, events, current) {
       const json = get(key(projectId, id))
       return json === undefined ? null : decodeManifest(json)
     },
-    write(snapshot, expected, responsibility) {
+    write(snapshot, expected, responsibility, pair) {
       ready()
       const json = encodeManifest(snapshot)
       const { projectId, id, revision } = decodeManifest(json)
@@ -71,7 +98,13 @@ function adapter(get, commit, dispose, events, current) {
         plan = JSON.stringify(responsibility)
         checkPlan(JSON.parse(plan), { projectId, id, revision })
       }
-      if (!commit(key(projectId, id), expected, revision, json, projectId, plan))
+      let payload
+      if (pair !== undefined) {
+        if (!events) throw TypeError('Pair requires SQLite')
+        payload = JSON.stringify(pair)
+        checkPair(JSON.parse(payload), projectId, revision)
+      }
+      if (!commit(key(projectId, id), expected, revision, json, projectId, plan, payload))
         throw Error('Stale revision')
       return revision
     },
@@ -102,7 +135,13 @@ export function sqliteStore(file) {
     CREATE TABLE IF NOT EXISTS ib_responsibilities (
       seq INTEGER PRIMARY KEY REFERENCES ib_project_events(seq),
       k TEXT NOT NULL, rev INTEGER NOT NULL, plan TEXT NOT NULL, UNIQUE(k, rev)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ib_pairs (
+      seq INTEGER PRIMARY KEY REFERENCES ib_project_events(seq),
+      k TEXT NOT NULL, rev INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(k, rev)
     ) STRICT`)
+    const savePair = db.prepare('INSERT INTO ib_pairs(seq, k, rev, payload) VALUES (?, ?, ?, ?)')
+    const findPair = db.prepare('SELECT payload FROM ib_pairs WHERE k = ? AND rev = ?')
     const savePlan = db.prepare('INSERT INTO ib_responsibilities(seq, k, rev, plan) VALUES (?, ?, ?, ?)')
     const current = db.prepare(`SELECT body, plan FROM ib_heads
       LEFT JOIN ib_responsibilities USING (k, rev) WHERE k = ?`)
@@ -112,7 +151,7 @@ export function sqliteStore(file) {
     const get = db.prepare('SELECT body FROM ib_heads WHERE k = ?')
     const create = db.prepare('INSERT INTO ib_heads VALUES (?, ?, ?) ON CONFLICT(k) DO NOTHING')
     const update = db.prepare('UPDATE ib_heads SET rev = ?, body = ? WHERE k = ? AND rev = ?')
-    function commit(k, expected, revision, json, projectId, plan) {
+    function commit(k, expected, revision, json, projectId, plan, payload) {
       db.exec('BEGIN IMMEDIATE')
       try {
         const result = expected === 0 ? create.run(k, revision, json) : update.run(revision, json, k, expected)
@@ -121,6 +160,8 @@ export function sqliteStore(file) {
           if (event.changes !== 1) throw Error('Project event not recorded')
           if (plan !== undefined && savePlan.run(event.lastInsertRowid, k, revision, plan).changes !== 1)
             throw Error('Responsibility not recorded')
+          if (payload !== undefined && savePair.run(event.lastInsertRowid, k, revision, payload).changes !== 1)
+            throw Error('Pair not recorded')
         }
         db.exec('COMMIT')
         return result.changes === 1
@@ -131,7 +172,7 @@ export function sqliteStore(file) {
     }
     return adapter(k => get.get(k)?.body, commit, () => db.close(),
       project => history.all(project).map(row => ({ sequence: row.seq, ...projectRecord(row) })),
-      k => current.get(k))
+      k => current.get(k), (k, rev) => findPair.get(k, rev))
   } catch (error) {
     db.close()
     throw error

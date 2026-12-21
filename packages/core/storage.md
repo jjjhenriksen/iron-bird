@@ -36,3 +36,19 @@ A revision without a plan does not inherit one. Existing read() still
 returns only the manifest. SQLite adds an initially empty companion table;
 no backfill. The head, event and plan commit or roll back together. Memory
 rejects plans. Preview alone never writes.
+
+## SQLite: save one criterion and Proof result at a snapshot revision
+
+Use `store.write(snapshot, expected, responsibility, { criterion, proof })`
+(pass undefined for no responsibility). Supply JSON records: a v1 Requirements
+criterion with quantity, condition, unit, method, comparator and numeric limit,
+and a v1 Proof result including its contract. All three must share the snapshot
+project and numeric revision. The criterion ID is the contract ID; the Proof
+result has its own ID. Contract revision must match too. This checks identity
+and basic shape, not semantic equivalence, provenance or the calculation.
+
+`store.readPair(projectId, snapshotId, revision, criterionId)` returns the detached
+pair or null for an absent pin, never a newer substitute. SQLite adds an empty
+companion table. One JSON payload per paired event commits with the new head,
+event and optional plan. No backfill, inheritance, or change to event shape.
+Memory rejects pairs. No chat or panel is wired by this storage operation.
