@@ -87,15 +87,16 @@ function correctionPlan(path, prefix, second, advanced) {
   const db = new DatabaseSync(path)
   try {
     const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='restart_plan'").get()
-    const saved = exists && db.prepare('SELECT events FROM restart_plan WHERE id=1').get()
+    const saved = exists && db.prepare('SELECT events, proof_id, proof_time FROM restart_plan WHERE id=1').get()
     if (advanced) assert.ok(saved, 'missing correction plan')
     const prior = saved && JSON.parse(saved.events)
     const fresh = measure(second)
     const [stale] = invalidate([prefix[0].payload.result], fresh.contract.dependencies)
     assert.equal(stale.status, 'stale')
     assert.equal(fresh.result.status, 'accepted')
-    if (prior) {
-      const { id, recordedAt } = prior.at(-1).payload.result
+    if (saved) {
+      // Never take the expected identity from the JSON being checked.
+      const { proof_id: id, proof_time: recordedAt } = saved
       assert.match(id, /^[0-9a-f-]{36}$/)
       assert.equal(new Date(recordedAt).toISOString(), recordedAt)
       Object.assign(fresh.result, { id, recordedAt })
@@ -105,10 +106,14 @@ function correctionPlan(path, prefix, second, advanced) {
         findingId: 'defect', evidenceIds: [], outcome: 'stale' }),
       event('recheck', 2, 'evidence', 'Fresh width on C', { findingId: 'defect', ...fresh })
     ]
-    if (saved) assert.deepEqual(prior, planned, 'correction plan changed')
+    if (saved) assert.deepEqual(prior, planned, 'revision history changed: correction plan changed')
     else {
-      db.exec('CREATE TABLE IF NOT EXISTS restart_plan (id INTEGER PRIMARY KEY CHECK(id=1), events TEXT NOT NULL)')
-      db.prepare('INSERT INTO restart_plan VALUES (1, ?)').run(JSON.stringify(planned))
+      // Atomic independent fields detect plan drift, not coordinated database edits.
+      db.exec(`CREATE TABLE IF NOT EXISTS restart_plan (
+        id INTEGER PRIMARY KEY CHECK(id=1), events TEXT NOT NULL,
+        proof_id TEXT NOT NULL, proof_time TEXT NOT NULL)`)
+      db.prepare('INSERT INTO restart_plan (id, events, proof_id, proof_time) VALUES (1, ?, ?, ?)')
+        .run(JSON.stringify(planned), fresh.result.id, fresh.result.recordedAt)
     }
     return planned
   } finally {

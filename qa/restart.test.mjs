@@ -141,3 +141,26 @@ test('a conflicting disposition after interruption stops recovery without writin
     error.status === 1 && error.stderr.toString().includes('revision history changed'))
   assert.deepEqual(readFileSync(path), before)
 })
+
+for (const field of ['id', 'recordedAt']) {
+  test('reject changed planned Proof ' + field + ' before appending the correction', t => {
+    const { run, prefix, path } = journey(t)
+    const pin = [...prefix, dissent(prefix)]
+    append(path, pin.slice(2))
+    assert.throws(() => run('resume', pin, 1), { signal: 'SIGKILL' })
+    const db = new DatabaseSync(path)
+    try {
+      const plan = JSON.parse(db.prepare('SELECT events FROM restart_plan').get().events)
+      const proof = plan.at(-1).payload.result
+      proof[field] = field === 'id' ? crypto.randomUUID()
+        : new Date(Date.parse(proof.recordedAt) + 1000).toISOString()
+      assert.equal(db.prepare('UPDATE restart_plan SET events=? WHERE id=1').run(JSON.stringify(plan)).changes, 1)
+    } finally {
+      db.close()
+    }
+    const before = readFileSync(path)
+    assert.throws(() => run('resume', pin), error =>
+      error.status === 1 && error.stderr.toString().includes('correction plan changed'))
+    assert.deepEqual(readFileSync(path), before)
+  })
+}
