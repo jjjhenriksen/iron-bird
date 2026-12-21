@@ -41,6 +41,7 @@
     "demo/revision-navigation/resume-blocked.png",
     "demo/revision-navigation/timeline-after.png",
     "demo/revision-navigation/timeline-before.png",
+    "demo/revision-navigation/timeline-browser.mjs",
     "demo/revision-navigation/timeline-missing.png",
     "demo/revision-navigation/timeline.mjs",
     "demo/revision-navigation/timeline.test.mjs",

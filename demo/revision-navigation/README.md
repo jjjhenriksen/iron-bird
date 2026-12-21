@@ -100,3 +100,12 @@ the focused button's bounding rectangle must start at least 7 px from
 the top and end at least 7 px above the bottom (3 px outline, 4 px offset).
 As a control, disable the timeline buttons' scroll margin and repeat:
 the lower ring clips at Correction and Replay in Chrome 159.
+
+With Chrome and a locally available `playwright-core`, run
+`node demo/revision-navigation/timeline-browser.mjs` from the repository
+root. If using an existing external installation, set `NODE_PATH` to its
+`node_modules` directory. The script uses synthetic fixtures, blocks
+external requests, and checks keyboard focus and status text in both
+examples. Its negative control traps Tab on the stale choice in a fresh
+page and requires the same focus assertion to fail. This does not qualify
+spoken announcements; those still require a real screen-reader session.
