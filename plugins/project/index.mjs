@@ -92,15 +92,56 @@ function preview(input) {
 }
 
 // Only the host picks the file. Never take a path from chat.
+import { execFileSync } from 'node:child_process'
 import { isAbsolute } from 'node:path'
-import { sqliteStore } from './storage.mjs'
+import { sqliteNameLookup, sqliteStore } from './storage.mjs'
 
-function saved(input, database) {
+function byName(input, database, ids) {
+  if (!exactFields(input, { action: true, name: true }) ||
+      typeof input.name !== 'string' || !input.name || input.name !== input.name.trim())
+    throw TypeError('Use only action open and the exact project name.')
+  if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
+      ids.some(id => typeof id !== 'string' || !id || id !== id.trim()))
+    throw Error('Ask the host to configure the project list for name lookup.')
+  // SQLite can create WAL sidecars even on a read-only connection.
+  // Require a stable, rollback-journal database before opening SQLite.
+  let rollback = false
+  try {
+    // Closing an unrelated fd in this process can drop SQLite's POSIX
+    // locks. Use a separate process, not a worker thread. No shell or
+    // caller-controlled code; the host path travels only on stdin.
+    if (process.permission) throw Error('Restricted runtime')
+    rollback = execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import { openSync, readFileSync, readSync } from 'node:fs'
+      const fd = openSync(readFileSync(0, 'utf8'), 'r')
+      const versions = Buffer.alloc(2)
+      if (readSync(fd, versions, 0, 2, 18) === 2 &&
+          versions[0] === 1 && versions[1] === 1) process.stdout.write('rollback')
+    `], {
+      input: database, env: {}, encoding: 'utf8', timeout: 2000,
+      stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 1024
+    }) === 'rollback'
+  } catch { throw Error('Cannot verify the project. Ask the host to check storage.') }
+  if (!rollback) throw Error('Name lookup requires a rollback-journal database. Ask the host to check storage.')
+  let match
+  try { match = sqliteNameLookup(database, ids)(input.name) }
+  catch { throw Error('Cannot verify the project. Ask the host to check storage.') }
+  if (!match) throw Error('No match. Check the current project name.')
+  if (match.status === 'ambiguous')
+    throw Error('Multiple matches. Which project and snapshot did you mean?')
+  const text = 'Opened ' + JSON.stringify(input.name) + ' read-only. Project: ' +
+    JSON.stringify(match.projectId) + '. Snapshot: ' + JSON.stringify(match.snapshotId) +
+    '. Version: ' + match.revision + '. No changes made.'
+  return { content: [{ type: 'text', text }], details: match }
+}
+
+function saved(input, database, ids) {
   if (typeof database !== 'string' || !isAbsolute(database))
     throw Error('Ask the host to set a private project database first.')
   const { action, projectId, snapshotId, revision, name } = input
   const label = x => typeof x === 'string' && x.length && x === x.trim()
   const read = action === 'open'
+  if (read && Object.hasOwn(input, 'name')) return byName(input, database, ids)
   const keys = ['action', 'projectId', 'snapshotId', 'revision']
   if (!read) keys.push('name')
   if (!['open', 'save'].includes(action) || !label(projectId) || !label(snapshotId) ||
@@ -112,7 +153,7 @@ function saved(input, database) {
     const old = db.readProject(projectId, snapshotId)
     if (!old && (read || revision !== 0))
       throw Error('No match. Check the project and snapshot.')
-    const stale = 'This version is out of date. Open the latest version first.'
+    const stale = 'This version is out of date. Check the latest version and request a new edit decision. Never retry a pending change with new pins.'
     if (old && !(read && revision === 0) && old.manifest.revision !== revision) throw Error(stale)
     let details = old
     if (!read) {
@@ -140,9 +181,14 @@ function saved(input, database) {
 const tool = {
   name: 'iron_bird_preview_project',
   label: 'Open, save or preview a project',
-  description: 'Preview by default. To save a new project, use action save, a name, stable project and snapshot IDs and revision 0. To rename, use its current revision. To open, use action open and the saved IDs with revision 0 for latest or a saved version to check it. Never guess a change.',
+  description: 'Preview by default. To save a new project, use action save, a name, stable project and snapshot IDs and revision 0. To rename, use its current revision. To reopen by exact current name, use action open with name alone. Never use lookup to retarget a pending change. Otherwise use action open and the saved IDs with revision 0 for latest or a saved version to check it. Never guess a change.',
   parameters: {
-    type: 'object', properties: { ...properties, action: { type: 'string', enum: ['open', 'save'] }, name: text, revision: { anyOf: [text, { type: 'integer', minimum: 0 }] } }, required: ['projectId', 'snapshotId', 'revision'], additionalProperties: false
+    type: 'object', properties: { ...properties, action: { type: 'string', enum: ['open', 'save'] }, name: text, revision: { anyOf: [text, { type: 'integer', minimum: 0 }] } },
+    anyOf: [
+      { required: ['projectId', 'snapshotId', 'revision'] },
+      { required: ['action', 'name'], properties: { action: { const: 'open' } }, maxProperties: 2 }
+    ],
+    additionalProperties: false
   },
   async execute(_id, input) {
     const details = preview(input)
@@ -160,7 +206,7 @@ export default definePluginEntry({
   id: 'iron-bird-project', name: 'Iron Bird Project', description: tool.description,
   register(api) {
     api.registerTool({ ...tool, async execute(id, input) {
-      if (Object.hasOwn(input, 'action')) return saved(input, api.pluginConfig?.database)
+      if (Object.hasOwn(input, 'action')) return saved(input, api.pluginConfig?.database, api.pluginConfig?.projectIds)
       return tool.execute(id, input)
     } })
   }
