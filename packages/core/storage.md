@@ -20,3 +20,19 @@ head-only. Neither adapter supplies authorization or multi-project transactions.
 
 Run node --test packages/core/storage.test.mjs on Node 24 for synthetic
 conformance, process restart, stale edits and event failure rollback.
+
+## SQLite: retain a Project preview with its revision
+
+After separately deciding to save, pass the preview fields explicitly:
+`store.write(details.snapshot, expected, details.responsibility)`. The plan
+must match projectId, snapshotId and numeric revision exactly. Provide a
+nonblank scope and a nonempty assemblies list of unique assemblyId values
+with owner labels. No surrounding whitespace or extra fields. These are
+caller-supplied descriptions, not identity, approval or access rights.
+
+`store.readProject(projectId, id)` returns null or a detached { manifest }
+with optional responsibility. Events include the same optional field.
+A revision without a plan does not inherit one. Existing read() still
+returns only the manifest. SQLite adds an initially empty companion table;
+no backfill. The head, event and plan commit or roll back together. Memory
+rejects plans. Preview alone never writes.

@@ -7,13 +7,45 @@ function key(projectId, id) {
   return JSON.stringify([projectId, id])
 }
 
-function adapter(get, commit, dispose, events) {
+// Validate the detached data that will actually be persisted, not caller objects.
+function checkPlan(plan, manifest) {
+  const exact = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj) &&
+    Object.keys(obj).length === keys.length && keys.every(k => Object.hasOwn(obj, k))
+  const label = x => typeof x === 'string' && x.length && x === x.trim()
+  if (!exact(plan, ['projectId', 'snapshotId', 'revision', 'scope', 'assemblies']) ||
+      plan.projectId !== manifest.projectId || plan.snapshotId !== manifest.id ||
+      plan.revision !== manifest.revision)
+    throw TypeError('Invalid responsibility pins or fields')
+  if (!label(plan.scope) || !Array.isArray(plan.assemblies) || !plan.assemblies.length)
+    throw TypeError('Expected scope and assemblies')
+  const seen = new Set()
+  for (const row of plan.assemblies) {
+    if (!exact(row, ['assemblyId', 'owner']) || !label(row.assemblyId) ||
+        !label(row.owner) || seen.has(row.assemblyId))
+      throw TypeError('Expected unique assembly IDs and owners')
+    seen.add(row.assemblyId)
+  }
+  return plan
+}
+
+function projectRecord({ body, plan }) {
+  const manifest = decodeManifest(body)
+  if (plan === null) return { manifest }
+  return { manifest, responsibility: checkPlan(JSON.parse(plan), manifest) }
+}
+
+function adapter(get, commit, dispose, events, current) {
   let closed = false
   function ready() {
     if (closed) throw Error('Closed store')
   }
   return {
     ...(events && {
+      readProject(projectId, id) {
+        ready()
+        const row = current(key(projectId, id))
+        return row ? projectRecord(row) : null
+      },
       events(projectId) {
         ready()
         if (typeof projectId !== 'string' || !projectId.trim())
@@ -26,14 +58,20 @@ function adapter(get, commit, dispose, events) {
       const json = get(key(projectId, id))
       return json === undefined ? null : decodeManifest(json)
     },
-    write(snapshot, expected) {
+    write(snapshot, expected, responsibility) {
       ready()
       const json = encodeManifest(snapshot)
       const { projectId, id, revision } = decodeManifest(json)
       if (!Number.isSafeInteger(expected) || expected < 0 ||
           !Number.isSafeInteger(revision) || revision !== expected + 1)
         throw TypeError('Expected next numeric revision')
-      if (!commit(key(projectId, id), expected, revision, json, projectId))
+      let plan
+      if (responsibility !== undefined) {
+        if (!events) throw TypeError('Responsibility requires SQLite')
+        plan = JSON.stringify(responsibility)
+        checkPlan(JSON.parse(plan), { projectId, id, revision })
+      }
+      if (!commit(key(projectId, id), expected, revision, json, projectId, plan))
         throw Error('Stale revision')
       return revision
     },
@@ -60,18 +98,30 @@ export function sqliteStore(file) {
     db.exec(`CREATE TABLE IF NOT EXISTS ib_project_events (
       seq INTEGER PRIMARY KEY, project TEXT NOT NULL, body TEXT NOT NULL
     ) STRICT;
-    CREATE INDEX IF NOT EXISTS ib_project_order ON ib_project_events(project, seq)`)
+    CREATE INDEX IF NOT EXISTS ib_project_order ON ib_project_events(project, seq);
+    CREATE TABLE IF NOT EXISTS ib_responsibilities (
+      seq INTEGER PRIMARY KEY REFERENCES ib_project_events(seq),
+      k TEXT NOT NULL, rev INTEGER NOT NULL, plan TEXT NOT NULL, UNIQUE(k, rev)
+    ) STRICT`)
+    const savePlan = db.prepare('INSERT INTO ib_responsibilities(seq, k, rev, plan) VALUES (?, ?, ?, ?)')
+    const current = db.prepare(`SELECT body, plan FROM ib_heads
+      LEFT JOIN ib_responsibilities USING (k, rev) WHERE k = ?`)
     const append = db.prepare('INSERT INTO ib_project_events(project, body) VALUES (?, ?)')
-    const history = db.prepare('SELECT seq, body FROM ib_project_events WHERE project = ? ORDER BY seq')
+    const history = db.prepare(`SELECT seq, body, plan FROM ib_project_events
+      LEFT JOIN ib_responsibilities USING (seq) WHERE project = ? ORDER BY seq`)
     const get = db.prepare('SELECT body FROM ib_heads WHERE k = ?')
     const create = db.prepare('INSERT INTO ib_heads VALUES (?, ?, ?) ON CONFLICT(k) DO NOTHING')
     const update = db.prepare('UPDATE ib_heads SET rev = ?, body = ? WHERE k = ? AND rev = ?')
-    function commit(k, expected, revision, json, projectId) {
+    function commit(k, expected, revision, json, projectId, plan) {
       db.exec('BEGIN IMMEDIATE')
       try {
         const result = expected === 0 ? create.run(k, revision, json) : update.run(revision, json, k, expected)
-        if (result.changes === 1 && append.run(JSON.stringify(projectId), json).changes !== 1)
-          throw Error('Project event not recorded')
+        if (result.changes === 1) {
+          const event = append.run(JSON.stringify(projectId), json)
+          if (event.changes !== 1) throw Error('Project event not recorded')
+          if (plan !== undefined && savePlan.run(event.lastInsertRowid, k, revision, plan).changes !== 1)
+            throw Error('Responsibility not recorded')
+        }
         db.exec('COMMIT')
         return result.changes === 1
       } catch (error) {
@@ -80,9 +130,8 @@ export function sqliteStore(file) {
       }
     }
     return adapter(k => get.get(k)?.body, commit, () => db.close(),
-      project => history.all(project).map(({ seq, body }) => ({
-        sequence: seq, manifest: decodeManifest(body)
-      })))
+      project => history.all(project).map(row => ({ sequence: row.seq, ...projectRecord(row) })),
+      k => current.get(k))
   } catch (error) {
     db.close()
     throw error
