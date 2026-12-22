@@ -420,7 +420,7 @@ test('only the original complete packaged specialist launch verifies every seat'
   reject(result, data)
 })
 
-async function pairedLaunch(t, required) {
+async function pairedLaunch(t, required, collect = false) {
   const { registerSpecialistCoordinator } = await stage(t)
   const snapshot = 'synthetic callback input'
   const common = { projectId:'flight', revision:1, scope:'synthetic',
@@ -437,6 +437,10 @@ async function pairedLaunch(t, required) {
       pairs[id] = [{ event:{ runId, sessionId, prompt:message, systemPrompt:extraSystemPrompt, tools:[] },
         context:{ runId, sessionId, sessionKey } }]
       return { sessionKey, runId }
+    }, waitForRun:collect && function ({ runId }) {
+      const [{ event, context }] = pairs[runId.slice(4)]
+      return { status:'ok', runId, sessionKey:context.sessionKey,
+        terminalReply:{ disposition:'visible', text:'private-' + runId + '\n' + event.prompt.split('\n').at(-1) } }
     } } }
   })
   t.after(coordinator.dispose)
@@ -740,4 +744,26 @@ test('collects only host-bound terminal replies and exposes counts, not findings
     assert.doesNotMatch(JSON.stringify(result), /private finding|old finding|unfinished|END-|:subagent:/)
   }
   assert.equal(waits.length, 40, 'partial duplicate dispatch must not collect')
+})
+
+test('trusted coordinator seals only original bound replies and consumes the batch', async t => {
+  const required = ['systems','safety']
+  const { coordinator, result, pairs } = await pairedLaunch(t, required, true)
+  const hash = text => createHash('sha256').update(text).digest('hex')
+  const receipts = required.map(reviewerId => {
+    const [{ event, context }] = pairs[reviewerId]
+    const { taskId, revision, pin } = JSON.parse(event.prompt.split('\n')[1])
+    return { reviewerId, taskId, revision, pin, runHash:hash(context.runId),
+      sessionHash:hash(context.sessionKey), fresh:true, isolated:true, readOnly:true,
+      peerAccess:'denied', denialHash:hash(reviewerId), deniedAt:new Date().toISOString() }
+  })
+  const missing = await pairedLaunch(t, required)
+  assert.throws(() => missing.coordinator.seal(missing.result, missing.pairs, receipts), /incomplete pair/)
+  const seal = data => coordinator.seal(result, pairs, data)
+  assert.throws(() => seal(receipts.slice(1)), /incomplete pair/)
+  assert.throws(() => seal([receipts[0], { ...receipts[1], sessionHash:receipts[0].sessionHash }]), /wrong launch/)
+  const board = seal(receipts)
+  assert.doesNotMatch(JSON.stringify(result), /private-run/)
+  assert.throws(() => seal(receipts), /unconfirmed/)
+  assert.deepEqual(board.reveal().map(e => e.payload.text), required.map(id => 'private-run-' + id))
 })
