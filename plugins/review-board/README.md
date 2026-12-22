@@ -163,3 +163,9 @@ Each assignment uses a fresh session, not a new agent. Role IDs stay in
 the required roster, prompts and receipts. Sessions are not erased after use.
 Missing required restrictions block shared launch, not planning. Omit the
 option to retain per-role agents. Neither mode attests isolation.
+
+Shared mode requires a distinct packaged brief for every required role before
+planning or dispatch. The calibration roster uses `metrology` (an alias for
+`metrologist`) and `statistics` (a Review Board-specific brief). Do not use both
+names of the same discipline as separate reviewers. Unknown shared roles block
+the entire request. Role IDs in packets and receipts remain unchanged.
