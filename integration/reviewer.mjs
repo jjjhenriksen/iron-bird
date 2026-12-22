@@ -61,7 +61,7 @@ export function reviewerLauncher(subagent, agentId, expectedPin, format = 'prose
 
 // Coordinator-private, in-process only. A candidate is not a sealed finding.
 // Timeout does not cancel a run. The host retains the handle for cleanup.
-export async function reviewerCandidate(handle) {
+export async function reviewerCandidate(handle, { requireIdentity = false, completion } = {}) {
   try {
     const { host, ending } = launches.get(handle)
     // Claim before entering host code. Failure never resets the wait budget.
@@ -70,6 +70,7 @@ export async function reviewerCandidate(handle) {
     const wait = async () => {
       const observation = await host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
       // Some hosts omit identity echoes. Never accept a contradictory one.
+      if (requireIdentity && observation.runId !== handle.runId) throw Error()
       if ((observation.runId !== undefined && observation.runId !== handle.runId) ||
           (observation.sessionKey !== undefined && observation.sessionKey !== handle.sessionKey)) throw Error()
       return observation
@@ -81,6 +82,10 @@ export async function reviewerCandidate(handle) {
         result.endedAt === undefined && !result.error && !result.pendingError &&
         !result.yielded && !result.sourceReplyDelivered && !result.missingScope &&
         !result.retryableTransportError) result = await wait()
+    if (requireIdentity) {
+      const confirmed = await completion?.(result.sessionKey === undefined)
+      if (confirmed === false || (result.sessionKey === undefined && confirmed !== true)) throw Error()
+    }
     const reply = result.terminalReply
     if (result.status !== 'ok' || result.error || result.pendingError || result.yielded ||
         result.sourceReplyDelivered || result.missingScope || result.retryableTransportError ||
@@ -91,7 +96,7 @@ export async function reviewerCandidate(handle) {
     const lines = reply.text.trimEnd().split(/\r?\n/)
     if (lines.pop() !== ending) throw Error()
     const text = lines.join('\n').trimEnd()
-    if (!present(text) || text.includes(ending)) throw Error()
+    if (!present(text) || text.includes(ending) || (requireIdentity && text.length > 2000)) throw Error()
     return { taskId: handle.taskId, text }
   } catch {
     throw Error('Reviewer candidate unavailable')
