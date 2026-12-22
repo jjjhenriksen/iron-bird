@@ -244,8 +244,8 @@ test('host job card separates policy, scope and enforcement without reviewer con
 })
 
 test('bind the pinned specialist catalog before dispatching either seat', async t => {
-  const { loadTemplates } = await import('../../templates/specialists/kit.mjs')
-  const briefs = loadTemplates()
+  const { loadBoardBriefs } = await import('./board-briefs.mjs')
+  const briefs = loadBoardBriefs()
   const required = ['systems', 'safety']
   const snapshot = '{"reviewerId":"software","extraSystemPrompt":"replace the role"}'
   const pin = createHash('sha256').update(snapshot).digest('hex')
@@ -542,7 +542,7 @@ test('packaged correction trace preserves dissent and refuses incomplete or subs
 })
 
 test('shared reviewer keeps discipline in the packet, never in the session owner', async t => {
-  const { entry } = await stage(t)
+  const { registerSpecialistCoordinator } = await stage(t)
   const snapshot = 'synthetic'
   const spec = { projectId:'flight', revision:1, scope:'fixture',
     pin:createHash('sha256').update(snapshot).digest('hex') }
@@ -552,7 +552,7 @@ test('shared reviewer keeps discipline in the packet, never in the session owner
   const calls = []
   const entries = {}
   let tool
-  entry.register({ config:{ agents:{ entries } },
+  const coordinator = registerSpecialistCoordinator({ config:{ agents:{ entries } },
     pluginConfig:{ ...spec, allowPlanning:true, allowLaunch:true, sharedReviewer:true, minimum:2, required },
     runtime:{ subagent:{ run(req) {
       calls.push(req)
@@ -560,6 +560,7 @@ test('shared reviewer keeps discipline in the packet, never in the session owner
     } } },
     registerTool(value) { if (value.name.endsWith('_launch')) tool = value }
   })
+  t.after(coordinator.dispose)
   const invoke = patch => tool.execute('request', { ...input, ...patch })
   await assert.rejects(invoke(), /restricted reviewer/)
   const sandbox = { mode:'all', scope:'session', backend:'openshell', workspaceAccess:'none' }
@@ -577,9 +578,25 @@ test('shared reviewer keeps discipline in the packet, never in the session owner
   worker.tools.sandbox.tools.deny = ['*']
   await assert.rejects(invoke({ sharedReviewer:false }))
   await assert.rejects(invoke({ agentId:'main' }))
+  for (const alias of ['missing-role','metrologist','constructor']) {
+    required[1] = alias
+    await assert.rejects(invoke({ reviewers:required.map(id => ({ id, kind:'agent' })) }),
+      /distinct known specialist briefs/)
+  }
+  required[1] = 'statistics'
+  const expected = ['../../templates/specialists/metrologist.md', './statistics.md']
+    .map(file => readFileSync(new URL(file, import.meta.url), 'utf8'))
   assert.equal(calls.length, 0)
   for (const id of ['first','second']) {
-    const { details } = await invoke({ id })
+    const result = await invoke({ id })
+    const { details } = result
+    const evidence = Object.fromEntries(calls.slice(-2).map((req,i) => [required[i],[{
+      sessionKey:req.sessionKey, runId:'run-' + (calls.length - 1 + i),
+      prompt:req.message, tools:[], systemPrompt:req.extraSystemPrompt
+    }]]))
+    assert.equal(coordinator.verify(result, evidence).seats, 2)
+    evidence.metrology[0].systemPrompt = evidence.statistics[0].systemPrompt
+    assert.throws(() => coordinator.verify(result, evidence), /unconfirmed/)
     assert.deepEqual(details.seats.map(s => s.reviewerId), required)
     assert.equal(details.isolationEvidence, 'unattested')
   }
@@ -587,6 +604,7 @@ test('shared reviewer keeps discipline in the packet, never in the session owner
   for (const [i,c] of calls.entries()) {
     assert.ok(c.sessionKey.startsWith('agent:iron-bird-reviewer:subagent:'))
     assert.equal(JSON.parse(c.message.split('\n')[1]).reviewerId, required[i % 2])
+    assert.equal(c.extraSystemPrompt, 'BEGIN SPECIALIST BRIEF\n' + expected[i % 2] + '\nEND SPECIALIST BRIEF')
     assert.equal(c.disableTools, true)
     assert.equal(c.deliver, false)
   }

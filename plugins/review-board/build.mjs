@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { loadTemplates } from '../../templates/specialists/kit.mjs'
+import { loadBoardBriefs } from './board-briefs.mjs'
 import { appendFileSync, copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -21,7 +21,7 @@ for (const file of ['reviewer.mjs', 'peer-controls.mjs']) {
 
 // Keep the standalone entry independent of the source workspace. The kit
 // checks every file against its pinned digest before we serialize it.
-const catalog = JSON.stringify(loadTemplates())
+const catalog = JSON.stringify(loadBoardBriefs())
 const pin = createHash('sha256').update(catalog).digest('hex')
 appendFileSync(join(target, 'index.mjs'),
   '\nconst catalog = ' + JSON.stringify(catalog) + '\nconst catalogPin = ' + JSON.stringify(pin) + '\n')

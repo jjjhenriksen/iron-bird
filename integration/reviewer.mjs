@@ -197,11 +197,14 @@ export function checkReviewerInputs(handle, events) {
 // we parse, never a role or a digest supplied by the observed event.
 const catalogPin = '87008ab1dcb2667d49df18b92d42339dbf95340acea5d5d361a5bc43fb0aeb2b'
 
+// Review Board adds the metrology alias and the statistics brief.
+const boardCatalogPin = 'ac36df7ef19797578daf73da17107656dae8f1b922a00a86a186e16b486d90ba'
+
 export function checkSpecialistInputs(handle, events, catalog) {
   try {
     const { reviewerId } = launches.get(handle)
     if (typeof catalog !== 'string' || !catalog.isWellFormed() ||
-        createHash('sha256').update(catalog).digest('hex') !== catalogPin) throw Error()
+        ![catalogPin, boardCatalogPin].includes(createHash('sha256').update(catalog).digest('hex'))) throw Error()
     const briefs = JSON.parse(catalog)
     if (!Object.hasOwn(briefs, reviewerId)) throw Error()
     const begin = 'BEGIN SPECIALIST BRIEF'

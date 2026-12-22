@@ -32,6 +32,13 @@ function plan(policy, input) {
   check(Array.isArray(policy.required) && new Set(policy.required).size === policy.required.length,
     'invalid specialist policy')
   for (const id of policy.required) nonblank(id)
+  if (sharedReviewer) {
+    check(digest(catalog) === catalogPin, 'invalid specialist catalog')
+    const briefs = JSON.parse(catalog)
+    const assigned = policy.required.map(id => Object.hasOwn(briefs, id) && briefs[id])
+    check(assigned.every(Boolean) && new Set(assigned).size === assigned.length,
+      'shared reviewers require distinct known specialist briefs')
+  }
   exact(input, parameters)
   for (const key of ['projectId', 'revision', 'scope', 'pin']) {
     check(input[key] === policy[key], 'outside authorized snapshot')
