@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { loadBoardBriefs } from './board-briefs.mjs'
-import { appendFileSync, copyFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const target = process.argv[2]
@@ -25,3 +25,21 @@ const catalog = JSON.stringify(loadBoardBriefs())
 const pin = createHash('sha256').update(catalog).digest('hex')
 appendFileSync(join(target, 'index.mjs'),
   '\nconst catalog = ' + JSON.stringify(catalog) + '\nconst catalogPin = ' + JSON.stringify(pin) + '\n')
+
+const ui = join(target, 'dist/control-ui')
+mkdirSync(ui, { recursive: true })
+copyFileSync(join(import.meta.dirname, 'panel.js'), join(ui, 'panel.js'))
+const assets = new URL('../../ui-kit/assets/', import.meta.url)
+const asset = name => readFileSync(new URL(name, assets)).toString('base64')
+const css = readFileSync(new URL('../../ui-kit/controls.css', import.meta.url), 'utf8')
+  .replace(/url\(assets\/([\w.-]+)\)/g, (_, name) =>
+    'url(data:font/' + name.split('.').pop() + ';base64,' + asset(name) + ')')
+  .replaceAll('.ib-kit', '.ib-review-board').replaceAll('IBConcrete', 'IBBoardConcrete').replaceAll('IBRedline', 'IBBoardRedline')
+writeFileSync(join(ui, 'panel.css'), css + `
+.ib-review-board [role=status] { white-space:pre-line; overflow-wrap:anywhere }
+.ib-review-board h2 { margin:0; font:700 1.4rem IBBoardConcrete,serif; color:#fff7df }
+.ib-review-board .ib-header { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem }
+.ib-review-board .ib-header::before { content:""; width:3rem; height:2rem; background:center/contain no-repeat url(data:image/svg+xml;base64,${asset('mark.svg')}) }
+.ib-review-board:focus-visible { outline:3px solid #751e2c; outline-offset:2px }
+`)
+copyFileSync(new URL('OFL.txt', assets), join(target, 'OFL.txt'))
