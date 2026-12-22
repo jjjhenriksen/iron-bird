@@ -9,6 +9,6 @@ mkdirSync(join(target, 'history'))
 for (const file of ['index.mjs', 'package.json', 'openclaw.plugin.json', 'README.md']) {
   copyFileSync(join(import.meta.dirname, file), join(target, file))
 }
-for (const file of ['index.mjs', 'providers.mjs', 'promotion.mjs']) {
+for (const file of ['index.mjs', 'providers.mjs', 'promotion.mjs', 'archive-compare.mjs']) {
   copyFileSync(join(import.meta.dirname, '../../packages/black-box', file), join(target, 'history', file))
 }
