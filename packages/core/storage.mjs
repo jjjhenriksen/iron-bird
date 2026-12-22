@@ -152,9 +152,38 @@ export function sqliteStore(file) {
     const get = db.prepare('SELECT body FROM ib_heads WHERE k = ?')
     const create = db.prepare('INSERT INTO ib_heads VALUES (?, ?, ?) ON CONFLICT(k) DO NOTHING')
     const update = db.prepare('UPDATE ib_heads SET rev = ?, body = ? WHERE k = ? AND rev = ?')
+    const headAt = db.prepare('SELECT rev, body FROM ib_heads WHERE k = ?')
+    const ordered = db.prepare('SELECT project, body FROM ib_project_events ORDER BY seq')
+    function checkHistory(k, projectId) {
+      const head = headAt.get(k)
+      const project = JSON.stringify(projectId)
+      const [, snapshotId] = JSON.parse(k)
+      const invalid = () => { throw Error('Project history is inconsistent. Restore a verified backup before saving.') }
+      let revision = 0
+      let latest
+      // Sequence numbers span every snapshot. Only this key's revisions must be contiguous.
+      for (const row of ordered.iterate()) {
+        let manifest
+        try {
+          const event = JSON.parse(row.body)
+          if (row.project !== project && event.projectId !== projectId) continue
+          if (event.id !== snapshotId) continue
+          manifest = decodeManifest(row.body)
+        } catch {
+          if (row.project === project) invalid()
+          continue
+        }
+        if (row.project !== project || key(manifest.projectId, manifest.id) !== k ||
+            manifest.revision !== revision + 1) invalid()
+        revision++
+        latest = row.body
+      }
+      if (head ? !revision || revision !== head.rev || latest !== head.body : revision !== 0) invalid()
+    }
     function commit(k, expected, revision, json, projectId, plan, payload) {
       db.exec('BEGIN IMMEDIATE')
       try {
+        checkHistory(k, projectId)
         const result = expected === 0 ? create.run(k, revision, json) : update.run(revision, json, k, expected)
         if (result.changes === 1) {
           const event = append.run(JSON.stringify(projectId), json)
