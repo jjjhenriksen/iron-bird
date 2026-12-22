@@ -32,7 +32,9 @@ test('fresh private builds match byte for byte and never overlay a destination',
   const bytes = readFileSync(join(root, 'inventory.json'))
   assert.equal(hash(bytes), pin)
   const files = JSON.parse(bytes).sha256
-  assert.equal(Object.keys(files).length, 21)
+  assert.equal(Object.keys(files).length, 22)
+  assert.equal(files['black-box/history/archive-compare.mjs'],
+    hash(readFileSync(new URL('../packages/black-box/archive-compare.mjs', import.meta.url))))
   for (const [path, digest] of Object.entries(files)) {
     assert.equal(hash(readFileSync(join(root, path))), digest)
   }
@@ -93,7 +95,9 @@ test('full suite is reproducible, matches the registry, and cannot substitute fo
   const inventory = root => JSON.parse(readFileSync(join(root, 'inventory.json')))
   const { profile, sha256 } = inventory(root)
   assert.equal(profile, 'full-suite')
-  assert.equal(Object.keys(sha256).length, 125)
+  assert.equal(Object.keys(sha256).length, 126)
+  assert.equal(sha256['black-box/history/archive-compare.mjs'],
+    hash(readFileSync(new URL('../packages/black-box/archive-compare.mjs', import.meta.url))))
   const registry = JSON.parse(readFileSync(new URL('../plugins/registry.json', import.meta.url)))
   assert.equal(registry.length, 14)
   assert.deepEqual([...new Set(Object.keys(sha256).map(path => path.split('/')[0]))].sort(), registry.sort())
