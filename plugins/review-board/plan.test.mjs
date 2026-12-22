@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,8 +15,12 @@ async function stage(t, mutate) {
   execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), root])
   function digest() {
     const hash = createHash('sha256')
-    for (const file of readdirSync(root, { recursive: true }).sort()) {
-      if (!['checkride', 'integration'].includes(file)) hash.update(file).update(readFileSync(join(root, file)))
+    for (const path of readdirSync(root, { recursive: true }).sort()) {
+      const file = join(root, path)
+      const stat = lstatSync(file)
+      if (stat.isDirectory()) continue
+      assert.ok(stat.isFile(), 'Unexpected packaged entry: ' + path)
+      hash.update(JSON.stringify([path, stat.size])).update(readFileSync(file))
     }
     return hash.digest('hex')
   }
@@ -46,8 +50,57 @@ async function stage(t, mutate) {
   if (mutate) mutate(join(root, pkg.openclaw.extensions[0]))
   const { default: entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
   assert.equal(entry.id, manifest.id)
-  return { entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace, manifest, digest, before }
+  return { entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace, manifest, digest, before, root }
 }
+
+test('review panel binds synthetic views to the current session and clears on teardown', async t => {
+  const { root, manifest } = await stage(t)
+  const { createReviewPanel } = await import(pathToFileURL(join(root, manifest.controlUi.entry)))
+  const doc = { createElement() { return {
+    setAttribute() {}, append(...nodes) { this.children = nodes }, remove() { this.removed = true }
+  } } }
+  const container = { ownerDocument:doc, append(node) { this.region = node } }
+  const c = new AbortController()
+  const context = { signal:c.signal, props:{sessionKey:'a', findings:['forged']} }
+  let view = { sessionKey:'a', synthetic:true, current:true, phase:'sealed', sealed:1, total:2 }
+  const handle = createReviewPanel(() => view)(container, context)
+  const region = container.region
+  const text = () => region.children[1].textContent
+  assert.equal(text(), 'Synthetic review · 1 of 2 reports sealed.')
+  view = { ...view, findings:['private'], dissent:['objection'] }
+  handle.update(context)
+  assert.match(text(), /^Review status unavailable/)
+  assert.doesNotMatch(text(), /private|objection|forged/)
+  view = { ...view, phase:'revealed', allowReveal:true, sealed:2 }
+  handle.update(context)
+  for (const fault of [{current:false},{allowReveal:false},{sealed:1}]) {
+    const original = view
+    view = {...view, ...fault}
+    handle.update(context)
+    assert.match(text(), /^Review status unavailable/)
+    view = original
+  }
+  handle.update(context)
+  assert.match(text(), /Findings:\nprivate\nDissent:\nobjection/)
+  handle.update({ ...context, props:{sessionKey:'b'} })
+  assert.match(text(), /^Review status unavailable/)
+  assert.doesNotMatch(text(), /private|objection/)
+  c.abort()
+  assert.ok(region.removed)
+  assert.equal(text(), '')
+})
+
+test('packaged digest detects a change inside the Control UI directory', async t => {
+  const { manifest, digest, before, root } = await stage(t)
+  const path = join(root, manifest.controlUi.entry)
+  const original = readFileSync(path)
+  const changed = Buffer.from(original)
+  changed[0] ^= 1
+  writeFileSync(path, changed)
+  assert.notEqual(digest(), before)
+  writeFileSync(path, original)
+  assert.equal(digest(), before)
+})
 
 test('standalone Review Board discovers one planner and enforces the host snapshot', async t => {
   const { entry, digest, before } = await stage(t)

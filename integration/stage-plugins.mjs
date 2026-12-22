@@ -8,7 +8,8 @@ import { isDeepStrictEqual } from 'node:util'
 const plugins = [
   ['black-box', 'index.mjs', 'history/index.mjs', 'history/providers.mjs', 'history/promotion.mjs', 'history/archive-compare.mjs'],
   ['proof', 'dist/index.mjs', 'dist/inspection.mjs', 'dist/records.mjs'],
-  ['review-board', 'index.mjs', 'checkride/index.mjs', 'checkride/policy.mjs', 'integration/reviewer.mjs', 'integration/peer-controls.mjs']
+  ['review-board', 'index.mjs', 'OFL.txt', 'dist/control-ui/panel.css', 'dist/control-ui/panel.js',
+    'checkride/index.mjs', 'checkride/policy.mjs', 'integration/reviewer.mjs', 'integration/peer-controls.mjs']
 ]
 // Reviewed against the pinned builders; never derive this list from staged output.
 const suite = [

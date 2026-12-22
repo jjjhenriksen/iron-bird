@@ -87,6 +87,7 @@
     "plugins/review-board/index.mjs",
     "plugins/review-board/openclaw.plugin.json",
     "plugins/review-board/package.json",
+    "plugins/review-board/panel.js",
     "plugins/review-board/plan.test.mjs",
     "plugins/review-board/statistics.md",
     "plugins/risk/README.md",
