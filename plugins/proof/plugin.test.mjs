@@ -65,7 +65,7 @@ test('discover and invoke standalone Proof without sibling plugins', async t => 
   assert.deepEqual(manifest.contracts.tools, ['iron_bird_verify_contract'])
   const run = args => tools[0].execute('synthetic', args)
   // Construct caller data with only the shipped library.
-  const { inspectionContract } = await import(new URL('./inspection.mjs', entry))
+  const { inspectionContract, inspect } = await import(new URL('./inspection.mjs', entry))
   const scope = { specimenId: 'S1', designRevision: 'B', asBuilt: 'B',
     conditions: '21 C', dimension: 'width' }
   const contract = inspectionContract('bench', 1, { ...scope, nominal: 10, tolerance: 0.05 })
@@ -121,5 +121,44 @@ test('discover and invoke standalone Proof without sibling plugins', async t => 
   await assert.rejects(run({ contract, authorized: true }), TypeError)
   await assert.rejects(run({ contract: { ...contract, schemaVersion: 2 }, observation }), TypeError)
   await assert.rejects(repeat({ ...next, expandedUncertainty: -1 }), TypeError)
+  // A correct new interval cannot repair a contradictory prior result.
+  const original = { ...observation, value: 10.1, expandedUncertainty: 0.01 }
+  const fresh = { ...next, value: 10 }
+  for (const [name, check] of Object.entries({
+    inspect: (reading, prior) => inspect(contract, reading, prior),
+    packaged: async (reading, prior) => (await run({ contract, observation: reading,
+      ...(prior === undefined ? {} : { previousResult: prior }) })).details
+  })) {
+    const prior = await check(original)
+    assert.equal(prior.status, 'rejected')
+    assert.equal((await check(fresh)).status, 'accepted')
+    for (const [status, result] of [
+      ['rejected', prior], ['inconclusive', await check(observation)],
+      ['accepted', await check({ ...original, value: 10 })]
+    ]) {
+      assert.equal(result.status, status)
+      const supplied = { ...result, id: 'prior-1', recordedAt: '2026-12-01T14:01:00+02:00' }
+      assert.equal((await check(fresh, supplied)).status, 'accepted', name + ' after ' + status)
+    }
+    assert.equal((await check({ ...fresh, id: original.id }, prior)).status, 'blocked')
+    assert.equal((await check({ ...fresh, recordedAt: '2026-12-01T11:59Z' }, prior)).status, 'blocked')
+    for (const [field, value] of Object.entries({
+      id: ' ', recordedAt: 'not-a-date',
+      'contract.projectId': 'other', projectId: 'other', revision: 2, contractId: 'other',
+      contractRevision: 2, 'observation.projectId': 'other', 'observation.specimenId': 'S2',
+      'observation.revision': 2, status: 'accepted', interval: [9.99, 10.01],
+      allowed: [9, 11], needsObservation: true, 'observation.expandedUncertainty': -1
+    })) {
+      await t.test(name + ' blocks contradictory prior ' + field, async () => {
+        const changed = structuredClone(prior)
+        const [key, nested] = field.split('.')
+        if (nested) changed[key][nested] = value
+        else changed[key] = value
+        const blocked = await check(fresh, changed)
+        assert.equal(blocked.status, 'blocked')
+        assert.equal(blocked.interval, undefined)
+      })
+    }
+  }
   assert.equal(digest(), initial)
 })

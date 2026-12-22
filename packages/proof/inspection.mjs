@@ -39,6 +39,22 @@ export function instant(text) {
   return Number.isFinite(time) && new Date(day).toISOString().startsWith(day) ? time : NaN
 }
 
+// Recompute once without history. Result IDs and issuance times vary;
+// consistency does not establish custody or that this is the latest result.
+function consistentPrior(contract, previous) {
+  if (!nonblank(previous.id) || !Number.isFinite(instant(previous.recordedAt))) return false
+  let expected
+  try {
+    expected = inspect(contract, previous.observation)
+  } catch (error) {
+    if (error instanceof TypeError) return false
+    throw error
+  }
+  return expected.status !== 'blocked' && isDeepStrictEqual(previous, {
+    ...expected, id: previous.id, recordedAt: previous.recordedAt
+  })
+}
+
 export function inspect(input, observation, previous) {
   const contract = inspectionContract(input.projectId, input.revision, input)
   if (!isDeepStrictEqual(contract, input)) throw new TypeError('Unexpected CR-002 criteria')
@@ -57,7 +73,8 @@ export function inspect(input, observation, previous) {
   if (previous !== undefined) {
     const prior = previous?.observation
     if (!isDeepStrictEqual(previous?.contract, contract) || !nonblank(prior?.id) ||
-        prior.id === observation.id || !(time > instant(prior.recordedAt))) {
+        prior.id === observation.id || !(time > instant(prior.recordedAt)) ||
+        !consistentPrior(contract, previous)) {
       return request('Remeasurement requires the prior result for this contract, a distinct ID and a later instant.')
     }
   }
