@@ -1,6 +1,30 @@
 {
   "id": "iron-bird-black-box",
   "name": "Iron Bird Black Box",
-  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "archive": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "projectId", "fileIdentity"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "projectId": { "type": "string", "minLength": 1 },
+          "fileIdentity": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dev", "ino", "birthtimeNs"],
+            "properties": {
+              "dev": { "type": "string", "pattern": "^[0-9]+$" },
+              "ino": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+              "birthtimeNs": { "type": "string", "pattern": "^-?[0-9]+$" }
+            }
+          }
+        }
+      }
+    }
+  },
   "contracts": { "tools": ["iron_bird_history_replay"] }
 }

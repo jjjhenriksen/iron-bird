@@ -459,3 +459,52 @@ test('scoped lookup checks each observation independently before disclosure', t 
   assert.deepEqual(lookup('lab', 'trial', 2), { ...pair, proof: blocked })
   assert.deepEqual(files(file), before)
 })
+function persisted(file) {
+  const db = new DatabaseSync(file, { readOnly: true })
+  try {
+    return {
+      schema: db.prepare('SELECT * FROM sqlite_schema ORDER BY name').all(),
+      heads: db.prepare('SELECT * FROM ib_heads ORDER BY k').all(),
+      events: db.prepare('SELECT * FROM ib_project_events ORDER BY seq').all(),
+      bytes: readFileSync(file)
+    }
+  } finally { db.close() }
+}
+
+for (const [kind, change] of Object.entries({
+  clean: null, stale: null,
+  missing: 'DELETE FROM ib_project_events WHERE seq=1',
+  altered: "UPDATE ib_project_events SET body=json_set(body,'$.name','Other') WHERE seq=4",
+  foreign: "UPDATE ib_project_events SET project=json_quote('other') WHERE seq=1",
+  duplicate: 'INSERT INTO ib_project_events(project,body) SELECT project,body FROM ib_project_events WHERE seq=4',
+  reordered: 'UPDATE ib_project_events SET seq=5 WHERE seq=1',
+  gap: "UPDATE ib_project_events SET body=json_set(body,'$.revision',3) WHERE seq=1",
+  identity: "UPDATE ib_project_events SET body=json_set(body,'$.id','wrong') WHERE seq=1",
+  orphan: "DELETE FROM ib_heads WHERE k=json_array('lab','trial')"
+})) {
+  test('SQLite interleaved snapshot history: ' + kind, t => {
+    const file = database(t)
+    const store = sqliteStore(file)
+    try {
+      store.write(first, 0)
+      store.write({ ...first, id: 'other' }, 0)
+      store.write({ ...first, projectId: 'other', configurations: [
+        { ...first.configurations[0], projectId: 'other' }] }, 0)
+      store.write(next, 1)
+      if (change) {
+        const db = new DatabaseSync(file)
+        try { assert.equal(db.prepare(change).run().changes, 1) } finally { db.close() }
+      }
+      const before = persisted(file)
+      const expected = kind === 'orphan' ? 0 : kind === 'stale' ? 1 : 2
+      const save = () => store.write({ ...next, revision: expected + 1 }, expected)
+      if (kind === 'clean') {
+        assert.equal(save(), 3)
+        assert.deepEqual(store.events('lab').map(e => e.manifest.revision), [1, 1, 2, 3])
+      } else {
+        assert.throws(save, kind === 'stale' ? /Stale revision/ : /history.*restore/i)
+        assert.deepEqual(persisted(file), before)
+      }
+    } finally { store.close() }
+  })
+}

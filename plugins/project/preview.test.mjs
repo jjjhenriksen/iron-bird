@@ -26,6 +26,27 @@ test('standalone project preview preserves pins without writes', async t => {
   assert.deepEqual(tools.map(tool => tool.name), manifest.contracts.tools)
   assert.equal(tools.length, 1)
   assert.equal(manifest.version, json('package.json').version)
+  await t.test('a locked save requires reopening and comparing, not retrying', async () => {
+    const database = join(root, 'busy.db')
+    let writer
+    plugin.register({ pluginConfig: { database }, registerTool: tool => { writer = tool } })
+    const run = input => writer.execute('busy', { projectId: 'P', snapshotId: 'S', ...input })
+    const save = (revision, name) => run({ action: 'save', revision, name })
+    const original = await save(0, 'Original')
+    const before = readFileSync(database)
+    const lock = new DatabaseSync(database)
+    try {
+      lock.exec('BEGIN IMMEDIATE')
+      await assert.rejects(save(1, 'Blocked'), /busy.*reopen.*Compare/)
+    } finally {
+      lock.close()
+    }
+    assert.deepEqual(readFileSync(database), before)
+    const latest = await run({ action: 'open', revision: 0 })
+    assert.deepEqual(latest.details.manifest, original.details.manifest)
+    assert.equal((await save(1, 'Explicit')).details.manifest.revision, 2)
+    await assert.rejects(save(1, 'Stale'), /out of date/)
+  })
   const pins = { projectId: 'P', snapshotId: 'S', revision: 2, preset: 'civil' }
   const fields = { schemaVersion: 1, projectId: 'P', id: 'S', revision: 2, name: 'Span: "A"' }
   const original = JSON.stringify(fields)
@@ -224,4 +245,77 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   } finally { wal.close() }
   assert.deepEqual(snapshot().map(([name]) => name), ['demo.sqlite'])
   refuseWal()
+})
+
+test('packaged Project recalls only the current named inspection after restart', async t => {
+  const { sqliteStore } = await import('../../packages/core/storage.mjs')
+  // Proof produces the fixture only. The fresh reader has only Project and the SDK stub.
+  const { inspectionContract, inspect } = await import('../../packages/proof/index.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'inspection-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'project')
+  execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), dir])
+  const sdk = join(root, 'node_modules/openclaw')
+  mkdirSync(sdk, {recursive: true})
+  writeFileSync(join(sdk, 'package.json'), '{"exports":{"./plugin-sdk/plugin-entry":"./stub.mjs"}}')
+  writeFileSync(join(sdk, 'stub.mjs'), 'export const definePluginEntry = entry => entry')
+  const db = join(root, 'private.sqlite')
+  const { normalizeConfiguration } = await import('../../packages/core/index.mjs')
+  const first = normalizeConfiguration('conversation', {
+    schemaVersion: 1, projectId: 'lab', id: 'trial', revision: 1, name: 'Demo A'
+  })
+  const scope = {specimenId: 'S1', designRevision: 'B', asBuilt: 'B', conditions: '20 C', dimension: 'width'}
+  const contract = inspectionContract('lab', 2, {...scope, nominal: 10, tolerance: 0.05})
+  const proof = inspect(contract, {...scope, schemaVersion: 1, id: 'reading', projectId: 'lab',
+    revision: 2, source: 'bench', author: 'fixture', recordedAt: '2026-12-01T12:00Z',
+    unit: 'mm', value: 10.05, expandedUncertainty: 0.01})
+  const criterion = {schemaVersion: 1, projectId: 'lab', id: contract.id, revision: 2,
+    quantity: 'absolute width deviation from 10 mm', condition: '20 C', unit: 'mm',
+    method: 'inspection', comparator: '<=', limit: 0.05}
+  function save(row, pair) {
+    const store = sqliteStore(db)
+    try { store.write(row, row.revision - 1, undefined, pair) } finally { store.close() }
+  }
+  const script = `
+    import { readFileSync } from 'node:fs'
+    const { openclaw } = JSON.parse(readFileSync('./package.json', 'utf8'))
+    const { default: plugin } = await import(openclaw.extensions[0])
+    let tool
+    plugin.register({pluginConfig: JSON.parse(process.argv[1]), registerTool: x => tool = x})
+    try { console.log(JSON.stringify(await tool.execute('read', JSON.parse(process.argv[2])))) }
+    catch (error) { console.log(JSON.stringify({error: error.message})) }
+  `
+  const snapshot = () => readdirSync(root).sort().map(name => [name,
+    ['project', 'node_modules'].includes(name) ? null : readFileSync(join(root, name))])
+  function run(projectIds = ['lab'], extra = {}) {
+    const before = snapshot()
+    const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script,
+      JSON.stringify({database: db, projectIds}),
+      JSON.stringify({action: 'inspection', name: 'Demo A', ...extra})], {cwd: dir, stdio: 'pipe'}))
+    assert.deepEqual(snapshot(), before)
+    return result
+  }
+  assert.match(run().error, /check storage/)
+  save(first)
+  assert.equal(run().details.inspection, null)
+  save({...first, revision: 2}, {criterion, proof})
+  const result = run()
+  assert.equal(result.details.revision, 2)
+  assert.equal(result.details.inspection.proofId, proof.id)
+  assert.equal(result.details.inspection.status, 'inconclusive')
+  for (const fragment of ['version 2', 'inconclusive', '10.05 ± 0.01 mm', 'CR-002',
+      'absolute width deviation from 10 mm', '<= 0.05 mm', 'inspection', 'does not verify'])
+    assert.ok(result.content[0].text.includes(fragment), fragment)
+  assert.match(run([]).error, /configure/)
+  assert.match(run(['other']).error, /No match/)
+  for (const extra of [{revision: 2}, {projectId: 'lab'}, {database: db}, {projectIds: ['lab']}])
+    assert.match(run(['lab'], extra).error, /Use only/)
+  save({...first, projectId: 'other'})
+  assert.match(run(['other', 'lab']).error, /Multiple matches/)
+  assert.equal(run(['other']).details.inspection, null)
+  save({...first, revision: 3})
+  const latest = run()
+  assert.equal(latest.details.inspection, null)
+  assert.match(latest.content[0].text, /version 3: No inspection saved/)
+  assert.doesNotMatch(JSON.stringify(latest), /inconclusive|CR-002|10\.05/)
 })

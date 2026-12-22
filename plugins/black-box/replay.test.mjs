@@ -27,7 +27,17 @@ test('discover and invoke only the staged Black Box artifact', t => {
   assert.equal(pkg.name, manifest.id)
   assert.deepEqual(pkg.openclaw.extensions, ['./index.mjs'])
   assert.deepEqual(manifest.contracts.tools, ['iron_bird_history_replay'])
-  assert.equal(manifest.configSchema.additionalProperties, false)
+  const config = manifest.configSchema
+  assert.equal(config.additionalProperties, false)
+  assert.equal(config.required, undefined) // Plain replay requires no host config.
+  assert.deepEqual(Object.keys(config.properties), ['archive'])
+  const archiveConfig = config.properties.archive
+  assert.equal(archiveConfig.additionalProperties, false)
+  assert.deepEqual(archiveConfig.required, ['path', 'projectId', 'fileIdentity'])
+  const identityConfig = archiveConfig.properties.fileIdentity
+  assert.equal(identityConfig.additionalProperties, false)
+  assert.deepEqual(identityConfig.required, ['dev', 'ino', 'birthtimeNs'])
+  assert.deepEqual(Object.keys(identityConfig.properties), identityConfig.required)
 
   const sdk = join(dir, 'node_modules/openclaw')
   mkdirSync(join(dir, 'node_modules'))
@@ -47,6 +57,18 @@ test('discover and invoke only the staged Black Box artifact', t => {
   assert.match(missing.stderr, /No such built-in module: node:sqlite/)
   execFileSync(process.execPath, ['--input-type=module', '-e', 'await (' + invoke.toString() + ')()'], { cwd })
   assert.equal(digest(), before)
+
+  // Simulate the coordinator-owned build wiring without changing the build.
+  const path = join(dir, 'archive.sqlite')
+  const run = (fn, ...args) => execFileSync(process.execPath,
+    ['--input-type=module', '-e', 'await (' + fn.toString() + ')(...process.argv.slice(1))', ...args],
+    { cwd, encoding: 'utf8' })
+  const fixture = JSON.parse(run(saveArchive, path))
+  const bytes = readFileSync(path)
+  const files = readdirSync(dir).sort()
+  run(checkArchive, JSON.stringify(fixture))
+  assert.deepEqual(readFileSync(path), bytes)
+  assert.deepEqual(readdirSync(dir).sort(), files)
 })
 
 async function invoke() {
@@ -104,4 +126,52 @@ async function invoke() {
   }
   await assert.rejects(run({ projectId, events, path: 'unexpected.sqlite' }))
   assert.deepEqual((await run({ projectId, events: [a] })).details.events, [a])
+}
+
+async function saveArchive(path) {
+  const { openBlackBox } = await import('./history/index.mjs')
+  const { pinArchiveFile } = await import('./history/archive-compare.mjs')
+  const projectId = 'synthetic-bench'
+  const finding = { schemaVersion: 1, projectId, id: 'f', revision: 1,
+    actor: 'inspection-fixture', source: 'synthetic', timestamp: '2026-12-21T12:00Z',
+    type: 'finding', payload: { text: 'Inconclusive', injected: false } }
+  const dissent = { ...finding, id: 'd', type: 'dissent', actor: 'challenger-fixture',
+    payload: { findingId: 'f', text: 'Keep the original finding' } }
+  const events = [finding, dissent]
+  const box = openBlackBox({ path })
+  try { box.importJSON(JSON.stringify(events)) } finally { box.close() }
+  console.log(JSON.stringify({ archive: { path, projectId, fileIdentity: pinArchiveFile(path) }, events }))
+}
+
+async function checkArchive(fixture) {
+  const { default: assert } = await import('node:assert/strict')
+  const { default: entry } = await import('./index.mjs')
+  const { archive, events } = JSON.parse(fixture)
+  const { projectId } = archive
+  const getTool = pluginConfig => {
+    let tool
+    entry.register({ pluginConfig, registerTool(value) { tool = value } })
+    return args => tool.execute('synthetic', args)
+  }
+  const run = getTool({ archive })
+  const request = { projectId, events, compareArchive: true }
+  assert.deepEqual((await run(request)).details, { projectId, match: true, dissent: [events[1]] })
+  for (const bad of [
+    { events: [events[0]] },
+    { events: [...events].reverse() },
+    { events: [...events, events[1]] },
+    { events: [events[0], { ...events[1], actor: 'changed' }] },
+    { events: [events[0], { ...events[1], projectId: 'foreign' }] },
+    { projectId: 'foreign' },
+  ]) {
+    const result = await run({ ...request, ...bad })
+    assert.deepEqual(result.details, { match: false })
+    assert.doesNotMatch(JSON.stringify(result), /Keep the original finding|archive\.sqlite/)
+  }
+  assert.deepEqual((await getTool({})(request)).details, { match: false })
+  assert.deepEqual((await getTool({ archive: { ...archive, fileIdentity: {} } })(request)).details,
+    { match: false })
+  await assert.rejects(run({ ...request, path: archive.path }))
+  await assert.rejects(run({ ...request, fileIdentity: archive.fileIdentity }))
+  assert.deepEqual((await run({ projectId, events })).details, { projectId, events, archived: false })
 }

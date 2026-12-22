@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,8 +15,12 @@ async function stage(t, mutate) {
   execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), root])
   function digest() {
     const hash = createHash('sha256')
-    for (const file of readdirSync(root, { recursive: true }).sort()) {
-      if (!['checkride', 'integration'].includes(file)) hash.update(file).update(readFileSync(join(root, file)))
+    for (const path of readdirSync(root, { recursive: true }).sort()) {
+      const file = join(root, path)
+      const stat = lstatSync(file)
+      if (stat.isDirectory()) continue
+      assert.ok(stat.isFile(), 'Unexpected packaged entry: ' + path)
+      hash.update(JSON.stringify([path, stat.size])).update(readFileSync(file))
     }
     return hash.digest('hex')
   }
@@ -46,8 +50,57 @@ async function stage(t, mutate) {
   if (mutate) mutate(join(root, pkg.openclaw.extensions[0]))
   const { default: entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace } = await import(pathToFileURL(join(root, pkg.openclaw.extensions[0])))
   assert.equal(entry.id, manifest.id)
-  return { entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace, manifest, digest, before }
+  return { entry, registerSpecialistCoordinator, createActiveBoard, jobCard, checkCorrectionTrace, manifest, digest, before, root }
 }
+
+test('review panel binds synthetic views to the current session and clears on teardown', async t => {
+  const { root, manifest } = await stage(t)
+  const { createReviewPanel } = await import(pathToFileURL(join(root, manifest.controlUi.entry)))
+  const doc = { createElement() { return {
+    setAttribute() {}, append(...nodes) { this.children = nodes }, remove() { this.removed = true }
+  } } }
+  const container = { ownerDocument:doc, append(node) { this.region = node } }
+  const c = new AbortController()
+  const context = { signal:c.signal, props:{sessionKey:'a', findings:['forged']} }
+  let view = { sessionKey:'a', synthetic:true, current:true, phase:'sealed', sealed:1, total:2 }
+  const handle = createReviewPanel(() => view)(container, context)
+  const region = container.region
+  const text = () => region.children[1].textContent
+  assert.equal(text(), 'Synthetic review · 1 of 2 reports sealed.')
+  view = { ...view, findings:['private'], dissent:['objection'] }
+  handle.update(context)
+  assert.match(text(), /^Review status unavailable/)
+  assert.doesNotMatch(text(), /private|objection|forged/)
+  view = { ...view, phase:'revealed', allowReveal:true, sealed:2 }
+  handle.update(context)
+  for (const fault of [{current:false},{allowReveal:false},{sealed:1}]) {
+    const original = view
+    view = {...view, ...fault}
+    handle.update(context)
+    assert.match(text(), /^Review status unavailable/)
+    view = original
+  }
+  handle.update(context)
+  assert.match(text(), /Findings:\nprivate\nDissent:\nobjection/)
+  handle.update({ ...context, props:{sessionKey:'b'} })
+  assert.match(text(), /^Review status unavailable/)
+  assert.doesNotMatch(text(), /private|objection/)
+  c.abort()
+  assert.ok(region.removed)
+  assert.equal(text(), '')
+})
+
+test('packaged digest detects a change inside the Control UI directory', async t => {
+  const { manifest, digest, before, root } = await stage(t)
+  const path = join(root, manifest.controlUi.entry)
+  const original = readFileSync(path)
+  const changed = Buffer.from(original)
+  changed[0] ^= 1
+  writeFileSync(path, changed)
+  assert.notEqual(digest(), before)
+  writeFileSync(path, original)
+  assert.equal(digest(), before)
+})
 
 test('standalone Review Board discovers one planner and enforces the host snapshot', async t => {
   const { entry, digest, before } = await stage(t)
@@ -620,14 +673,31 @@ test('collects only host-bound terminal replies and exposes counts, not findings
   const runs = new Map()
   let tool
   let mode
+  let ended
   let priorTail
   const waits = []
   entry.register({
+    on(name, callback) { assert.equal(name, 'subagent_ended'); ended = callback },
     pluginConfig: { ...scope, required, minimum:2, allowPlanning:true, allowLaunch:true },
     registerTool(value) { if (value.name.endsWith('_launch')) tool = value },
     runtime: { subagent: {
       run({ sessionKey, message }) {
-        const runId = mode === 'duplicate' ? 'duplicate' : 'run-' + runs.size
+        if (mode === 'early' && sessionKey.startsWith('agent:dates:')) {
+          const [runId, first] = [...runs].at(-1)
+          ended({ runId, targetSessionKey:first.sessionKey, targetKind:'subagent', outcome:'ok' })
+        }
+        const runId = mode === 'duplicate' ? 'duplicate' :
+          mode === 'reuse' && sessionKey.startsWith('agent:time:') ? 'duplicate' : 'run-' + runs.size
+        if (sessionKey.startsWith('agent:dates:')) {
+          const event = { runId, targetKind:'subagent', targetSessionKey:sessionKey, outcome:'ok' }
+          const wrong = { ...event, targetSessionKey:'wrong' }
+          if (mode === 'hook-before') ended(event)
+          if (mode === 'hook-before' || mode === 'hook-conflict') ended(wrong)
+          if (mode === 'hook-overflow') {
+            for (let n = 0; n < 65; n++) ended({ ...wrong, runId:'other-' + n })
+          }
+          if (mode === 'hook-pre') ended(event)
+        }
         runs.set(runId, { sessionKey, tail:message.split('\n').at(-1) })
         return { sessionKey, runId }
       },
@@ -637,6 +707,18 @@ test('collects only host-bound terminal replies and exposes counts, not findings
         const fault = sessionKey.startsWith('agent:dates:') ? mode : 'valid'
         const result = { status:'ok', runId, sessionKey,
           terminalReply:{ disposition:'visible', text:'private finding\n' + tail } }
+        if (mode === 'early' && fault === 'valid') delete result.sessionKey
+        if (fault.startsWith('hook-')) {
+          delete result.sessionKey
+          const event = { runId, targetKind:'subagent', targetSessionKey:sessionKey, outcome:'ok' }
+          if (fault === 'hook-seat') event.targetSessionKey = 'wrong'
+          if (fault === 'hook-run') event.runId = 'other'
+          if (fault === 'hook-error') event.outcome = 'error'
+          if (fault === 'hook-no-id') delete result.runId
+          if (fault === 'hook-late') setImmediate(() => ended(event))
+          else if (!['hook-before', 'hook-pre'].includes(fault)) ended(event)
+          if (fault === 'hook-repeat') ended(event)
+        }
         if (fault === 'missing') delete result.sessionKey
         if (fault === 'wrong-run') result.runId = 'prior'
         if (fault === 'wrong-seat') result.sessionKey = 'agent:other:subagent:wrong'
@@ -648,13 +730,14 @@ test('collects only host-bound terminal replies and exposes counts, not findings
       }
     } }
   })
-  for (mode of ['valid', 'missing', 'wrong-run', 'wrong-seat', 'stale', 'incomplete', 'invalid-stop', 'duplicate']) {
+  for (mode of ['hook-conflict', 'hook-before', 'hook-overflow', 'hook-pre', 'early', 'hook-late', 'valid', 'hook-ok', 'hook-seat', 'hook-run', 'hook-error',
+    'hook-no-id', 'hook-repeat', 'missing', 'wrong-run', 'wrong-seat', 'stale', 'incomplete', 'invalid-stop', 'duplicate', 'reuse']) {
     const result = await tool.execute('fixture', { ...scope, schemaVersion:1, id:mode, reviewers, snapshot })
-    const collected = mode === 'valid' ? 2 : mode === 'duplicate' ? 0 : 1
+    const collected = ['hook-pre', 'early', 'hook-late', 'valid', 'hook-ok', 'reuse'].includes(mode) ? 2 : mode === 'duplicate' ? 0 : 1
     assert.deepEqual(result.details.replyCounts, { collected, unconfirmed:2-collected }, mode)
     assert.equal(result.details.isolationEvidence, 'unattested')
     assert.equal(result.details.archived, false)
     assert.doesNotMatch(JSON.stringify(result), /private finding|old finding|unfinished|END-|:subagent:/)
   }
-  assert.equal(waits.length, 14, 'partial duplicate dispatch must not collect')
+  assert.equal(waits.length, 40, 'partial duplicate dispatch must not collect')
 })

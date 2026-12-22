@@ -77,6 +77,44 @@ function workerId(config) {
 function registerLaunch(api, retain) {
   const host = api.runtime?.subagent
   if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
+  // Only observe active seats. Never infer a missing session from a launch alone.
+  const active = new Map()
+  const pending = new Map()
+  api.on?.('subagent_ended', event => {
+    // Until acknowledgment, a different session may still name our run.
+    // Remember only bounded conflict IDs, never event bodies or findings.
+    for (const waiting of pending.values()) {
+      if (!waiting.conflicts || waiting.sessionKey === event.targetSessionKey ||
+          typeof event.runId !== 'string' || waiting.conflicts.has(event.runId)) continue
+      if (waiting.conflicts.size >= 64) waiting.confirmed = false
+      else waiting.conflicts.add(event.runId)
+    }
+    const byRun = active.get(event.runId)
+    const bySession = pending.get(event.targetSessionKey)
+    if (byRun && bySession && byRun !== bySession) {
+      bySession.confirmed = false
+      bySession.wake?.()
+    }
+    const seat = byRun ?? bySession
+    if (!seat) return
+    seat.confirmed = seat.confirmed === undefined && event.targetKind === 'subagent' &&
+      event.targetSessionKey === seat.sessionKey && event.outcome === 'ok' && !event.error &&
+      typeof event.runId === 'string' && (!seat.runId || event.runId === seat.runId)
+    seat.observed = event.runId
+    seat.wake?.()
+  })
+
+  async function completion(seat, missingSession) {
+    // Event delivery and agent.wait are independent. Bound the extra latency.
+    if (missingSession && seat.confirmed === undefined && typeof api.on === 'function') {
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 1000)
+        seat.wake = () => { clearTimeout(timer); resolve() }
+      })
+      seat.wake = undefined
+    }
+    return seat.confirmed
+  }
   const attempted = new Set()
   api.registerTool({
     name: 'iron_bird_review_launch', label: 'Launch Checkride reviewers',
@@ -112,13 +150,31 @@ function registerLaunch(api, retain) {
       const handles = new Map()
       const runs = new Set()
       const sessions = new Set()
+      const tracking = new Map()
       const assigned = new Map()
       for (const [seat, reviewerId] of roster.entries()) {
         try {
-          const launch = reviewerLauncher(hosts[seat], worker ?? reviewerId, planned.pin)
+          const source = hosts[seat]
+          const tracker = { conflicts:new Set() }
+          const launch = reviewerLauncher({
+            async run(request) {
+              tracker.sessionKey = request.sessionKey
+              check(!pending.has(request.sessionKey), 'duplicate session')
+              pending.set(request.sessionKey, tracker)
+              return source.run(request)
+            },
+            waitForRun: request => source.waitForRun(request)
+          }, worker ?? reviewerId, planned.pin)
+          tracking.set(reviewerId, tracker)
           const handle = await launch({ taskId: randomUUID(), reviewerId, revision: planned.revision,
             snapshot, pin: planned.pin, scope: planned.scope })
           check(!runs.has(handle.runId.trim()) && !sessions.has(handle.sessionKey), 'duplicate run or session')
+          check(!active.has(handle.runId), 'duplicate active run')
+          tracker.runId = handle.runId
+          if (tracker.conflicts.has(handle.runId) ||
+              (tracker.confirmed && tracker.observed !== handle.runId)) tracker.confirmed = false
+          tracker.conflicts = undefined
+          active.set(handle.runId, tracker)
           assigned.set(reviewerId, handle)
           sessions.add(handle.sessionKey)
           runs.add(handle.runId.trim())
@@ -134,13 +190,21 @@ function registerLaunch(api, retain) {
       if (status === 'dispatched' && typeof host.waitForRun === 'function') {
         await Promise.all([...assigned].map(async ([id, handle]) => {
           try {
-            const candidate = await reviewerCandidate(handle, { requireIdentity: true })
+            const seat = tracking.get(id)
+            const candidate = await reviewerCandidate(handle, { requireIdentity: true,
+              completion: missing => completion(seat, missing) })
+            if (seat.confirmed === false) return
             replies.set(id, Object.freeze({ projectId: planned.projectId, revision: planned.revision,
               pin: planned.pin, reviewerId: id, sessionKey: handle.sessionKey, runId: handle.runId, ...candidate }))
           } catch {
             // A missing or unsuitable terminal observation is not a finding.
           }
         }))
+      }
+      for (const [id, seat] of tracking) {
+        if (active.get(seat.runId) === seat) active.delete(seat.runId)
+        if (pending.get(seat.sessionKey) === seat) pending.delete(seat.sessionKey)
+        if (seat.confirmed === false) replies.delete(id)
       }
       const replyCounts = { collected: replies.size, unconfirmed: roster.length - replies.size }
       const text = seats.length + ' of ' + roster.length + ' reviewer launches acknowledged. ' +

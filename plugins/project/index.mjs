@@ -94,12 +94,12 @@ function preview(input) {
 // Only the host picks the file. Never take a path from chat.
 import { execFileSync } from 'node:child_process'
 import { isAbsolute } from 'node:path'
-import { sqliteNameLookup, sqliteStore } from './storage.mjs'
+import { sqliteNameLookup, sqlitePairLookup, sqliteStore } from './storage.mjs'
 
 function byName(input, database, ids) {
   if (!exactFields(input, { action: true, name: true }) ||
       typeof input.name !== 'string' || !input.name || input.name !== input.name.trim())
-    throw TypeError('Use only action open and the exact project name.')
+    throw TypeError('Use only the action and the exact project name.')
   if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
       ids.some(id => typeof id !== 'string' || !id || id !== id.trim()))
     throw Error('Ask the host to configure the project list for name lookup.')
@@ -129,10 +129,52 @@ function byName(input, database, ids) {
   if (!match) throw Error('No match. Check the current project name.')
   if (match.status === 'ambiguous')
     throw Error('Multiple matches. Which project and snapshot did you mean?')
+  if (input.action === 'inspection') {
+    const { projectId, snapshotId, revision } = match
+    const pair = sqlitePairLookup(database, ids)(projectId, snapshotId, revision)
+    // A rename, duplicate or new head during retrieval invalidates this answer.
+    let current
+    try { current = sqliteNameLookup(database, ids)(input.name) }
+    catch { throw Error('Cannot verify the current project. Check storage.') }
+    if (current?.projectId !== projectId || current.snapshotId !== snapshotId ||
+        current.revision !== revision)
+      throw Error('The project changed during lookup. Check the current project before asking again.')
+    return inspection(input.name, match, pair)
+  }
   const text = 'Opened ' + JSON.stringify(input.name) + ' read-only. Project: ' +
     JSON.stringify(match.projectId) + '. Snapshot: ' + JSON.stringify(match.snapshotId) +
     '. Version: ' + match.revision + '. No changes made.'
   return { content: [{ type: 'text', text }], details: match }
+}
+
+function inspection(name, pins, pair) {
+  const quote = JSON.stringify
+  const prefix = quote(name) + ', version ' + pins.revision + ': '
+  if (!pair) return {
+    content: [{ type: 'text', text: prefix + 'No inspection saved at this version. No earlier result used.' }],
+    details: { ...pins, inspection: null }
+  }
+  const { criterion: c, proof: p } = pair
+  const o = p.observation
+  const reading = o
+    ? 'Specimen ' + quote(o.specimenId) + ', ' + quote(o.dimension) + ': ' +
+      o.value + ' ± ' + o.expandedUncertainty + ' ' + o.unit + ' (expanded uncertainty).'
+    : 'No observation recorded.'
+  const text = prefix + 'saved result: ' + p.status + '. ' + reading +
+    ' Requirement ' + quote(c.id) + ': ' + quote(c.quantity) + ' ' + c.comparator +
+    ' ' + c.limit + ' ' + c.unit + '; condition: ' + quote(c.condition) +
+    '; method: ' + quote(c.method) + '. Recorded reason: ' + quote(p.reason) +
+    '. This record does not verify that the measurement meets the requirement or grant approval.'
+  return {
+    content: [{ type: 'text', text }],
+    details: { ...pins, inspection: {
+      criterion: { id: c.id, quantity: c.quantity, comparator: c.comparator, limit: c.limit,
+        unit: c.unit, condition: c.condition, method: c.method },
+      proofId: p.id, status: p.status, reason: p.reason,
+      observation: o ? { id: o.id, specimenId: o.specimenId, dimension: o.dimension,
+        value: o.value, expandedUncertainty: o.expandedUncertainty, unit: o.unit } : null
+    } }
+  }
 }
 
 function saved(input, database, ids) {
@@ -141,7 +183,7 @@ function saved(input, database, ids) {
   const { action, projectId, snapshotId, revision, name } = input
   const label = x => typeof x === 'string' && x.length && x === x.trim()
   const read = action === 'open'
-  if (read && Object.hasOwn(input, 'name')) return byName(input, database, ids)
+  if (action === 'inspection' || (read && Object.hasOwn(input, 'name'))) return byName(input, database, ids)
   const keys = ['action', 'projectId', 'snapshotId', 'revision']
   if (!read) keys.push('name')
   if (!['open', 'save'].includes(action) || !label(projectId) || !label(snapshotId) ||
@@ -181,12 +223,12 @@ function saved(input, database, ids) {
 const tool = {
   name: 'iron_bird_preview_project',
   label: 'Open, save or preview a project',
-  description: 'Preview by default. To save a new project, use action save, a name, stable project and snapshot IDs and revision 0. To rename, use its current revision. To reopen by exact current name, use action open with name alone. Never use lookup to retarget a pending change. Otherwise use action open and the saved IDs with revision 0 for latest or a saved version to check it. Never guess a change.',
+  description: 'Preview by default. To save a new project, use action save, a name, stable project and snapshot IDs and revision 0. To rename, use its current revision. To report the saved inspection at the current version, use action inspection and the exact name alone. Never infer approval. To reopen by exact current name, use action open with name alone. Never use lookup to retarget a pending change. Otherwise use action open and the saved IDs with revision 0 for latest or a saved version to check it. Never guess a change.',
   parameters: {
-    type: 'object', properties: { ...properties, action: { type: 'string', enum: ['open', 'save'] }, name: text, revision: { anyOf: [text, { type: 'integer', minimum: 0 }] } },
+    type: 'object', properties: { ...properties, action: { type: 'string', enum: ['open', 'save', 'inspection'] }, name: text, revision: { anyOf: [text, { type: 'integer', minimum: 0 }] } },
     anyOf: [
-      { required: ['projectId', 'snapshotId', 'revision'] },
-      { required: ['action', 'name'], properties: { action: { const: 'open' } }, maxProperties: 2 }
+      { required: ['projectId', 'snapshotId', 'revision'], properties: { action: { enum: ['open', 'save'] } } },
+      { required: ['action', 'name'], properties: { action: { enum: ['open', 'inspection'] } }, maxProperties: 2 }
     ],
     additionalProperties: false
   },
@@ -206,7 +248,19 @@ export default definePluginEntry({
   id: 'iron-bird-project', name: 'Iron Bird Project', description: tool.description,
   register(api) {
     api.registerTool({ ...tool, async execute(id, input) {
-      if (Object.hasOwn(input, 'action')) return saved(input, api.pluginConfig?.database, api.pluginConfig?.projectIds)
+      if (Object.hasOwn(input, 'action')) {
+        const { database, projectIds } = api.pluginConfig ?? {}
+        try {
+          return saved(input, database, projectIds)
+        } catch (error) {
+          // SQLite extended result codes retain BUSY (5) or LOCKED (6) in the low byte.
+          const n = error?.errcode
+          if (input.action !== 'save' || error?.code !== 'ERR_SQLITE_ERROR' ||
+              !Number.isSafeInteger(n) || n < 0 || n > 0x7fffffff || ![5, 6].includes(n & 255))
+            throw error
+          throw Error('Project storage is busy. Wait for the other operation to finish, then reopen the latest version with the same project and snapshot IDs. Compare changes before deciding whether to save again.')
+        }
+      }
       return tool.execute(id, input)
     } })
   }
