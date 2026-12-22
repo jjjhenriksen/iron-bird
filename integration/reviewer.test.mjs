@@ -521,15 +521,15 @@ test('a matching task containing a brief cannot stand in for system evidence', a
 })
 
 test('extended board collection bounds late replies without relaunch or identity fallback', async () => {
-  for (const [end, change, accept] of [[72000, {}, true], [121000, {}, false],
-    [72000, { runId: 'other' }, false], [72000, { status: 'error' }, false]]) {
+  for (const [end, change, accept] of [[192000, {}, true], [240000, {}, false],
+    [192000, { runId: 'other' }, false], [192000, { status: 'error' }, false]]) {
     let elapsed = 0, launches = 0
     const waits = []
     const host = marked({
       run(request) { launches++; return run(request) },
       waitForRun(request) {
         waits.push(request)
-        elapsed = waits.length === 1 ? 60000 : end
+        elapsed = waits.length === 1 ? 120000 : end
         return waits.length === 1 ? { runId: request.runId, status: 'timeout' }
           : { ...ok, runId: request.runId, sessionKey: handle.sessionKey, ...change }
       }
@@ -539,6 +539,6 @@ test('extended board collection bounds late replies without relaunch or identity
     if (accept) assert.equal((await result).text, visible.text)
     else await assert.rejects(result, /candidate unavailable/)
     assert.equal(launches, 1)
-    assert.deepEqual(waits, Array(2).fill({ runId: handle.runId, timeoutMs: 60000 }))
+    assert.deepEqual(waits, Array(2).fill({ runId: handle.runId, timeoutMs: 120000 }))
   }
 })

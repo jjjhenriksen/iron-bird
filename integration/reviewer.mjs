@@ -67,9 +67,9 @@ export async function reviewerCandidate(handle, { requireIdentity = false, compl
     // Claim before entering host code. Failure never resets the wait budget.
     if (collected.has(handle)) throw Error()
     collected.add(handle)
-    const deadline = extended ? now() + 120000 : Infinity
+    const deadline = extended ? now() + 240000 : Infinity
     const wait = async () => {
-      const timeoutMs = Math.min(extended ? 60000 : 30000, Math.floor(deadline - now()))
+      const timeoutMs = Math.min(extended ? 120000 : 30000, Math.floor(deadline - now()))
       if (timeoutMs <= 0) throw Error()
       const observation = await host.waitForRun({ runId: handle.runId, timeoutMs })
       if (now() >= deadline) throw Error()
