@@ -96,3 +96,16 @@ preflight does not protect against concurrent file or mode changes.
 The header check runs in a separate Node process so closing the file
 cannot release this process's SQLite locks. Name lookup fails closed
 if the helper is unavailable, times out or Node permissions are enabled.
+
+## What did we find on Demo A?
+
+With the same host settings, ask in chat with the panel closed. Use
+`{"action":"inspection","name":"Demo A"}`. Project reads the saved
+criterion and result for the unique current snapshot and version. It
+does not need the Proof plugin or a file from the user. If that version
+has no inspection, report the gap rather than an older result. If the
+name or version changes during lookup, ask again after checking the target.
+
+This reports a saved measurement and expanded uncertainty, not a new
+evaluation, verified criterion binding or approval. The final name check
+is not a transaction across reads. The same stable-file restrictions apply.
