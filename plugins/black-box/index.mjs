@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { pinArchiveFile, rollbackFile } from './history/archive-compare.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import { memoryProvider, openBlackBox } from './history/index.mjs'
@@ -28,17 +31,27 @@ function replayTool(archive) {
   return {
     name: 'iron_bird_history_replay',
     label: 'Replay Iron Bird history',
-    description: 'Replay supplied v1 events for one project in append order. Set compareArchive to compare with an authorized saved archive instead. Never writes history.',
+    description: 'Replay supplied v1 events for one project in append order. Set compareArchive to compare with an authorized saved archive instead. Or set savedLaunches true with only projectId to read recorded launches. Replay never writes.',
     parameters: {
-      type: 'object', additionalProperties: false, required: ['projectId', 'events'],
+      type: 'object', additionalProperties: false, required: ['projectId'],
       properties: {
         projectId: { type: 'string', minLength: 1 },
+        savedLaunches: { type: 'boolean' },
         compareArchive: { type: 'boolean' },
         events: { type: 'array', minItems: 1, items: event },
       },
     },
     async execute(_callId, args) {
       const { projectId, events, compareArchive } = args ?? {}
+      if (args?.savedLaunches === true && Object.hasOwn(args, 'savedLaunches') &&
+          Object.hasOwn(args, 'projectId') && Reflect.ownKeys(args).length === 2) {
+        try {
+          if (archive?.recordLaunches !== true || projectId !== archive.projectId) throw Error()
+          const launches = readArchive(archive).filter(e => e.source === launch && e.actor === recorder)
+          return { content: [{ type: 'text', text: launches.length + ' saved launch records; not sealed findings.' }],
+            details: { projectId, launches } }
+        } catch { throw Error('Saved launches unavailable') }
+      }
       if (typeof projectId !== 'string' || !projectId.trim() ||
         !Object.hasOwn(args, 'projectId') || !Object.hasOwn(args, 'events') ||
         Reflect.ownKeys(args).some(key => !['projectId', 'events', 'compareArchive'].includes(key)) ||
@@ -90,10 +103,70 @@ export default definePluginEntry({
   name: 'Iron Bird Black Box',
   description: 'Replay supplied engineering history or compare it against a host-selected archive.',
   register(api) {
-    const archive = api.pluginConfig?.archive
-    api.registerTool(replayTool(archive && {
-      path: archive.path, projectId: archive.projectId,
-      fileIdentity: archive.fileIdentity && { ...archive.fileIdentity },
-    }))
+    const archive = structuredClone(api.pluginConfig?.archive)
+    if (archive?.recordLaunches === true) {
+      api.on('after_tool_call', event => {
+        if (event.toolName !== launch || event.error || event.result?.isError) return
+        try { recordLaunch(archive, event) }
+        catch { throw Error('Black Box could not record launch') }
+      })
+    }
+    api.registerTool(replayTool(archive))
   },
 })
+
+const launch = 'iron_bird_review_launch'
+const recorder = 'black-box:after_tool_call'
+const present = value => typeof value === 'string' && value.trim().length > 0
+
+// Host owns the directory and excludes replacement during each operation.
+// Never create an archive or attach WAL sidecars on a lookup.
+function readArchive({ path, projectId, fileIdentity }) {
+  const check = () => {
+    if (!fileIdentity || !isDeepStrictEqual(pinArchiveFile(path), fileIdentity)) throw Error()
+  }
+  check()
+  if (!rollbackFile(path)) throw Error()
+  const db = new DatabaseSync(path, { readOnly: true })
+  try {
+    const rows = db.prepare('SELECT event_id, body FROM black_box WHERE project=? ORDER BY seq').all(projectId)
+    const events = rows.map(({ body }) => JSON.parse(body))
+    if (events.some((e, i) => e.projectId !== projectId || e.id !== rows[i].event_id)) throw Error()
+    const validator = openBlackBox({ provider: memoryProvider() })
+    try { validator.importJSON(JSON.stringify(events)) } finally { validator.close() }
+    check()
+    return events
+  } finally { db.close() }
+}
+
+function recordLaunch(archive, { params, result, runId, toolCallId }) {
+  const d = result?.details
+  const { projectId, path } = archive
+  if (d?.projectId !== projectId) return
+  const { revision, pin, status, assignments, seats, replyCounts } = d
+  const { collected, unconfirmed } = replyCounts ?? {}
+  if (![runId, toolCallId, projectId, d.id, pin, d.scope].every(present) ||
+      !/^[a-f0-9]{64}$/.test(pin) || d.schemaVersion !== 1 ||
+      !['projectId', 'revision', 'id', 'scope', 'pin'].every(k => params?.[k] === d[k]) ||
+      !Array.isArray(assignments) || assignments.length < 2 || assignments.length > 8 ||
+      !Array.isArray(seats) || seats.length > assignments.length ||
+      status !== (seats.length === assignments.length ? 'dispatched' : 'dispatch-unconfirmed') ||
+      ![collected, unconfirmed].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      collected > seats.length || collected + unconfirmed !== assignments.length) throw Error()
+
+  const id = createHash('sha256').update(JSON.stringify([launch, runId, toolCallId])).digest('hex')
+  const prior = readArchive(archive).find(e => e.id === id)
+  const event = {
+    schemaVersion: 1, projectId, revision, id, type: 'decision', actor: recorder, source: launch,
+    timestamp: prior?.timestamp ?? new Date().toISOString(),
+    payload: { text: status + ': ' + collected + '/' + assignments.length + ' replies collected',
+      rationale: 'Observed Review Board dispatch; not a finding or approval.', alternatives: [],
+      checkrideId: d.id, pin, scope: d.scope, status, acknowledged: seats.length, collected, unconfirmed }
+  }
+  if (prior) {
+    if (!isDeepStrictEqual(prior, event)) throw Error()
+    return
+  }
+  const box = openBlackBox({ path })
+  try { box.append(event) } finally { box.close() }
+}

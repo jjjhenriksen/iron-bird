@@ -69,6 +69,12 @@ test('discover and invoke only the staged Black Box artifact', t => {
   run(checkArchive, JSON.stringify(fixture))
   assert.deepEqual(readFileSync(path), bytes)
   assert.deepEqual(readdirSync(dir).sort(), files)
+  run(launchProbe, JSON.stringify(fixture), 'write')
+  const saved = readFileSync(path)
+  run(launchProbe, JSON.stringify(fixture), 'read')
+  assert.deepEqual(readFileSync(path), saved)
+  run(launchProbe, JSON.stringify(fixture), 'swapped')
+  assert.deepEqual(readFileSync(path), saved)
 })
 
 async function invoke() {
@@ -174,4 +180,47 @@ async function checkArchive(fixture) {
   await assert.rejects(run({ ...request, path: archive.path }))
   await assert.rejects(run({ ...request, fileIdentity: archive.fileIdentity }))
   assert.deepEqual((await run({ projectId, events })).details, { projectId, events, archived: false })
+}
+
+async function launchProbe(json, mode) {
+  const { default: assert } = await import('node:assert/strict')
+  const { default: entry } = await import('./index.mjs')
+  const { archive, events } = JSON.parse(json)
+  archive.recordLaunches = true
+  if (mode === 'swapped') archive.fileIdentity.ino += '1'
+  let hook, tool
+  entry.register({ pluginConfig: { archive }, registerTool(t) { tool = t },
+    on(name, fn) { assert.equal(name, 'after_tool_call'); hook = fn } })
+  const { projectId } = archive
+  const params = { projectId, id: 'review', scope: 'width', revision: 1, pin: 'a'.repeat(64) }
+  const details = { ...params, schemaVersion: 1, assignments: [{}, {}], seats: [{}, {}],
+    status: 'dispatched', replyCounts: { collected: 1, unconfirmed: 1 }, private: 'secret' }
+  const call = { toolName: 'iron_bird_review_launch', params, runId: 'private-run',
+    toolCallId: 'private-call', result: { details } }
+  const read = (id = projectId) => tool.execute('read', { projectId: id, savedLaunches: true })
+  if (mode === 'swapped') {
+    await assert.rejects(read(), /unavailable/)
+    assert.throws(() => hook(call), /could not record/)
+    return
+  }
+  if (mode === 'write') {
+    hook({ ...call, result: { details: { ...details, projectId: 'other' } } })
+    hook({ ...call, toolName: tool.name })
+    hook({ ...call, error: 'failed' })
+    assert.deepEqual((await read()).details.launches, [])
+    hook(call)
+    return
+  }
+  const saved = (await read()).details.launches
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].payload.collected, 1)
+  assert.equal(saved[0].payload.unconfirmed, 1)
+  assert.doesNotMatch(JSON.stringify(saved), /secret|private-run|private-call|dissent/)
+  await assert.rejects(read('other'), /unavailable/)
+  await assert.rejects(tool.execute('bad', { projectId, savedLaunches: true, events }))
+  await tool.execute('preview', { projectId, events })
+  hook(call)
+  details.replyCounts = { collected: 2, unconfirmed: 0 }
+  assert.throws(() => hook(call), /could not record/)
+  assert.deepEqual((await read()).details.launches, saved)
 }

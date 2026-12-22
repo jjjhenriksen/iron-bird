@@ -24,7 +24,7 @@ export function pinArchiveFile(path) {
 // Like Project's rollback-journal reader, inspect raw bytes in a fresh
 // process before SQLite can attach WAL sidecars. The host must also exclude
 // concurrent journal-mode changes between this check and the SQLite open.
-function rollbackFile(path) {
+export function rollbackFile(path) {
   if (process.permission) return false
   return execFileSync(process.execPath, ['--input-type=module', '-e', `
     import { openSync, readFileSync, readSync, fstatSync, closeSync } from 'node:fs'

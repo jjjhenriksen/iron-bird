@@ -10,6 +10,7 @@
         "additionalProperties": false,
         "required": ["path", "projectId", "fileIdentity"],
         "properties": {
+          "recordLaunches": { "type": "boolean" },
           "path": { "type": "string", "minLength": 1 },
           "projectId": { "type": "string", "minLength": 1 },
           "fileIdentity": {
