@@ -151,3 +151,15 @@ A linked result returns copies of all seven events, including the original
 dissent. Missing, reordered, duplicate or mismatched links block the check.
 The check does not authenticate the history or actors, decide CR-002, grant
 authority, or establish an independent rerun. It changes no launch policy.
+
+### One worker for multiple disciplines
+
+An administrator can set `sharedReviewer: true` in Review Board configuration.
+Provision one non-default `iron-bird-reviewer` agent with a dedicated empty
+workspace, OpenShell mode `all`, scope `session`, workspace access `none`,
+and deny `*` in both agent and sandbox tools. Verify isolation on the host
+before enabling launch. The worker remains visible in the Gateway roster.
+Each assignment uses a fresh session, not a new agent. Role IDs stay in
+the required roster, prompts and receipts. Sessions are not erased after use.
+Missing required restrictions block shared launch, not planning. Omit the
+option to retain per-role agents. Neither mode attests isolation.

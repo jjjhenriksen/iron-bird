@@ -24,7 +24,8 @@ function exact(value, schema) {
 }
 
 function plan(policy, input) {
-  const { allowLaunch, ...planning } = policy
+  const { allowLaunch, sharedReviewer, ...planning } = policy
+  check(sharedReviewer === undefined || typeof sharedReviewer === 'boolean', 'invalid reviewer mode')
   check(allowLaunch === undefined || typeof allowLaunch === 'boolean', 'invalid launch policy')
   exact(planning, config)
   check(policy.allowPlanning === true && Number.isSafeInteger(policy.minimum), 'planning denied')
@@ -53,6 +54,18 @@ const launchFields = record({ ...parameters.properties,
   snapshot: { type: 'string', minLength: 1, maxLength: 16384 } })
 const agentIdPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const digest = value => createHash('sha256').update(value).digest('hex')
+
+// Routing is host policy, never a tool argument. Config checks are not isolation evidence.
+function workerId(config) {
+  const id = 'iron-bird-reviewer'
+  const worker = config?.agents?.entries?.[id]
+  const sandbox = worker?.sandbox
+  const denied = rules => Array.isArray(rules?.deny) && rules.deny.includes('*')
+  check(worker?.default !== true && sandbox?.mode === 'all' && sandbox.scope === 'session' &&
+    sandbox.backend === 'openshell' && sandbox.workspaceAccess === 'none' &&
+    denied(worker.tools) && denied(worker.tools.sandbox?.tools), 'restricted reviewer worker required')
+  return id
+}
 
 function registerLaunch(api, retain) {
   const host = api.runtime?.subagent
@@ -85,13 +98,14 @@ function registerLaunch(api, retain) {
         const extraSystemPrompt = 'BEGIN SPECIALIST BRIEF\n' + briefs[id] + '\nEND SPECIALIST BRIEF'
         return { run: request => host.run({ ...request, extraSystemPrompt }) }
       })
+      const worker = policy.sharedReviewer ? workerId(api.config) : undefined
       attempted.add(key)
       const seats = []
       const handles = new Map()
       const runs = new Set()
       for (const [seat, reviewerId] of roster.entries()) {
         try {
-          const launch = reviewerLauncher(hosts[seat], reviewerId, planned.pin)
+          const launch = reviewerLauncher(hosts[seat], worker ?? reviewerId, planned.pin)
           const handle = await launch({ taskId: randomUUID(), reviewerId, revision: planned.revision,
             snapshot, pin: planned.pin, scope: planned.scope })
           check(!runs.has(handle.runId), 'duplicate run')

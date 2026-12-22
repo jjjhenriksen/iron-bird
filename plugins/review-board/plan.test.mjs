@@ -540,3 +540,54 @@ test('packaged correction trace preserves dissent and refuses incomplete or subs
   }
   assert.deepEqual(rows, baseline)
 })
+
+test('shared reviewer keeps discipline in the packet, never in the session owner', async t => {
+  const { entry } = await stage(t)
+  const snapshot = 'synthetic'
+  const spec = { projectId:'flight', revision:1, scope:'fixture',
+    pin:createHash('sha256').update(snapshot).digest('hex') }
+  const required = ['metrology','statistics']
+  const input = { ...spec, schemaVersion:1, id:'check', snapshot,
+    reviewers:required.map(id => ({ id, kind:'agent' })) }
+  const calls = []
+  const entries = {}
+  let tool
+  entry.register({ config:{ agents:{ entries } },
+    pluginConfig:{ ...spec, allowPlanning:true, allowLaunch:true, sharedReviewer:true, minimum:2, required },
+    runtime:{ subagent:{ run(req) {
+      calls.push(req)
+      return { sessionKey:req.sessionKey, runId:'run-' + calls.length }
+    } } },
+    registerTool(value) { if (value.name.endsWith('_launch')) tool = value }
+  })
+  const invoke = patch => tool.execute('request', { ...input, ...patch })
+  await assert.rejects(invoke(), /restricted reviewer/)
+  const sandbox = { mode:'all', scope:'session', backend:'openshell', workspaceAccess:'none' }
+  const worker = entries['iron-bird-reviewer'] = {
+    sandbox, tools:{ deny:['*'], sandbox:{ deny:['*'] } }
+  }
+  for (const key of Object.keys(sandbox)) {
+    worker.sandbox = { ...sandbox, [key]:'unsafe' }
+    await assert.rejects(invoke(), /restricted reviewer/)
+  }
+  worker.sandbox = sandbox
+  await assert.rejects(invoke(), /restricted reviewer/)
+  worker.tools.sandbox = { tools:{ deny:[] } }
+  await assert.rejects(invoke(), /restricted reviewer/)
+  worker.tools.sandbox.tools.deny = ['*']
+  await assert.rejects(invoke({ sharedReviewer:false }))
+  await assert.rejects(invoke({ agentId:'main' }))
+  assert.equal(calls.length, 0)
+  for (const id of ['first','second']) {
+    const { details } = await invoke({ id })
+    assert.deepEqual(details.seats.map(s => s.reviewerId), required)
+    assert.equal(details.isolationEvidence, 'unattested')
+  }
+  assert.equal(new Set(calls.map(c => c.sessionKey)).size, 4)
+  for (const [i,c] of calls.entries()) {
+    assert.ok(c.sessionKey.startsWith('agent:iron-bird-reviewer:subagent:'))
+    assert.equal(JSON.parse(c.message.split('\n')[1]).reviewerId, required[i % 2])
+    assert.equal(c.disableTools, true)
+    assert.equal(c.deliver, false)
+  }
+})
