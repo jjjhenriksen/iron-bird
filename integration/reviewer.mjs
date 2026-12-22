@@ -61,14 +61,18 @@ export function reviewerLauncher(subagent, agentId, expectedPin, format = 'prose
 
 // Coordinator-private, in-process only. A candidate is not a sealed finding.
 // Timeout does not cancel a run. The host retains the handle for cleanup.
-export async function reviewerCandidate(handle, { requireIdentity = false, completion } = {}) {
+export async function reviewerCandidate(handle, { requireIdentity = false, completion, extended = false, now = () => performance.now() } = {}) {
   try {
     const { host, ending } = launches.get(handle)
     // Claim before entering host code. Failure never resets the wait budget.
     if (collected.has(handle)) throw Error()
     collected.add(handle)
+    const deadline = extended ? now() + 120000 : Infinity
     const wait = async () => {
-      const observation = await host.waitForRun({ runId: handle.runId, timeoutMs: 30000 })
+      const timeoutMs = Math.min(extended ? 60000 : 30000, Math.floor(deadline - now()))
+      if (timeoutMs <= 0) throw Error()
+      const observation = await host.waitForRun({ runId: handle.runId, timeoutMs })
+      if (now() >= deadline) throw Error()
       // Some hosts omit identity echoes. Never accept a contradictory one.
       if (requireIdentity && observation.runId !== handle.runId) throw Error()
       if ((observation.runId !== undefined && observation.runId !== handle.runId) ||
@@ -84,7 +88,7 @@ export async function reviewerCandidate(handle, { requireIdentity = false, compl
         !result.retryableTransportError) result = await wait()
     if (requireIdentity) {
       const confirmed = await completion?.(result.sessionKey === undefined)
-      if (confirmed === false || (result.sessionKey === undefined && confirmed !== true)) throw Error()
+      if (now() >= deadline || confirmed === false || (result.sessionKey === undefined && confirmed !== true)) throw Error()
     }
     const reply = result.terminalReply
     if (result.status !== 'ok' || result.error || result.pendingError || result.yielded ||

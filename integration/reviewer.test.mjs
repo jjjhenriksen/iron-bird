@@ -519,3 +519,26 @@ test('a matching task containing a brief cannot stand in for system evidence', a
       { message:'Specialist input evidence unconfirmed' })
   }
 })
+
+test('extended board collection bounds late replies without relaunch or identity fallback', async () => {
+  for (const [end, change, accept] of [[72000, {}, true], [121000, {}, false],
+    [72000, { runId: 'other' }, false], [72000, { status: 'error' }, false]]) {
+    let elapsed = 0, launches = 0
+    const waits = []
+    const host = marked({
+      run(request) { launches++; return run(request) },
+      waitForRun(request) {
+        waits.push(request)
+        elapsed = waits.length === 1 ? 60000 : end
+        return waits.length === 1 ? { runId: request.runId, status: 'timeout' }
+          : { ...ok, runId: request.runId, sessionKey: handle.sessionKey, ...change }
+      }
+    })
+    const handle = await reviewerLauncher(host, 'reviewer', pin)(task)
+    const result = reviewerCandidate(handle, { requireIdentity: true, extended: true, now: () => elapsed })
+    if (accept) assert.equal((await result).text, visible.text)
+    else await assert.rejects(result, /candidate unavailable/)
+    assert.equal(launches, 1)
+    assert.deepEqual(waits, Array(2).fill({ runId: handle.runId, timeoutMs: 60000 }))
+  }
+})
