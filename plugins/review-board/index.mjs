@@ -63,7 +63,7 @@ function workerId(config) {
   const denied = rules => Array.isArray(rules?.deny) && rules.deny.includes('*')
   check(worker?.default !== true && sandbox?.mode === 'all' && sandbox.scope === 'session' &&
     sandbox.backend === 'openshell' && sandbox.workspaceAccess === 'none' &&
-    denied(worker.tools) && denied(worker.tools.sandbox), 'restricted reviewer worker required')
+    denied(worker.tools) && denied(worker.tools.sandbox?.tools), 'restricted reviewer worker required')
   return id
 }
 

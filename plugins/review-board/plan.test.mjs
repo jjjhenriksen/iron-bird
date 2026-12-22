@@ -571,9 +571,10 @@ test('shared reviewer keeps discipline in the packet, never in the session owner
     await assert.rejects(invoke(), /restricted reviewer/)
   }
   worker.sandbox = sandbox
-  worker.tools.sandbox.deny = []
   await assert.rejects(invoke(), /restricted reviewer/)
-  worker.tools.sandbox.deny = ['*']
+  worker.tools.sandbox = { tools:{ deny:[] } }
+  await assert.rejects(invoke(), /restricted reviewer/)
+  worker.tools.sandbox.tools.deny = ['*']
   await assert.rejects(invoke({ sharedReviewer:false }))
   await assert.rejects(invoke({ agentId:'main' }))
   assert.equal(calls.length, 0)
