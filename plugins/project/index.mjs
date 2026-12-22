@@ -248,7 +248,19 @@ export default definePluginEntry({
   id: 'iron-bird-project', name: 'Iron Bird Project', description: tool.description,
   register(api) {
     api.registerTool({ ...tool, async execute(id, input) {
-      if (Object.hasOwn(input, 'action')) return saved(input, api.pluginConfig?.database, api.pluginConfig?.projectIds)
+      if (Object.hasOwn(input, 'action')) {
+        const { database, projectIds } = api.pluginConfig ?? {}
+        try {
+          return saved(input, database, projectIds)
+        } catch (error) {
+          // SQLite extended result codes retain BUSY (5) or LOCKED (6) in the low byte.
+          const n = error?.errcode
+          if (input.action !== 'save' || error?.code !== 'ERR_SQLITE_ERROR' ||
+              !Number.isSafeInteger(n) || n < 0 || n > 0x7fffffff || ![5, 6].includes(n & 255))
+            throw error
+          throw Error('Project storage is busy. Wait for the other operation to finish, then reopen the latest version with the same project and snapshot IDs. Compare changes before deciding whether to save again.')
+        }
+      }
       return tool.execute(id, input)
     } })
   }

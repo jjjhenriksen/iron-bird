@@ -26,6 +26,27 @@ test('standalone project preview preserves pins without writes', async t => {
   assert.deepEqual(tools.map(tool => tool.name), manifest.contracts.tools)
   assert.equal(tools.length, 1)
   assert.equal(manifest.version, json('package.json').version)
+  await t.test('a locked save requires reopening and comparing, not retrying', async () => {
+    const database = join(root, 'busy.db')
+    let writer
+    plugin.register({ pluginConfig: { database }, registerTool: tool => { writer = tool } })
+    const run = input => writer.execute('busy', { projectId: 'P', snapshotId: 'S', ...input })
+    const save = (revision, name) => run({ action: 'save', revision, name })
+    const original = await save(0, 'Original')
+    const before = readFileSync(database)
+    const lock = new DatabaseSync(database)
+    try {
+      lock.exec('BEGIN IMMEDIATE')
+      await assert.rejects(save(1, 'Blocked'), /busy.*reopen.*Compare/)
+    } finally {
+      lock.close()
+    }
+    assert.deepEqual(readFileSync(database), before)
+    const latest = await run({ action: 'open', revision: 0 })
+    assert.deepEqual(latest.details.manifest, original.details.manifest)
+    assert.equal((await save(1, 'Explicit')).details.manifest.revision, 2)
+    await assert.rejects(save(1, 'Stale'), /out of date/)
+  })
   const pins = { projectId: 'P', snapshotId: 'S', revision: 2, preset: 'civil' }
   const fields = { schemaVersion: 1, projectId: 'P', id: 'S', revision: 2, name: 'Span: "A"' }
   const original = JSON.stringify(fields)
