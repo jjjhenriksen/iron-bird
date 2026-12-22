@@ -58,6 +58,21 @@ test('isolated field tools preserve evidence gaps', async t => {
   assert.equal(await run(cohort, review), 'inconclusive')
   review.observations.push(unit(4))
   assert.equal(await run(cohort, review), 'passed')
+  for (const [change, expected] of [
+    [{ outcome: 'fail' }, 'failed'], [{ id: 'I3' }, 'inconclusive'],
+    [{ builtAt: 4 }, 'inconclusive'], [{ serial: 3 }, 'inconclusive'],
+    [{ action: { ...pin, correction: 'stale' } }, 'inconclusive']
+  ]) {
+    assert.equal(await run(cohort, { ...review, observations: [unit(3), { ...unit(4), ...change }] }), expected)
+  }
+  assert.equal(await run(cohort, { ...review, observations: [] }), 'inconclusive')
+  for (const [key, value] of Object.entries({
+    projectId: 'other', designRevision: 9, characteristic: 'other',
+    scope: { ...scope, projectId: 'other' }
+  })) {
+    await assert.rejects(run(cohort, { ...review, observations: [unit(3), { ...unit(4), [key]: value }] }),
+      new RegExp('Unexpected cohort observation field: ' + key))
+  }
   await assert.rejects(run(cohort, { ...review, observations: [null] }), /observations/)
   await assert.rejects(run(cohort, { ...review, release: true }), /synthetic/)
 })

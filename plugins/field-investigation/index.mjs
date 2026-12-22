@@ -36,11 +36,17 @@ const baseline = operation('iron_bird_field_baseline', 'incident baseline',
   { designs: rows, history: rows, query: record },
   ({ designs, history, query }) => investigateBaseline(openDesigns(designs), history, query))
 
+const observationFields = new Set(['serial', 'id', 'action', 'builtAt', 'observedAt', 'criterion', 'outcome'])
+
 const cohort = operation('iron_bird_field_cohort', 'corrective action',
   'Compare observations against an all-pass criterion for later serials after a synthetic failure.',
   { design: record, critical: rows, assignments: rows, failure: record, action: record,
     criterion: record, observations: rows },
   ({ design, critical, assignments, failure, action, criterion, observations }) => {
+    for (const observation of observations) {
+      const extra = Object.keys(observation).find(key => !observationFields.has(key))
+      if (extra !== undefined) throw TypeError('Unexpected cohort observation field: ' + extra)
+    }
     const register = quarantineRegister(design, critical, assignments, {})
     register.fail(failure.serial, failure.id, failure.characteristic)
     return assessCohort(register, action, criterion, observations)
