@@ -609,3 +609,52 @@ test('shared reviewer keeps discipline in the packet, never in the session owner
     assert.equal(c.deliver, false)
   }
 })
+
+test('collects only host-bound terminal replies and exposes counts, not findings', async t => {
+  const { entry } = await stage(t)
+  const snapshot = 'synthetic review input'
+  const pin = createHash('sha256').update(snapshot).digest('hex')
+  const required = ['time', 'dates']
+  const scope = { projectId:'flight', revision:1, scope:'synthetic', pin }
+  const reviewers = required.map(id => ({ id, kind:'agent' }))
+  const runs = new Map()
+  let tool
+  let mode
+  let priorTail
+  const waits = []
+  entry.register({
+    pluginConfig: { ...scope, required, minimum:2, allowPlanning:true, allowLaunch:true },
+    registerTool(value) { if (value.name.endsWith('_launch')) tool = value },
+    runtime: { subagent: {
+      run({ sessionKey, message }) {
+        const runId = mode === 'duplicate' ? 'duplicate' : 'run-' + runs.size
+        runs.set(runId, { sessionKey, tail:message.split('\n').at(-1) })
+        return { sessionKey, runId }
+      },
+      waitForRun({ runId }) {
+        waits.push(runId)
+        const { sessionKey, tail } = runs.get(runId)
+        const fault = sessionKey.startsWith('agent:dates:') ? mode : 'valid'
+        const result = { status:'ok', runId, sessionKey,
+          terminalReply:{ disposition:'visible', text:'private finding\n' + tail } }
+        if (fault === 'missing') delete result.sessionKey
+        if (fault === 'wrong-run') result.runId = 'prior'
+        if (fault === 'wrong-seat') result.sessionKey = 'agent:other:subagent:wrong'
+        if (fault === 'stale') result.terminalReply.text = 'old finding\n' + priorTail
+        if (fault === 'incomplete') result.terminalReply.text = 'unfinished'
+        if (fault === 'invalid-stop') result.stopReason = 'length'
+        if (mode === 'valid') priorTail = tail
+        return result
+      }
+    } }
+  })
+  for (mode of ['valid', 'missing', 'wrong-run', 'wrong-seat', 'stale', 'incomplete', 'invalid-stop', 'duplicate']) {
+    const result = await tool.execute('fixture', { ...scope, schemaVersion:1, id:mode, reviewers, snapshot })
+    const collected = mode === 'valid' ? 2 : mode === 'duplicate' ? 0 : 1
+    assert.deepEqual(result.details.replyCounts, { collected, unconfirmed:2-collected }, mode)
+    assert.equal(result.details.isolationEvidence, 'unattested')
+    assert.equal(result.details.archived, false)
+    assert.doesNotMatch(JSON.stringify(result), /private finding|old finding|unfinished|END-|:subagent:/)
+  }
+  assert.equal(waits.length, 14, 'partial duplicate dispatch must not collect')
+})

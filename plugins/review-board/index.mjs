@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { reviewerLauncher, checkSpecialistInputs } from './integration/reviewer.mjs'
+import { reviewerLauncher, reviewerCandidate, checkSpecialistInputs } from './integration/reviewer.mjs'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import { createCheckride } from './checkride/index.mjs'
 import { requireThat as check, nonblank } from './checkride/policy.mjs'
@@ -80,7 +80,7 @@ function registerLaunch(api, retain) {
   const attempted = new Set()
   api.registerTool({
     name: 'iron_bird_review_launch', label: 'Launch Checkride reviewers',
-    description: 'Dispatch the configured reviewers against the pinned snapshot. Does not collect or seal findings.',
+    description: 'Dispatch the configured reviewers against the pinned snapshot. Collects bound reply candidates when supported; never seals findings.',
     parameters: launchFields,
     async execute(_callId, args) {
       const policy = structuredClone(api.pluginConfig)
@@ -103,20 +103,25 @@ function registerLaunch(api, retain) {
       const hosts = roster.map(id => {
         if (!Object.hasOwn(briefs, id)) return host
         const extraSystemPrompt = 'BEGIN SPECIALIST BRIEF\n' + briefs[id] + '\nEND SPECIALIST BRIEF'
-        return { run: request => host.run({ ...request, extraSystemPrompt }) }
+        return { run: request => host.run({ ...request, extraSystemPrompt }),
+          waitForRun: request => host.waitForRun(request) }
       })
       const worker = policy.sharedReviewer ? workerId(api.config) : undefined
       attempted.add(key)
       const seats = []
       const handles = new Map()
       const runs = new Set()
+      const sessions = new Set()
+      const assigned = new Map()
       for (const [seat, reviewerId] of roster.entries()) {
         try {
           const launch = reviewerLauncher(hosts[seat], worker ?? reviewerId, planned.pin)
           const handle = await launch({ taskId: randomUUID(), reviewerId, revision: planned.revision,
             snapshot, pin: planned.pin, scope: planned.scope })
-          check(!runs.has(handle.runId), 'duplicate run')
-          runs.add(handle.runId)
+          check(!runs.has(handle.runId.trim()) && !sessions.has(handle.sessionKey), 'duplicate run or session')
+          assigned.set(reviewerId, handle)
+          sessions.add(handle.sessionKey)
+          runs.add(handle.runId.trim())
           if (retain && Object.hasOwn(briefs, reviewerId)) handles.set(reviewerId, handle)
           seats.push({ reviewerId, runHash: digest(handle.runId), sessionHash: digest(handle.sessionKey) })
         } catch {
@@ -125,11 +130,24 @@ function registerLaunch(api, retain) {
         }
       }
       const status = seats.length === roster.length ? 'dispatched' : 'dispatch-unconfirmed'
+      const replies = new Map()
+      if (status === 'dispatched' && typeof host.waitForRun === 'function') {
+        await Promise.all([...assigned].map(async ([id, handle]) => {
+          try {
+            const candidate = await reviewerCandidate(handle, { requireIdentity: true })
+            replies.set(id, Object.freeze({ projectId: planned.projectId, revision: planned.revision,
+              pin: planned.pin, reviewerId: id, sessionKey: handle.sessionKey, runId: handle.runId, ...candidate }))
+          } catch {
+            // A missing or unsuitable terminal observation is not a finding.
+          }
+        }))
+      }
+      const replyCounts = { collected: replies.size, unconfirmed: roster.length - replies.size }
       const text = seats.length + ' of ' + roster.length + ' reviewer launches acknowledged. ' +
         (status === 'dispatched' ? '' : 'Dispatch unconfirmed; do not retry automatically. ') +
-        'Replies not collected; isolation not verified; nothing sealed or archived.'
-      const result = { content: [{ type:'text', text }], details: { ...planned, status, seats } }
-      if (retain && handles.size === roster.length) retain(result, handles)
+        replyCounts.collected + ' of ' + roster.length + ' replies collected; isolation not verified; nothing sealed or archived.'
+      const result = { content: [{ type:'text', text }], details: { ...planned, status, seats, replyCounts } }
+      if (retain && handles.size === roster.length) retain(result, handles, replies)
       return result
     }
   }, { optional: true })
@@ -206,13 +224,13 @@ export function registerSpecialistCoordinator(api) {
   const valid = () => batches && performance.now() < expires
   const dispose = () => { batches = null }
   const timer = setTimeout(dispose, 300_000).unref()
-  register(api, (result, handles) => {
-    if (valid()) batches.set(result, handles)
+  register(api, (result, handles, replies) => {
+    if (valid()) batches.set(result, { handles, replies })
   })
   function verify(result, observations, project) {
     try {
       if (!valid()) throw Error()
-      const handles = batches.get(result)
+      const { handles } = batches.get(result)
       if (!observations || typeof observations !== 'object' || Array.isArray(observations) ||
           Reflect.ownKeys(observations).length !== handles.size) throw Error()
       let inputEvents = 0
