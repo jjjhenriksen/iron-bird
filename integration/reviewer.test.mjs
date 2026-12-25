@@ -17,6 +17,12 @@ test('only the coordinator selects a structured observation prompt', async () =>
   await reviewerLauncher(host, 'reviewer', pin)({ ...task, format: 'observations' })
   assert.match(calls[0].message, /recommendations only/)
   assert.doesNotMatch(calls[0].message, /Response format/)
+  assert.match(calls[0].message, /Aim for 100 words: one observation with a source locator/)
+  assert.match(calls[0].message, /under 2000 characters/)
+  for (const format of ['citations', 'observations']) {
+    await reviewerLauncher(host, 'reviewer', pin, format)(task)
+    assert.doesNotMatch(calls.pop().message, /Aim for 100 words/)
+  }
   const launch = reviewerLauncher(host, 'reviewer', pin, 'observations')
   const endings = new Set()
   for (const taskId of ['one', 'two']) {
