@@ -191,7 +191,7 @@ function registerLaunch(api, retain) {
         await Promise.all([...assigned].map(async ([id, handle]) => {
           try {
             const seat = tracking.get(id)
-            const candidate = await reviewerCandidate(handle, { requireIdentity: true,
+            const candidate = await reviewerCandidate(handle, { requireIdentity: true, extended: true,
               completion: missing => completion(seat, missing) })
             if (seat.confirmed === false) return
             replies.set(id, Object.freeze({ projectId: planned.projectId, revision: planned.revision,
