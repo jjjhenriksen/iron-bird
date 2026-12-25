@@ -762,6 +762,13 @@ test('trusted coordinator seals only original bound replies and consumes the bat
   const seal = data => coordinator.seal(result, pairs, data)
   assert.throws(() => seal(receipts.slice(1)), /incomplete pair/)
   assert.throws(() => seal([receipts[0], { ...receipts[1], sessionHash:receipts[0].sessionHash }]), /wrong launch/)
+  for (const seat of [0, 1]) {
+    const invalid = structuredClone(receipts)
+    invalid[seat].readOnly = false
+    assert.throws(() => seal(invalid), /missing isolation/)
+  }
+  assert.throws(() => seal([receipts[0], { ...receipts[1], denialHash:receipts[0].denialHash }]), /reused denialHash/)
+  // Corrected evidence must work on this same launch, exactly once.
   const board = seal(receipts)
   assert.doesNotMatch(JSON.stringify(result), /private-run/)
   assert.throws(() => seal(receipts), /unconfirmed/)
