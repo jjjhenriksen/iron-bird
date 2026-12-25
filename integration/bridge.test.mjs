@@ -202,7 +202,7 @@ test('protected dispatch binds both seats to the bracketed sandbox input or star
   }
 })
 
-import { collectPaired } from './bridge.mjs'
+import { collectPaired, sealPaired } from './bridge.mjs'
 
 function rehearsal(events, fault, tick = () => {}) {
   const seats = new Map(), audits = new Map()
@@ -358,4 +358,27 @@ test('reversed pair cannot complete a pre-existing sequential seal', async () =>
   await assert.rejects(collectPaired({ ...b, sessions:b.sessions.reverse() }, 'sample', attempt(2)),
     /requires a fresh board/)
   assert.throws(() => b.reveal(), /missing seals/)
+})
+
+test('paired handoff withholds findings until separate reveal', async () => {
+  const b = pinned()
+  const adapter = rehearsal([])
+  const { finish } = adapter
+  adapter.finish = task => ({ ...finish(task),
+    findings:[{ id:task.reviewerId, text:'private-data-' + task.reviewerId }] })
+  const result = await sealPaired({ sessions:b.sessions, seal:b.seal,
+    reveal() { assert.fail('premature disclosure') }
+  }, 'sample', adapter)
+  assert.deepEqual(Object.keys(result), ['receipts'])
+  assert.equal(result.receipts.length, 2)
+  assert.doesNotMatch(JSON.stringify(result), /findings|private-data|marker-|external-|run-time|run-dates/)
+  assert.deepEqual(b.reveal().map(e => e.payload.text), ['private-data-time','private-data-dates'])
+})
+
+test('incomplete second receipt leaves both seats unsealed', async () => {
+  const b = pinned(), calls = []
+  await assert.rejects(sealPaired({ sessions:b.sessions,
+    seal() { calls.push('seal') }, reveal() { calls.push('reveal') }
+  }, 'sample', rehearsal([], 'incomplete')), /Unverified host receipt/)
+  assert.deepEqual(calls, [])
 })

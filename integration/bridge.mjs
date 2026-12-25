@@ -23,7 +23,14 @@ const receiptKeys = [...identity, ...audit, 'fresh', 'isolated', 'readOnly', 'fi
 
 // Synthetic coordinator contract only. The adapter owns deadlines and cleanup.
 // Matching declarations do not authenticate actors or establish live isolation.
-export async function collectPaired(board, snapshot, { prepare, read, finish }) {
+export async function collectPaired(board, snapshot, adapter) {
+  const { receipts } = await sealPaired(board, snapshot, adapter)
+  return { receipts, reveal: board.reveal() }
+}
+
+// Keep the board in the trusted coordinator. Only that coordinator should
+// authorize and call board.reveal() after inspecting the seal receipts.
+export async function sealPaired(board, snapshot, { prepare, read, finish }) {
   if (![prepare, read, finish].every(fn => typeof fn === 'function') ||
       !present(snapshot) || !snapshot.isWellFormed()) throw Error('Missing paired adapter or snapshot')
   // Standalone replay ships the sequential bridge without the probe helper.
@@ -113,6 +120,7 @@ async function collectVerified(board, snapshot, run, tasks, seats) {
   if (seats) sealPair(board, pending)
   else for (const { sessionId, rows, receipt } of pending) board.seal(sessionId, rows, receipt)
   const receipts = pending.map(entry => entry.receipt)
+  if (seats) return { receipts }
   return { receipts, reveal: board.reveal() }
 }
 
