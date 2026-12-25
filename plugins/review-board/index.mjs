@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { reviewerLauncher, reviewerCandidate, checkSpecialistInputs } from './integration/reviewer.mjs'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
-import { createCheckride } from './checkride/index.mjs'
+import { createCheckride, sealPair, validateReceipt } from './checkride/index.mjs'
 import { requireThat as check, nonblank } from './checkride/policy.mjs'
 import manifest from './openclaw.plugin.json' with { type: 'json' }
 
@@ -145,6 +145,9 @@ function registerLaunch(api, retain) {
           waitForRun: request => host.waitForRun(request) }
       })
       const worker = policy.sharedReviewer ? workerId(api.config) : undefined
+      const board = retain ? createCheckride(input, policy) : undefined
+      const dispatchedAt = Date.now()
+      const tasks = new Map(board?.sessions.map(s => [s.reviewerId, s.sessionId]))
       attempted.add(key)
       const seats = []
       const handles = new Map()
@@ -166,7 +169,7 @@ function registerLaunch(api, retain) {
             waitForRun: request => source.waitForRun(request)
           }, worker ?? reviewerId, planned.pin)
           tracking.set(reviewerId, tracker)
-          const handle = await launch({ taskId: randomUUID(), reviewerId, revision: planned.revision,
+          const handle = await launch({ taskId: tasks.get(reviewerId) ?? randomUUID(), reviewerId, revision: planned.revision,
             snapshot, pin: planned.pin, scope: planned.scope })
           check(!runs.has(handle.runId.trim()) && !sessions.has(handle.sessionKey), 'duplicate run or session')
           check(!active.has(handle.runId), 'duplicate active run')
@@ -211,7 +214,7 @@ function registerLaunch(api, retain) {
         (status === 'dispatched' ? '' : 'Dispatch unconfirmed; do not retry automatically. ') +
         replyCounts.collected + ' of ' + roster.length + ' replies collected; isolation not verified; nothing sealed or archived.'
       const result = { content: [{ type:'text', text }], details: { ...planned, status, seats, replyCounts } }
-      if (retain && handles.size === roster.length) retain(result, handles, replies)
+      if (retain && handles.size === roster.length) retain(result, handles, replies, board, dispatchedAt, policy.pin)
       return result
     }
   }, { optional: true })
@@ -288,8 +291,8 @@ export function registerSpecialistCoordinator(api) {
   const valid = () => batches && performance.now() < expires
   const dispose = () => { batches = null }
   const timer = setTimeout(dispose, 300_000).unref()
-  register(api, (result, handles, replies) => {
-    if (valid()) batches.set(result, { handles, replies })
+  register(api, (result, handles, replies, board, dispatchedAt, pin) => {
+    if (valid()) batches.set(result, { handles, replies, board, dispatchedAt, pin })
   })
   function verify(result, observations, project) {
     try {
@@ -315,6 +318,34 @@ export function registerSpecialistCoordinator(api) {
     },
     verify(result, observations) {
       return verify(result, observations, events => events)
+    },
+    // Trusted host only: not a tool. Never take report text from a receipt.
+    seal(result, observations, receipts) {
+      const sessions = new Set()
+      verify(result, observations, pairs => pairedInputs(pairs, sessions))
+      const { replies, board, dispatchedAt, pin } = batches.get(result)
+      check(board.sessions.length === 2 && replies.size === 2 &&
+        Array.isArray(receipts) && receipts.length === 2, 'incomplete pair')
+      const evidence = structuredClone(receipts)
+      const pending = board.sessions.map(({ reviewerId, sessionId }, i) => {
+        const reply = replies.get(reviewerId)
+        const receipt = evidence[i]
+        check(reply?.taskId === sessionId && receipt?.runHash === digest(reply.runId) &&
+          receipt.sessionHash === digest(reply.sessionKey), 'wrong launch binding')
+        return { sessionId, receipt, rows:[{ id:sessionId, text:reply.text }] }
+      })
+      // Refuse bad evidence before consuming either seat. Native seal still rechecks.
+      const checked = new Map()
+      const now = Date.now()
+      for (const task of board.sessions) {
+        const entry = pending[checked.size]
+        const receipt = validateReceipt(entry.receipt, task, pin, dispatchedAt, now, checked)
+        checked.set(task.sessionId, { receipt })
+      }
+      check(valid() && batches.has(result), 'expired coordinator')
+      batches.delete(result)
+      sealPair(board, pending)
+      return board
     },
     verifyPairs(result, observations) {
       const sessions = new Set()
