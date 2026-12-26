@@ -1,3 +1,6 @@
+import { dirname, join } from 'node:path'
+import { linkSync, mkdtempDisposableSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import assert from 'node:assert/strict'
 import { sqliteStore } from '../packages/core/storage.mjs'
@@ -30,27 +33,41 @@ function event(id, revision, type, text, fields) {
 }
 
 export function phase(path, action, expectedEvents) {
+  if (action === 'start' && !existsSync(path)) {
+    const staging = mkdtempDisposableSync(join(dirname(path), '.initial-'))
+    try {
+      const file = join(staging.path, 'new.sqlite')
+      sqliteStore(file).close()
+      openBlackBox({ path: file }).close()
+      pinStart(file)
+      assert.equal(readStart(file).step, 0)
+      linkSync(file, path)
+    } finally { staging.remove() }
+  }
+  // Inspect existing fixtures before either adapter can initialize missing schema.
+  if (action === 'start') {
+    const file = lstatSync(path)
+    assert.ok(file.isFile() && file.size > 0, 'Restore the original fixture before retrying')
+  }
+  const prior = action === 'start' ? readStart(path) : null
+  if (prior?.step === 3) return prior.prefix
   const store = sqliteStore(path)
   const box = openBlackBox({ path })
   try {
     const first = project(1)
     const second = project(2)
-    if (action === 'start') store.write(first, 0)
+    if (action === 'start') {
+      const { prefix, step } = prior
+      if (step === 0) store.write(first, 0)
+      for (const row of prefix.slice(Math.max(0, step - 1))) assert.equal(box.append(row), 1)
+      assert.deepEqual(readStart(path), { prefix, step: 3 })
+      return prefix
+    }
     const head = store.read(projectId, 'trial')
     const advanced = action === 'replay' || (action === 'resume' && head?.revision === 2)
     const expected = advanced ? [first, second] : [first]
     assert.deepEqual(store.events(projectId), expected.map((manifest, i) => ({ sequence: i + 1, manifest })))
     assert.deepEqual(head, expected.at(-1))
-    if (action === 'start') {
-      const initial = measure(head)
-      assert.equal(initial.result.status, 'rejected')
-      const prefix = [
-        event('defect', 1, 'finding', 'Width outside tolerance', { injected: false, ...initial }),
-        event('dispute', 1, 'challenge', 'Check the drawing revision', { findingId: 'defect' })
-      ]
-      for (const row of prefix) assert.equal(box.append(row), 1)
-      return prefix
-    }
     const history = box.replay(projectId)
     if (action === 'replay') {
       assert.deepEqual(history, expectedEvents, 'revision history changed')
@@ -119,4 +136,73 @@ function correctionPlan(path, prefix, second, advanced) {
   } finally {
     db.close()
   }
+}
+
+// One private synthetic journey per file. A receipt advances in the same SQLite
+// transaction as each insert, so a deleted challenge is not an interrupted one.
+function initialEvents(pin) {
+  const initial = measure(project(1))
+  assert.equal(initial.result.status, 'rejected')
+  if (pin) {
+    assert.match(pin.proof_id, /^[0-9a-f-]{36}$/)
+    assert.equal(new Date(pin.proof_time).toISOString(), pin.proof_time)
+    Object.assign(initial.result, { id: pin.proof_id, recordedAt: pin.proof_time })
+  }
+  return [
+    event('defect', 1, 'finding', 'Width outside tolerance', { injected: false, ...initial }),
+    event('dispute', 1, 'challenge', 'Check the drawing revision', { findingId: 'defect' })
+  ]
+}
+
+// Use the same exact SQL to create and verify each receipt trigger.
+const initialTriggers = {
+  initial_project: `CREATE TRIGGER initial_project AFTER INSERT ON ib_project_events
+        BEGIN UPDATE initial_plan SET step=1 WHERE step=0; END`,
+  initial_event: `CREATE TRIGGER initial_event AFTER INSERT ON black_box
+        BEGIN UPDATE initial_plan SET step=step+1 WHERE step IN (1,2); END`
+}
+
+function pinStart(path) {
+  const prefix = initialEvents()
+  const { id, recordedAt } = prefix[0].payload.result
+  const db = new DatabaseSync(path)
+  try {
+    db.exec(`SAVEPOINT pin_start;
+      CREATE TABLE initial_plan (id INTEGER PRIMARY KEY CHECK(id=1), events TEXT NOT NULL,
+        proof_id TEXT NOT NULL, proof_time TEXT NOT NULL, step INTEGER NOT NULL CHECK(step BETWEEN 0 AND 3)) STRICT;
+      ${initialTriggers.initial_project};
+      ${initialTriggers.initial_event};`)
+    db.prepare('INSERT INTO initial_plan VALUES (1, ?, ?, ?, 0)').run(JSON.stringify(prefix), id, recordedAt)
+    db.exec('RELEASE pin_start')
+    return { prefix, step: 0 }
+  } finally { db.close() }
+}
+
+function readStart(path) {
+  const db = new DatabaseSync(path, { readOnly: true })
+  try {
+    const trigger = db.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?")
+    for (const [name, sql] of Object.entries(initialTriggers)) {
+      const stored = trigger.get(name)
+      assert.ok(stored, 'missing initial receipt trigger')
+      assert.equal(stored.sql, sql, 'initial receipt trigger changed: ' + name)
+    }
+    const pin = db.prepare('SELECT * FROM initial_plan WHERE id=1').get()
+    assert.ok(pin, 'missing initial plan')
+    const prefix = JSON.parse(pin.events)
+    assert.deepEqual(prefix, initialEvents(pin), 'initial plan changed')
+    const { step } = pin
+    const rows = sql => db.prepare(sql).all().map(row => ({ ...row, body: JSON.parse(row.body) }))
+    const first = project(1)
+    assert.deepEqual(rows('SELECT * FROM ib_heads'), step ? [
+      { k: JSON.stringify([projectId, first.id]), rev: 1, body: first }
+    ] : [])
+    assert.deepEqual(rows('SELECT * FROM ib_project_events ORDER BY seq'), step ? [
+      { seq: 1, project: JSON.stringify(projectId), body: first }
+    ] : [])
+    assert.deepEqual(rows('SELECT * FROM black_box ORDER BY seq'),
+      prefix.slice(0, Math.max(0, step - 1)).map((body, i) =>
+        ({ seq: i + 1, project: projectId, event_id: body.id, body })), 'initial history changed')
+    return { prefix, step }
+  } finally { db.close() }
 }
