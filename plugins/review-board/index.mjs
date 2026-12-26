@@ -74,7 +74,7 @@ function workerId(config) {
   return id
 }
 
-function registerLaunch(api, retain, journal) {
+function registerLaunch(api, retain, journal, original) {
   const host = api.runtime?.subagent
   if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
   // Only observe active seats. Never infer a missing session from a launch alone.
@@ -145,7 +145,17 @@ function registerLaunch(api, retain, journal) {
           waitForRun: request => host.waitForRun(request) }
       })
       const worker = policy.sharedReviewer ? workerId(api.config) : undefined
-      const board = retain ? createCheckride(input, policy, journal) : undefined
+      // Only a trusted host may opt into a single-observation snapshot.
+      // The snapshot digest was checked above; reviewer prose never selects IDs.
+      if (original !== undefined) {
+        let pinned
+        try { pinned = JSON.parse(snapshot) } catch { throw TypeError('invalid original snapshot') }
+        check(original?.projectId === input.projectId && original.revision === input.revision &&
+          original.checkrideId === input.id &&
+          ['projectId','revision','checkrideId','observationId','proofResultId'].every(
+            key => pinned?.[key] === original[key]), 'original snapshot mismatch')
+      }
+      const board = retain ? createCheckride(input, policy, journal, original) : undefined
       const dispatchedAt = Date.now()
       const tasks = new Map(board?.sessions.map(s => [s.reviewerId, s.sessionId]))
       attempted.add(key)
@@ -290,6 +300,7 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
   const workspace = lifecycle?.workspace
   const expiresAt = lifecycle?.expiresAt
   const journal = lifecycle?.journal
+  const original = structuredClone(lifecycle?.original)
   if (lifecycle !== null) {
     nonblank(workspace)
     check(Number.isSafeInteger(expiresAt) && expiresAt > Date.now() &&
@@ -302,7 +313,7 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
   const timer = setTimeout(dispose, 300_000).unref()
   register(api, (result, handles, replies, board, dispatchedAt, pin) => {
     if (valid()) batches.set(result, { handles, replies, board, dispatchedAt, pin, binding:structuredClone(result.details) })
-  }, journal)
+  }, journal, original)
   function verify(result, observations, project) {
     try {
       if (!valid()) throw Error()
@@ -374,7 +385,7 @@ export default definePluginEntry({
   register(api) { register(api) }
 })
 
-function register(api, retain, journal) {
+function register(api, retain, journal, original) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
       description: 'Check an agent roster against protected policy and return assignments only.',
@@ -392,7 +403,7 @@ function register(api, retain, journal) {
         return { content: [{ type: 'text', text }], details }
       }
     })
-    registerLaunch(api, retain, journal)
+    registerLaunch(api, retain, journal, original)
     if (typeof api.reviewHost?.authenticate !== 'function' ||
         typeof api.reviewHost.resolveChallenge !== 'function') return
     api.registerTool({
