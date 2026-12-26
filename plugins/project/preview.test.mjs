@@ -152,6 +152,16 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   const pins = {projectId: 'A', snapshotId: 'S'}
   const create = {...pins, action: 'save', revision: 0, name: 'Demo A'}
   const open = {...pins, action: 'open', revision: 1}
+  const missing = join(root, 'missing.sqlite')
+  assert.throws(() => run(open, missing), /Ask the host to check/)
+  assert.throws(() => readFileSync(missing), {code: 'ENOENT'})
+  const unrelated = join(root, 'unrelated.sqlite')
+  const unrelatedDb = new DatabaseSync(unrelated)
+  unrelatedDb.exec('CREATE TABLE other (id INTEGER)')
+  unrelatedDb.close()
+  const unrelatedBytes = readFileSync(unrelated)
+  assert.throws(() => run(open, unrelated), /Ask the host to check/)
+  assert.deepEqual(readFileSync(unrelated), unrelatedBytes)
   assert.throws(() => run(create, ''), /private project database/)
   assert.equal(run(create).details.manifest.revision, 1)
   const {schemaVersion, projectId, id, revision, name} = run(open).details.manifest

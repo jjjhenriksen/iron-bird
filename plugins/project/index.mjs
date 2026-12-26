@@ -94,7 +94,7 @@ function preview(input) {
 // Only the host picks the file. Never take a path from chat.
 import { execFileSync } from 'node:child_process'
 import { isAbsolute } from 'node:path'
-import { sqliteNameLookup, sqlitePairLookup, sqliteStore } from './storage.mjs'
+import { sqliteNameLookup, sqlitePairLookup, sqliteProjectReader, sqliteStore } from './storage.mjs'
 
 function byName(input, database, ids) {
   if (!exactFields(input, { action: true, name: true }) ||
@@ -190,30 +190,36 @@ function saved(input, database, ids) {
       !Number.isSafeInteger(revision) || revision < 0 ||
       (!read && !label(name)) || Object.keys(input).some(k => !keys.includes(k)))
     throw TypeError('Check the project, snapshot, name and version.')
+  const stale = 'This version is out of date. Check the latest version and request a new edit decision. Never retry a pending change with new pins.'
+  if (read) {
+    const details = sqliteProjectReader(database, [projectId])(projectId, snapshotId)
+    if (!details) throw Error('No match. Check the project and snapshot.')
+    const row = details.manifest
+    if (revision !== 0 && row.revision !== revision) throw Error(stale)
+    const text = 'Opened ' + JSON.stringify(row.name) +
+      ' read-only. Project: ' + JSON.stringify(projectId) + '. Snapshot: ' + JSON.stringify(snapshotId) +
+      '. Version: ' + row.revision + '. No changes made.'
+    return { content: [{ type: 'text', text }], details }
+  }
   const db = sqliteStore(database)
   try {
     const old = db.readProject(projectId, snapshotId)
-    if (!old && (read || revision !== 0))
-      throw Error('No match. Check the project and snapshot.')
-    const stale = 'This version is out of date. Check the latest version and request a new edit decision. Never retry a pending change with new pins.'
-    if (old && !(read && revision === 0) && old.manifest.revision !== revision) throw Error(stale)
-    let details = old
-    if (!read) {
-      const manifest = normalizeConfiguration('conversation', {
-        ...(old?.manifest ?? { schemaVersion: 1, projectId, id: snapshotId }),
-        name, revision: revision + 1
-      })
-      const plan = old?.responsibility
-      if (plan) throw Error('This project has owners. Review their roles before a change.')
-      try { db.write(manifest, revision) }
-      catch (e) {
-        if (e.message === 'Stale revision') throw Error(stale)
-        throw e
-      }
-      details = { manifest }
+    if (!old && revision !== 0) throw Error('No match. Check the project and snapshot.')
+    if (old && old.manifest.revision !== revision) throw Error(stale)
+    const manifest = normalizeConfiguration('conversation', {
+      ...(old?.manifest ?? { schemaVersion: 1, projectId, id: snapshotId }),
+      name, revision: revision + 1
+    })
+    const plan = old?.responsibility
+    if (plan) throw Error('This project has owners. Review their roles before a change.')
+    try { db.write(manifest, revision) }
+    catch (e) {
+      if (e.message === 'Stale revision') throw Error(stale)
+      throw e
     }
-    const row = details.manifest
-    const text = (read ? 'Opened ' : 'Saved ') + JSON.stringify(row.name) +
+    const details = { manifest }
+    const row = manifest
+    const text = 'Saved ' + JSON.stringify(row.name) +
       '. Project: ' + JSON.stringify(projectId) + '. Snapshot: ' + JSON.stringify(snapshotId) +
       '. Version: ' + row.revision + '.'
     return { content: [{ type: 'text', text }], details }
