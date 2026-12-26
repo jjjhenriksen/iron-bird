@@ -19,7 +19,8 @@ async function standalone(t) {
   const pkg = json('package.json')
   const manifest = json('openclaw.plugin.json')
   assert.equal(manifest.version, pkg.version)
-  assert.deepEqual(manifest.contractVersions, ['1.0.0'])
+  assert.equal(Object.hasOwn(manifest, 'contractVersions'), false)
+  assert.deepEqual(pkg.ironBird.contractVersions, ['1.0.0'])
   const entry = await import(pathToFileURL(join(dir, pkg.openclaw.extensions[0])))
   assert.equal(entry.default.id, manifest.id)
   const tools = []
