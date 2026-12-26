@@ -202,6 +202,20 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
         const original = findings.get(key).payload.proofResultId
         check(record && record.id === proofResultId &&
           (original === undefined || original === proofResultId), 'wrong Proof response')
+        // Compact records may omit observation details. Supplied references
+        // must agree with one another and with any original finding pin.
+        const pinned = findings.get(key).payload.observationId
+        const matches = id => typeof id === 'string' && id.length > 0 &&
+          id.trim() === id && id.isWellFormed() && !id.includes(String.fromCharCode(0)) &&
+          (pinned === undefined || id === pinned)
+        const explicit = Object.hasOwn(record, 'observationId')
+        if (explicit) check(matches(record.observationId), 'wrong observation ID')
+        if (Object.hasOwn(record, 'observation')) {
+          const obs = record.observation
+          check(obs?.schemaVersion === 1 && obs.projectId === projectId &&
+            obs.revision === revision && matches(obs.id) &&
+            (!explicit || record.observationId === obs.id), 'wrong observation reference')
+        }
         Object.assign(extra, { challengeId, proofResultId })
       }
       return linked('evidence', key, actor, text, extra)

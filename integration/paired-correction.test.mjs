@@ -235,8 +235,18 @@ test('a Proof response identifies one challenge and survives SQLite reopen', asy
     assert.throws(() => answer(first, null), /Proof/)
     assert.throws(() => answer(first, proof, 'wrong'), /Proof/)
     assert.throws(() => answer(first, { ...proof, revision:2 }), /scope/)
+    const observation = { ...scope, id:'obs1' }
+    for (const patch of [
+      { observation, observationId:'obs2' },
+      { observation:{ ...observation, projectId:'elsewhere' } },
+      { observation:{ ...observation, revision:2 } },
+      { observation:null }, { observationId:'' }
+    ]) {
+      assert.throws(() => answer(first, { ...proof, ...patch }), /observation/)
+      assert.deepEqual(writer.replay('flight'), prior)
+    }
     assert.deepEqual(writer.replay('flight'), prior)
-    answer(second)
+    answer(second, { ...proof, observation, observationId:observation.id })
     answer(first)
     board.evidence('time','proof','Ordinary evidence',proof)
     expected = writer.replay('flight')
