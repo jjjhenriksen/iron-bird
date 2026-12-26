@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { discoverPlugins } from '../registry.mjs'
 import { loadCompatible } from '../contracts.mjs'
 
-async function isolated(t) {
+async function packagedTool(t) {
   const root = mkdtempSync(join(tmpdir(), 'requirements-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const dir = join(root, 'requirements')
@@ -28,7 +28,12 @@ async function isolated(t) {
   plugin.register({ registerTool: tool => tools.push(tool) })
   assert.deepEqual(tools.map(tool => tool.name), ['iron_bird_trace_requirement'])
   assert.deepEqual(manifest.contracts.tools, [tools[0].name])
-  return (evidence, overrides = {}) => tools[0].execute('synthetic', { answer, requirement, design, evidence, ...overrides })
+  return tools[0]
+}
+
+async function isolated(t) {
+  const tool = await packagedTool(t)
+  return (evidence, overrides = {}) => tool.execute('synthetic', { answer, requirement, design, evidence, ...overrides })
 }
 
 const pin = (id, revision) => ({ schemaVersion: 1, projectId: 'fixture', id, revision })
@@ -171,4 +176,14 @@ test('packaged draft keeps the supplied method without creating evidence', async
   for (const input of [missing, { ...requirement, method: ' ' }])
     await assert.rejects(trace([], { requirement: input }), /Missing method/)
   await assert.rejects(trace([], { requirement: { ...requirement, method: undefined } }), /Invalid portable JSON/)
+})
+
+test('direct calls explain how to correct a non-object Requirements request', async t => {
+  const tool = await packagedTool(t)
+  for (const input of [null, undefined, [], 0, true, 'trace'])
+    await assert.rejects(tool.execute('synthetic', input), {
+      name: 'TypeError', message: 'Provide a Requirements request object.'
+    })
+  const { details } = await tool.execute('synthetic', { answer, requirement, design, evidence: [check] })
+  assert.equal(details.rows[0].status, 'verified')
 })

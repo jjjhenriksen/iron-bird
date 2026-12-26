@@ -47,7 +47,10 @@ export const tool = {
   label: 'Trace requirement evidence',
   description: 'Trace one synthetic interview requirement to supplied checks. Use [] for missing evidence. Optionally compare a sample or a design-scoped interval pinned to the requirement.',
   parameters,
-  async execute(_callId, { answer, requirement, design, evidence, sample, interval }) {
+  async execute(_callId, request) {
+    if (request === null || typeof request !== 'object' || Array.isArray(request))
+      throw TypeError('Provide a Requirements request object.')
+    const { answer, requirement, design, evidence, sample, interval } = request
     const draft = draftRequirement(answer, requirement)
     if (!Object.hasOwn(requirement, 'method')) throw TypeError('Missing method')
     draft.method = requirement.method
