@@ -205,7 +205,7 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       expect('examination')
       phase = 'verification'
     },
-    evidence(key, actor, text, record = null) {
+    evidence(key, actor, text, record = null, response) {
       expect('verification')
       if (record !== null) {
         check(record.schemaVersion === 1 && record.projectId === projectId &&
@@ -215,7 +215,31 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
         check(isDeepStrictEqual(copy, record), 'lossless JSON required')
         record = copy
       }
-      return linked('evidence', key, actor, text, { record })
+      const extra = { record }
+      if (response !== undefined) {
+        const { challengeId, proofResultId } = response ?? {}
+        check(history(key).some(row => row.type === 'challenge' && row.id === challengeId),
+          'unknown challenge for finding')
+        const original = findings.get(key).payload.proofResultId
+        check(record && record.id === proofResultId &&
+          (original === undefined || original === proofResultId), 'wrong Proof response')
+        // Compact records may omit observation details. Supplied references
+        // must agree with one another and with any original finding pin.
+        const pinned = findings.get(key).payload.observationId
+        const matches = id => typeof id === 'string' && id.length > 0 &&
+          id.trim() === id && id.isWellFormed() && !id.includes(String.fromCharCode(0)) &&
+          (pinned === undefined || id === pinned)
+        const explicit = Object.hasOwn(record, 'observationId')
+        if (explicit) check(matches(record.observationId), 'wrong observation ID')
+        if (Object.hasOwn(record, 'observation')) {
+          const obs = record.observation
+          check(obs?.schemaVersion === 1 && obs.projectId === projectId &&
+            obs.revision === revision && matches(obs.id) &&
+            (!explicit || record.observationId === obs.id), 'wrong observation reference')
+        }
+        Object.assign(extra, { challengeId, proofResultId })
+      }
+      return linked('evidence', key, actor, text, extra)
     },
     verify(key, actor, outcome, text, evidenceIds = [], limits) {
       expect('verification')
