@@ -983,3 +983,54 @@ test('active board journals only on reveal and before acknowledging each linked 
   assert.throws(() => failed.challenge('time','student','Check again'))
   assert.equal(calls, 2)
 })
+
+test('reopened dispute awaits a human without authorizing or completing a correction', async t => {
+  const { root, checkCorrectionTrace } = await stage(t)
+  const { pendingDirection } = await import(pathToFileURL(join(root, 'index.mjs')))
+  const pins = { projectId:'flight', revision:1, checkrideId:'review', findingId:'f',
+    challengeId:'c', dissentId:'d', responseId:'r', originalObservationId:'obs', originalResultId:'proof' }
+  const base = { schemaVersion:1, projectId:'flight', revision:1 }
+  const event = (id, type, fields) => ({ ...base, id, type, actor:'fixture', source:'checkride:review',
+    timestamp:'2026-12-21T12:00:00Z', payload:{ text:id, ...fields } })
+  const link = { findingId:'f', challengeId:'c' }
+  const input = [
+    event('f','finding',{ injected:false, observationId:'obs', proofResultId:'proof' }),
+    event('other','finding',{ injected:false }),
+    event('c','challenge',{ findingId:'f' }),
+    event('d','dissent',link),
+    event('r','evidence',{ ...link, proofResultId:'proof', record:{ ...base, id:'proof' } })
+  ]
+  const dir = mkdtempSync(join(tmpdir(), 'pending-'))
+  t.after(() => rmSync(dir, { recursive:true, force:true }))
+  const path = join(dir, 'history.sqlite')
+  const writer = openBlackBox({ path })
+  try { writer.importJSON(JSON.stringify(input)) } finally { writer.close() }
+  const reader = openBlackBox({ path })
+  let rows
+  try { rows = reader.replay('flight') } finally { reader.close() }
+  const preview = pendingDirection(rows, pins)
+  assert.equal(preview.status, 'awaiting-direction')
+  const detailed = structuredClone(rows)
+  detailed[4].payload.record.observation = { ...base, id:'obs' }
+  assert.deepEqual(pendingDirection(detailed, pins), preview)
+  assert.equal(preview.authorized, false)
+  assert.equal(preview.authenticated, false)
+  assert.deepEqual(preview.events.map(e => e.text), ['f','c','d','r'])
+  assert.equal(checkCorrectionTrace(rows, pins).status, 'blocked')
+  for (const change of [
+    a => a.pop(), a => a.splice(3,1), a => a.push(event('later','decision',{})),
+    a => a[1].id = 'f', a => a[2].source = 'checkride:other', a => a[3].revision++,
+    a => a[3].payload.challengeId = 'other', a => a[4].payload.record.id = 'other',
+    a => a[4].payload.record.observation = { ...base, id:'other' },
+    a => a[4].payload.record.observation = { ...base, id:'obs', projectId:'other' },
+    a => a[4].payload.record.observation = { ...base, id:'obs', revision:2 },
+    a => a[4].payload.record.observation = null,
+    a => a[4].payload.record.observationId = 'other',
+    a => a[4].payload.findingId = 'other', a => a[0].payload.observationId = 'wrong'
+  ]) {
+    const bad = structuredClone(rows)
+    change(bad)
+    assert.deepEqual(pendingDirection(bad, pins), { status:'blocked', authenticated:false, authorized:false })
+  }
+  assert.deepEqual(rows, input)
+})

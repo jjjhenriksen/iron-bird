@@ -478,6 +478,53 @@ const steps = [
   ['rerunId', 'evidence']
 ]
 
+// Host-only preview over a complete reopened Checkride, not an approval.
+// Only the initial findings followed by one dispute are supported here.
+export function pendingDirection(events, pins) {
+  const blocked = { status:'blocked', authenticated:false, authorized:false }
+  if (!Array.isArray(events) || events.length < 4 || !pins) return blocked
+  const { projectId, revision, checkrideId, findingId, challengeId, dissentId,
+    responseId, originalObservationId, originalResultId } = pins
+  const ids = [findingId, challengeId, dissentId, responseId]
+  if (![projectId, checkrideId, ...ids, originalObservationId, originalResultId].every(validTraceId) ||
+      !(validTraceId(revision) || (Number.isSafeInteger(revision) && revision > 0))) return blocked
+  const rows = new Map()
+  const boundary = events.length - 3
+  for (const [i, row] of events.entries()) {
+    if (row?.schemaVersion !== 1 || row.projectId !== projectId || row.revision !== revision ||
+        row.source !== 'checkride:' + checkrideId || !validTraceId(row.id) || rows.has(row.id) ||
+        row.type !== steps[Math.max(0, i - boundary + 1)][1] ||
+        !validTraceId(row.payload?.text)) return blocked
+    rows.set(row.id, row)
+  }
+  const selected = ids.map(id => rows.get(id))
+  const links = { findingId, challengeId, dissentId, responseId,
+    observationId:originalObservationId, proofResultId:originalResultId }
+  for (const [i, row] of selected.entries()) {
+    if (row?.type !== steps[i][1]) return blocked
+    const p = row.payload
+    if (Object.entries(links).some(([key, value]) => Object.hasOwn(p, key) && p[key] !== value) ||
+        ['directionId','correctionId','rerunId'].some(key => Object.hasOwn(p, key)) ||
+        (i > 0 && p.findingId !== findingId) || (i >= 2 && p.challengeId !== challengeId) ||
+        (i === 0 && p.observationId !== originalObservationId) ||
+        ((i === 0 || i === 3) && p.proofResultId !== originalResultId)) return blocked
+  }
+  const record = selected[3].payload.record
+  if (record?.id !== originalResultId || record.projectId !== projectId ||
+      record.revision !== revision || record.schemaVersion !== 1) return blocked
+  // A compact Proof reference may omit observation details. If supplied,
+  // they must identify the same observation as the pinned finding.
+  if (Object.hasOwn(record, 'observationId') && record.observationId !== originalObservationId)
+    return blocked
+  if (Object.hasOwn(record, 'observation')) {
+    const observation = record.observation
+    if (observation?.id !== originalObservationId || observation.schemaVersion !== 1 ||
+        observation.projectId !== projectId || observation.revision !== revision) return blocked
+  }
+  return { status:'awaiting-direction', authenticated:false, authorized:false,
+    events:selected.map(({ id, type, payload }) => ({ id, type, text:payload.text })) }
+}
+
 // The caller supplies append-ordered, reopened events and separately trusted pins.
 // This checks links, not the source, actors, measurements or reviewer independence.
 export function checkCorrectionTrace(events, pins) {
