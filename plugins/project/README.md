@@ -109,3 +109,7 @@ name or version changes during lookup, ask again after checking the target.
 This reports a saved measurement and expanded uncertainty, not a new
 evaluation, verified criterion binding or approval. The final name check
 is not a transaction across reads. The same stable-file restrictions apply.
+
+An ID-based open reads an existing rollback-journal database without
+creating files or initializing tables. If the store is unavailable or
+incompatible, ask the host to check it. Explicit saves remain separate.
