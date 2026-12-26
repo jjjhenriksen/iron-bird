@@ -427,9 +427,8 @@ test('only the original complete packaged specialist launch verifies every seat'
   reject(result, data)
 })
 
-async function pairedLaunch(t, required, collect = false, lifecycle) {
+async function pairedLaunch(t, required, collect = false, lifecycle, snapshot = 'synthetic callback input', onRun) {
   const { entry, registerSpecialistCoordinator } = await stage(t)
-  const snapshot = 'synthetic callback input'
   const common = { projectId:'flight', revision:1, scope:'synthetic',
     pin:createHash('sha256').update(snapshot).digest('hex') }
   const pairs = {}
@@ -438,6 +437,7 @@ async function pairedLaunch(t, required, collect = false, lifecycle) {
     pluginConfig:{ ...common, required, minimum:2, allowPlanning:true, allowLaunch:true },
     registerTool(tool) { if (tool.name === 'iron_bird_review_launch') launch = tool },
     runtime:{ subagent:{ run({ sessionKey, message, extraSystemPrompt }) {
+      onRun?.()
       const id = required[Object.keys(pairs).length]
       const runId = 'run-' + id
       const sessionId = 'session-' + id
@@ -753,6 +753,71 @@ test('collects only host-bound terminal replies and exposes counts, not findings
   assert.equal(waits.length, 40, 'partial duplicate dispatch must not collect')
 })
 
+test('sealed findings retain only pinned original references across process restart', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'original-'))
+  t.after(() => rmSync(dir, { recursive:true, force:true }))
+  const path = join(dir, 'history.sqlite')
+  const journal = openBlackBox({ path })
+  const required = ['systems','safety']
+  const original = { projectId:'flight', revision:1, checkrideId:'pairs',
+    observationId:'observation-1', proofResultId:'proof-1' }
+  const snapshot = JSON.stringify(original)
+  const lifecycle = { journal, workspace:'lab', expiresAt:Date.now()+60000, original:{ ...original } }
+  t.after(() => journal.close())
+  for (const change of [{ observationId:'other' }, { proofResultId:'other' },
+    { revision:2 }, { projectId:'other' }, { checkrideId:'other' }, { proofResultId:'' }]) {
+    await assert.rejects(pairedLaunch(t, required, true,
+      { ...lifecycle, original:{ ...original, ...change } }, snapshot), /original/)
+  }
+  const base = { schemaVersion:1, projectId:original.projectId, revision:original.revision }
+  const observation = { ...base, id:original.observationId, value:10.04 }
+  const proof = { ...base, id:original.proofResultId, observation }
+  const packet = { ...original, observation, proof }
+  let calls = 0
+  for (const change of [
+    { observation:{ ...observation, id:'other' } },
+    { proof:{ ...proof, id:'other' } },
+    { proof:{ ...proof, projectId:'other' } },
+    { proof:{ ...proof, revision:2 } },
+    { proof:{ ...proof, observationId:'other' } },
+    { proof:{ ...proof, observation:{ ...observation, value:10.08 } } },
+    { proof:{ ...proof, observation:null } }
+  ]) {
+    await assert.rejects(pairedLaunch(t, required, true, lifecycle,
+      JSON.stringify({ ...packet, ...change }), () => calls++), /original/)
+  }
+  assert.equal(calls, 0)
+  assert.deepEqual(journal.replay('flight'), [])
+  const { coordinator, result, pairs } = await pairedLaunch(t, required, true, lifecycle,
+    JSON.stringify(packet), () => calls++)
+  assert.equal(calls, 2)
+  lifecycle.original.observationId = 'changed'
+  const hash = text => createHash('sha256').update(text).digest('hex')
+  const receipts = required.map(reviewerId => {
+    const [{ event, context }] = pairs[reviewerId]
+    const { taskId, revision, pin } = JSON.parse(event.prompt.split('\n')[1])
+    return { reviewerId, taskId, revision, pin, runHash:hash(context.runId),
+      sessionHash:hash(context.sessionKey), fresh:true, isolated:true, readOnly:true,
+      peerAccess:'denied', denialHash:hash(reviewerId), deniedAt:new Date().toISOString() }
+  })
+  const board = coordinator.seal(result, pairs, receipts)
+  assert.deepEqual(journal.replay('flight'), [])
+  const rows = board.reveal()
+  assert.equal(rows.length, 2)
+  for (const { payload } of rows) {
+    assert.equal(payload.observationId, original.observationId)
+    assert.equal(payload.proofResultId, original.proofResultId)
+  }
+  const module = new URL('../../packages/black-box/index.mjs', import.meta.url)
+  const replay = execFileSync(process.execPath, ['--input-type=module','-e', `
+    import { openBlackBox } from ${JSON.stringify(module.href)}
+    const box = openBlackBox({ path:process.argv[1] })
+    console.log(JSON.stringify(box.replay('flight')))
+    box.close()
+  `, path], { encoding:'utf8' })
+  assert.deepEqual(JSON.parse(replay), rows)
+})
+
 test('sealed pair accepts a challenge only on the original active workspace', async t => {
   const required = ['systems','safety']
   const rows = []
@@ -817,7 +882,12 @@ test('trusted coordinator seals only original bound replies and consumes the bat
   const board = seal(receipts)
   assert.doesNotMatch(JSON.stringify(result), /private-run/)
   assert.throws(() => seal(receipts), /unconfirmed/)
-  assert.deepEqual(board.reveal().map(e => e.payload.text), required.map(id => 'private-run-' + id))
+  const findings = board.reveal()
+  assert.deepEqual(findings.map(e => e.payload.text), required.map(id => 'private-run-' + id))
+  for (const { payload } of findings) {
+    assert.equal(Object.hasOwn(payload, 'observationId'), false)
+    assert.equal(Object.hasOwn(payload, 'proofResultId'), false)
+  }
 })
 
 test('rebuttal links survive restart without guessing between challenges', async t => {

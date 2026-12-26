@@ -48,7 +48,7 @@ export function sealPair(board, pending) {
 }
 
 // Only the trusted coordinator receives this object. Reviewers receive one task each.
-export function createCheckride({ schemaVersion, id, projectId, revision, scope, reviewers, injected = [] }, policy, journal = null) {
+export function createCheckride({ schemaVersion, id, projectId, revision, scope, reviewers, injected = [] }, policy, journal = null, original) {
   // Trusted synchronous Black Box only. An uncertain commit needs reconciliation.
   function persist(rows) {
     if (journal === null) return
@@ -68,6 +68,16 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
   const base = { schemaVersion, projectId: nonblank(projectId), revision }
   const packet = { ...base, id: nonblank(id), scope: nonblank(scope) }
   const pin = 'pin' in policy ? digest(policy.pin) : null
+  let references
+  if (original !== undefined) {
+    check(pin && original?.projectId === projectId && original.revision === revision &&
+      original.checkrideId === id, 'original scope mismatch')
+    const { observationId, proofResultId } = original
+    check([observationId, proofResultId].every(value => typeof value === 'string' &&
+      value.trim() === value && value && value.isWellFormed() && !value.includes(String.fromCharCode(0))),
+      'invalid original references')
+    references = { observationId, proofResultId }
+  }
   const issuedAt = Date.now()
   packet.isolationEvidence = pin ? 'host-receipts' : 'unattested'
   const sessions = [...roster].map(reviewerId => {
@@ -87,6 +97,7 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
     check(Array.isArray(rows), 'expected findings')
     const pending = Array.from(rows, ({ id, text, triage }) => {
       const payload = { text:nonblank(text), injected:!sessionId, sessionId }
+      if (sessionId && references) Object.assign(payload, references)
       if (sessionId && triage !== undefined) {
         const { requirement, position } = triage ?? {}
         check(typeof requirement === 'string' && requirement && requirement.trim() === requirement &&
