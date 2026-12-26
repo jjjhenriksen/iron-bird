@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import plugin, { exportEvidence } from './index.mjs'
+import plugin, { exportEvidence, importEvidence } from './index.mjs'
 
 const digest = value => createHash('sha256').update(value).digest('hex')
 const first = { projectId: 'rig', revision: 1, id: 'a', source: 'bench', actor: 'team',
@@ -64,30 +64,42 @@ test('lab round trip preserves declared provenance and grants no approval', asyn
   assert.deepEqual(input, lab())
 })
 
+async function refused(input, pattern) {
+  assert.throws(() => importEvidence(input), pattern)
+  const receive = receiver()
+  const before = await receive(lab())
+  const result = await receive(input)
+  assert.equal(result.isError, true)
+  assert.deepEqual(result.details, { status:'blocked', approved:false })
+  assert.match(result.content[0].text, /separately saved/)
+  assert.doesNotMatch(JSON.stringify(result), /DO-NOT-ECHO/)
+  assert.deepEqual(await receive(lab()), before)
+}
+
 test('valid digest cannot override independent target or provenance', async () => {
   for (const patch of [{ projectId: 'peer' }, { revision: '1' }, { revision: 2 }])
-    await assert.rejects(receiver()({ ...lab(), ...patch }), /Scope/)
+    await refused({ ...lab(), ...patch }, /Scope/)
   for (const patch of [{ actor: 'other' }, { source: 'other' }, { id: 'other' }, { actor: '' }]) {
     const input = lab()
     Object.assign(input.provenance[0], patch)
-    await assert.rejects(receiver()(input))
+    if (patch.actor === '') await assert.rejects(receiver()(input))
+    else await refused(input, /Scope/)
   }
 })
 
 test('reject changed manifest, content, extra or missing files and repinned approval', async () => {
-  const receive = receiver()
   const input = lab()
   input.bundle.manifest += ' '
-  await assert.rejects(receive(input), /Manifest digest/)
-  for (const change of [f => { f['evidence-2.txt'] += ' ' }, f => { f.extra = 'x' },
+  await refused(input, /Manifest digest/)
+  for (const change of [f => { f['evidence-2.txt'] += 'DO-NOT-ECHO' }, f => { f.extra = 'x' },
     f => { delete f['evidence-1.txt'] }]) {
     const bad = lab()
     change(bad.bundle.files)
-    await assert.rejects(receive(bad))
+    await refused(bad, /Scope|inventory|Missing file/)
   }
   input.bundle.manifest = JSON.stringify({ ...JSON.parse(input.bundle.manifest), approved: true })
   input.expectedManifestSha256 = digest(input.bundle.manifest)
-  await assert.rejects(receive(input), /Scope/)
+  await refused(input, /Scope/)
 })
 
 test('packaged local comparison matches Node and rejects altered inputs', async t => {

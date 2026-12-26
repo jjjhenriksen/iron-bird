@@ -94,7 +94,15 @@ export default {
       description: 'Compare with independently supplied pins and provenance. No approval or storage.',
       parameters: incoming,
       async execute(_callId, args) {
-        const details = importEvidence(args)
+        let details
+        try {
+          details = importEvidence(args)
+        } catch (error) {
+          if (!['Manifest digest mismatch', 'Unexpected file inventory',
+            'Missing file or invalid provenance', 'Scope, provenance or file digest mismatch'].includes(error.message)) throw error
+          return { isError: true, details: { status: 'blocked', approved: false },
+            content: [{ type: 'text', text: 'Import blocked. No records imported. Compare the project, revision, sources, actors and files with the original export. Check the separately saved manifest digest; do not replace it with the incoming digest.' }] }
+        }
         return { content: [{ type: 'text', text:
           'Synthetic import: ' + details.records.length + ' records for ' +
           JSON.stringify([details.projectId, details.revision]) +
