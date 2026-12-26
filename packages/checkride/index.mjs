@@ -175,10 +175,20 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       expect('examination')
       return linked('challenge', key, actor, text)
     },
-    rebut(key, actor, text) {
+    rebut(key, actor, text, challengeId) {
       expect('examination')
       check(roster.has(actor), 'reviewer required')
-      return linked('dissent', key, actor, text, { kind:'rebuttal' })
+      const challenges = history(key).filter(row => row.type === 'challenge')
+      // A reviewer can still dispute a finding before anyone challenges it.
+      const extra = { kind:'rebuttal' }
+      if (challengeId !== undefined) {
+        check(challenges.some(row => row.id === challengeId), 'unknown challenge for finding')
+        extra.challengeId = challengeId
+      } else {
+        check(challenges.length < 2, 'choose a challenge for this finding')
+        if (challenges.length === 1) extra.challengeId = challenges[0].id
+      }
+      return linked('dissent', key, actor, text, extra)
     },
     beginVerification() {
       expect('examination')

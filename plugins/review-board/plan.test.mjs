@@ -820,6 +820,49 @@ test('trusted coordinator seals only original bound replies and consumes the bat
   assert.deepEqual(board.reveal().map(e => e.payload.text), required.map(id => 'private-run-' + id))
 })
 
+test('rebuttal links survive restart without guessing between challenges', async t => {
+  const { createActiveBoard } = await stage(t)
+  const dir = mkdtempSync(join(tmpdir(), 'rebuttal-'))
+  t.after(() => rmSync(dir, { recursive:true, force:true }))
+  const path = join(dir, 'history.sqlite')
+  const writer = openBlackBox({ path })
+  const policy = { projectId:'flight', revision:1, pin:'a'.repeat(64), scope:'dates',
+    minimum:2, required:['time','dates'], allowPlanning:true }
+  const spec = { ...policy, schemaVersion:1, id:'review',
+    reviewers:policy.required.map(id => ({ id, kind:'agent' })) }
+  const { board, revoke } = createActiveBoard(spec, policy, 'lab', Date.now()+60000, writer)
+  t.after(revoke)
+  let before
+  try {
+    for (const [i, task] of board.sessions.entries()) {
+      const hash = n => String(n + 3*i).repeat(64)
+      board.seal(task.sessionId, [{ id:task.reviewerId, text:'Synthetic observation' }],
+        { taskId:task.sessionId, reviewerId:task.reviewerId, revision:1, pin:policy.pin,
+          fresh:true, isolated:true, readOnly:true, runHash:hash(1), sessionHash:hash(2),
+          denialHash:hash(3), peerAccess:'denied', deniedAt:new Date().toISOString() })
+    }
+    board.reveal()
+    const reply = id => board.rebut('time','dates','Compare offsets',id)
+    reply()
+    const first = board.challenge('time','student','Check units')
+    reply()
+    const second = board.challenge('time','student','Check offsets')
+    const other = board.challenge('dates','student','Check date')
+    const prior = writer.replay('flight')
+    for (const bad of [undefined, null, '', 'unknown', other, 'time'])
+      assert.throws(() => reply(bad), /challenge/)
+    assert.deepEqual(writer.replay('flight'), prior)
+    reply(second)
+    reply(first)
+    before = writer.replay('flight')
+    const answers = before.filter(row => row.type === 'dissent')
+    assert.deepEqual(answers.map(row => row.payload.challengeId), [undefined, first, second, first])
+    assert.ok(answers.every(row => row.payload.findingId === 'time'))
+  } finally { writer.close() }
+  const reader = openBlackBox({ path })
+  try { assert.deepEqual(reader.replay('flight'), before) } finally { reader.close() }
+})
+
 test('active board journals only on reveal and before acknowledging each linked event', async t => {
   const { createActiveBoard } = await stage(t)
   const policy = { projectId:'flight', revision:1, pin:'a'.repeat(64), scope:'dates',
