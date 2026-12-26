@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { memoryStore, sqlitePairLookup, sqliteNameLookup, sqliteStore } from './storage.mjs'
+import { memoryStore, sqliteProjectReader, sqlitePairLookup, sqliteNameLookup, sqliteStore } from './storage.mjs'
 
 const first = { schemaVersion: 1, projectId: 'lab', id: 'trial', revision: 1, name: 'Arm',
   claims: [], dependencies: [], evidence: [],
@@ -508,3 +508,45 @@ for (const [kind, change] of Object.entries({
     } finally { store.close() }
   })
 }
+
+test('private Project reader preserves exact pins and never initializes storage', t => {
+  const file = database(t)
+  const dir = dirname(file)
+  const read = sqliteProjectReader(file, ['lab'])
+  const unavailable = /Ask the host to check/
+  assert.throws(() => read('lab', 'trial'), unavailable)
+  assert.deepEqual(readdirSync(dir), [])
+  const incompatible = new DatabaseSync(file)
+  incompatible.exec('CREATE TABLE unrelated (id INTEGER)')
+  incompatible.close()
+  const original = readFileSync(file)
+  assert.throws(() => read('lab', 'trial'), unavailable)
+  assert.deepEqual(readFileSync(file), original)
+
+  const store = sqliteStore(file)
+  const responsibility = { projectId: 'lab', snapshotId: 'trial', revision: 2,
+    scope: 'Arm', assemblies: [{ assemblyId: 'arm', owner: 'Reviewer' }] }
+  store.write(first, 0)
+  store.write(next, 1, responsibility)
+  store.close()
+  const before = readFileSync(file)
+  const source = new URL('./storage.mjs', import.meta.url).href
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e',
+    `import { sqliteProjectReader } from ${JSON.stringify(source)};
+     console.log(JSON.stringify(sqliteProjectReader(process.argv[1], ['lab'])('lab', 'trial', 2)))`, file])
+  assert.deepEqual(JSON.parse(out), { manifest: next, responsibility })
+  assert.deepEqual(read('lab', 'trial'), { manifest: next, responsibility })
+  assert.equal(read('lab', 'trial', 1), null)
+  assert.equal(read('lab', 'missing', 2), null)
+  assert.equal(read('other', 'trial', 2), null)
+  assert.deepEqual(readFileSync(file), before)
+  assert.deepEqual(readdirSync(dir), ['trial.db'])
+
+  const partial = new DatabaseSync(file)
+  partial.exec('DROP TABLE ib_responsibilities')
+  partial.close()
+  const damaged = readFileSync(file)
+  assert.throws(() => read('lab', 'trial'), unavailable)
+  assert.deepEqual(readFileSync(file), damaged)
+  assert.deepEqual(readdirSync(dir), ['trial.db'])
+})

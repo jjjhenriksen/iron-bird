@@ -255,6 +255,46 @@ function rollbackFile(file) {
     maxBuffer: 1024, stdio: ['pipe', 'pipe', 'ignore'] }) === 'rollback'
 }
 
+// The host supplies a stable existing file and binds the permitted projects.
+export function sqliteProjectReader(file, projectIds) {
+  const valid = x => typeof x === 'string' && x.length && x === x.trim() && !x.includes('\0')
+  if (!valid(file) || !Array.isArray(projectIds) || !projectIds.length ||
+      new Set(projectIds).size !== projectIds.length || !Array.from(projectIds).every(valid))
+    throw TypeError('Expected private Project storage and project scope')
+  const allowed = new Set(projectIds)
+  return function readProject(projectId, snapshotId, revision = 0) {
+    if (!valid(projectId) || !valid(snapshotId) || !Number.isSafeInteger(revision) || revision < 0)
+      throw TypeError('Expected project, snapshot and revision')
+    if (!allowed.has(projectId)) return null
+    try {
+      if (!rollbackFile(file)) throw Error()
+      const db = new DatabaseSync(file, { readOnly: true })
+      try {
+        db.exec('BEGIN')
+        const tables = db.prepare("SELECT name FROM main.sqlite_schema WHERE type = 'table'").all()
+        const names = new Set(tables.map(row => row.name))
+        if (!['ib_heads', 'ib_responsibilities', 'ib_project_events', 'ib_pairs'].every(name => names.has(name)))
+          throw Error()
+        db.prepare('SELECT seq, project, body FROM ib_project_events LIMIT 0')
+        db.prepare('SELECT seq, k, rev, payload FROM ib_pairs LIMIT 0')
+        const rows = db.prepare(`SELECT h.rev, h.body, r.seq, r.plan
+          FROM ib_heads h LEFT JOIN ib_responsibilities r USING (k, rev)
+          WHERE h.k = ? LIMIT 2`).all(key(projectId, snapshotId))
+        if (!rows.length) return null
+        const [row] = rows
+        const record = projectRecord(row)
+        const { manifest } = record
+        if (rows.length !== 1 || manifest.projectId !== projectId || manifest.id !== snapshotId ||
+            !Number.isSafeInteger(row.rev) || row.rev < 1 || manifest.revision !== row.rev ||
+            (row.seq !== null && row.plan === null)) throw Error()
+        return revision === 0 || revision === row.rev ? record : null
+      } finally { db.close() }
+    } catch {
+      throw Error('Cannot read Project storage. Ask the host to check the existing private rollback-journal database.')
+    }
+  }
+}
+
 export function sqlitePairLookup(file, projectIds) {
   const valid = x => typeof x === 'string' && x.length && x === x.trim() && !x.includes('\0')
   if (!valid(file) || !Array.isArray(projectIds) || !projectIds.length ||
