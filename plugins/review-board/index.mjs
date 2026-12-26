@@ -365,7 +365,14 @@ function register(api, retain) {
       description: 'Check an agent roster against protected policy and return assignments only.',
       parameters,
       async execute(_callId, args) {
-        const details = plan(structuredClone(api.pluginConfig), structuredClone(args))
+        let details
+        try {
+          details = plan(structuredClone(api.pluginConfig), structuredClone(args))
+        } catch (error) {
+          if (!(error instanceof TypeError) || error.message !== 'outside authorized snapshot') throw error
+          return { isError: true, details: { status: 'blocked', archived: false },
+            content: [{ type: 'text', text: 'Plan blocked. No reviewers started. Check the project, revision, scope and pin against the original practice packet. Ask the operator for a matching packet; do not widen access.' }] }
+        }
         const text = 'Planned ' + details.assignments.length + ' assignments. No sessions started; not archived.'
         return { content: [{ type: 'text', text }], details }
       }
