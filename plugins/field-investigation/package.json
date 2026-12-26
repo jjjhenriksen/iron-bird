@@ -1,4 +1,5 @@
 {
+  "description": "Match an incident to the installed configuration and compare observations across affected units.",
   "name": "iron-bird-field-investigation",
   "version": "0.1.0",
   "private": true,

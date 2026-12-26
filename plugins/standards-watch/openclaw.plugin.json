@@ -1,4 +1,5 @@
 {
+  "description": "Compare two editions of a standard and find decisions citing changed or removed clauses.",
   "id": "iron-bird-standards-watch",
   "name": "Iron Bird Standards Watch",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },

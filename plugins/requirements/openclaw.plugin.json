@@ -1,4 +1,5 @@
 {
+  "description": "Trace a requirement to its verification method and flag evidence from an earlier revision.",
   "id": "iron-bird-requirements",
   "name": "Iron Bird Requirements",
   "version": "0.1.0",

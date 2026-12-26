@@ -1,4 +1,5 @@
 {
+  "description": "Compare paired review results to spot regressions, skipped cases and changes in accuracy.",
   "name": "iron-bird-continuous-improvement",
   "version": "0.1.0",
   "private": true,

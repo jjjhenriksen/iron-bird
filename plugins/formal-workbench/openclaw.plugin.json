@@ -1,4 +1,5 @@
 {
+  "description": "Compare finite models and inspect a counterexample when a safety condition fails.",
   "id": "iron-bird-formal-workbench",
   "name": "Iron Bird Formal Workbench",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },

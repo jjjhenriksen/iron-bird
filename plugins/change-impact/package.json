@@ -1,4 +1,5 @@
 {
+  "description": "Trace a design or material change through dependencies to find which checks need repeating.",
   "name": "iron-bird-change-impact",
   "version": "0.1.0",
   "private": true,

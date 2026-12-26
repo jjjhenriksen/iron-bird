@@ -1,4 +1,5 @@
 {
+  "description": "Check a measurement against a requirement and see when uncertainty prevents a verdict.",
   "name": "iron-bird-proof",
   "version": "0.1.0",
   "private": true,

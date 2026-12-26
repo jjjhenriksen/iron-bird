@@ -1,4 +1,5 @@
 {
+  "description": "Replay a saved engineering decision and compare its evidence and alternatives with the expected record.",
   "name": "iron-bird-black-box",
   "version": "0.1.0",
   "private": true,

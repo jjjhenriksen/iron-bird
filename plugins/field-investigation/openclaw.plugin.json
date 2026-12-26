@@ -1,4 +1,5 @@
 {
+  "description": "Match an incident to the installed configuration and compare observations across affected units.",
   "id": "iron-bird-field-investigation",
   "name": "Iron Bird Field Investigation",
   "version": "0.1.0",

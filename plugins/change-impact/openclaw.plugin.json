@@ -1,4 +1,5 @@
 {
+  "description": "Trace a design or material change through dependencies to find which checks need repeating.",
   "id": "iron-bird-change-impact",
   "name": "Iron Bird Change Impact",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
