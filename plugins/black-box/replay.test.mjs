@@ -101,6 +101,17 @@ async function invoke() {
   assert.ok(item.properties.payload.anyOf.every(s => s.additionalProperties === true))
   const extended = { ...a, payload: { ...a.payload, specimen: 'S1' } }
   assert.deepEqual((await run({ projectId, events: [extended] })).details.events, [extended])
+  const visible = async events => (await run({ projectId, events })).content[0].text
+  const summary = await visible([{ ...extended, payload:{ ...extended.payload, extra:'omit-me' } }])
+  for (const part of ['Remeasure S1', 'Interval overlaps limit', 'Accept', 'Revision: "B"',
+    a.timestamp, a.source, 'not archived', 'untrusted']) assert.ok(summary.includes(part), part)
+  assert.doesNotMatch(summary, /omit-me/)
+  assert.doesNotMatch(await visible(events), /Remeasure/)
+  const long = await visible([{ ...a, payload:{ ...a.payload, text:'x'.repeat(3000),
+    alternatives:Array(20).fill('choice') } }])
+  assert.ok(long.length < 2000)
+  assert.match(long, /shortened/)
+  assert.match(long, /17 more/)
   const linked = ['challenge', 'dissent', 'evidence', 'disposition'].map(type => ({
     ...a, id: type, type, payload: { text: type, findingId: 'f',
       ...(type === 'disposition' ? { outcome: 'upheld', evidenceIds: ['evidence'] } : {}) },

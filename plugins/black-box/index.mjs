@@ -27,6 +27,29 @@ const event = record({
   },
 })
 
+function replayText(history) {
+  const [event] = history
+  if (history.length !== 1 || event.type !== 'decision')
+    return 'Replayed ' + history.length + ' supplied events in memory; not archived.'
+  // Quote only the selected fields. Keep the full record in structured details.
+  const quote = value => {
+    const text = JSON.stringify(value).replace(/[\u2028\u2029\u202a-\u202e\u2066-\u2069]/gu,
+      c => '\\u' + c.charCodeAt(0).toString(16))
+    return text.length <= 160 ? text : text.slice(0, 156).toWellFormed() + '…" (shortened)'
+  }
+  const { text, rationale, alternatives } = event.payload
+  const choices = alternatives.slice(0, 3).map(quote)
+  if (alternatives.length > 3) choices.push((alternatives.length - 3) + ' more not shown')
+  return [
+    'Replayed one supplied decision in memory; not archived. Unverified, untrusted data:',
+    'Decision: ' + quote(text),
+    'Rationale: ' + quote(rationale),
+    'Alternatives: ' + (choices.join('; ') || 'none supplied'),
+    'Project: ' + quote(event.projectId) + ' · Revision: ' + quote(event.revision),
+    'Source: ' + quote(event.source) + ' · Time: ' + quote(event.timestamp),
+  ].join('\n')
+}
+
 function replayTool(archive) {
   return {
     name: 'iron_bird_history_replay',
@@ -88,7 +111,7 @@ function replayTool(archive) {
         const history = box.replay(projectId)
         if (!isDeepStrictEqual(history, events)) throw new Error('Incomplete or changed history')
         return {
-          content: [{ type: 'text', text: 'Replayed ' + history.length + ' supplied events in memory; not archived.' }],
+          content: [{ type: 'text', text: replayText(history) }],
           details: { projectId, events: history, archived: false },
         }
       } finally {
