@@ -5,7 +5,7 @@ every workstream, including automation and documentation. They constrain
 existing authority; they do not grant permission to merge, deploy or publish.
 
 ## Before editing
-- Confirm the private remote, branch, current main, write scope and clean
+- Confirm the public remote, branch, current main, write scope and clean
   worktree. Do not overwrite another lane. Check for an existing owner and PR.
 - Pick one open demo leaf. Record the expected observation and the check
   that would falsify it. File missing issues before work. If there are two

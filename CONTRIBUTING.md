@@ -2,7 +2,10 @@
 
 1. File an Iron Bird demo milestone issue **before work**, including for new
    defects. State scope, owner and acceptance. Stay in your lane on a demo
-   branch. Use synthetic data only; keep the repository private.
+   branch. This repository is public. Use synthetic data only. Keep student
+   records, credentials, private transcripts and unredacted runtime identifiers
+   out of issues, commits, pull requests and evidence. Public visibility
+   grants no permission to merge, deploy or publish.
 2. Node 24, ESM .mjs. From a clean checkout run `npm run check`; no install,
    shared database, hosted runner or credentials needed. This runs `node --test`
    and then copies each packages/<name> alone to a temporary directory for a

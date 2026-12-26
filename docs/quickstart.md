@@ -5,7 +5,7 @@ Run the flight example, then watch the same review process handle a
 measurement that cannot settle a dispute.
 
 This is a local developer run, not an OpenClaw plugin installation.
-Start with a clean, authorized copy of the private repository. Open a
+Start with a clean, authorized copy of the public repository. Open a
 terminal in the folder containing package.json and demo/. You need Node.js
 24 with npm and writable temporary storage for SQLite. Once you have the
 files, no credentials, dependency installation or Gateway are needed.
