@@ -118,8 +118,15 @@ test('standalone Review Board discovers one planner and enforces the host snapsh
   assert.match(result.content[0].text, /not archived/)
   assert.deepEqual(result.details, { ...base, status: 'planned', isolationEvidence: 'unattested',
     archived: false, assignments: [{ reviewerId: 'time' }, { reviewerId: 'dates' }, { reviewerId: 'units' }] })
-  for (const patch of [{ schemaVersion: 2 }, { revision: '1' }, { pin: 'b'.repeat(64) },
-    { scope: 'other' }, { projectId: 'other' }, { required: [] }, { id: '' },
+  for (const patch of [{ revision:'1' }, { revision:2 }, { pin:'b'.repeat(64) },
+    { scope:'other' }, { projectId:'other' }]) {
+    const blocked = await invoke(patch)
+    assert.equal(blocked.isError, true)
+    assert.deepEqual(blocked.details, { status:'blocked', archived:false })
+    assert.match(blocked.content[0].text, /matching packet/)
+    assert.doesNotMatch(JSON.stringify(blocked), /flight|overnight|a{64}|assignments/)
+  }
+  for (const patch of [{ schemaVersion: 2 }, { required: [] }, { id: '' },
     { reviewers: roster('dates', 'units') }, { reviewers: roster('time', 'dates', 'time') },
     { reviewers: [...request.reviewers, { id: 'observer', kind: 'human' }] }]) {
     await assert.rejects(invoke(patch))
