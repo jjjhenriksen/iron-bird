@@ -207,3 +207,44 @@ test('reviewers cannot direct or rerun a paired correction, even together', asyn
     assert.equal(result.status, 'blocked')
   }
 })
+
+test('a Proof response identifies one challenge and survives SQLite reopen', async () => {
+  const { openBlackBox } = await import('../packages/black-box/index.mjs')
+  using dir = mkdtempDisposableSync(join(tmpdir(), 'response-'))
+  const path = join(dir.path, 'history.sqlite')
+  const writer = openBlackBox({ path })
+  const required = ['time','dates']
+  const scope = { schemaVersion:1, projectId:'flight', revision:1 }
+  const proof = { ...scope, id:'proof-1' }
+  let expected
+  try {
+    const board = createCheckride({ ...scope, id:'review', scope:'elapsed',
+      reviewers:required.map(id => ({ id, kind:'agent' })) }, { required }, writer)
+    for (const task of board.sessions)
+      board.seal(task.sessionId, [{ id:task.reviewerId, text:'Check offsets' }])
+    board.reveal()
+    const first = board.challenge('time','student','Units?')
+    const second = board.challenge('time','student','Offsets?')
+    const other = board.challenge('dates','student','Calendar?')
+    board.beginVerification()
+    const answer = (challengeId, record = proof, proofResultId = proof.id) =>
+      board.evidence('time','proof','Compared offsets',record,{ challengeId, proofResultId })
+    const prior = writer.replay('flight')
+    for (const invalid of [other, 'missing', undefined, 'time'])
+      assert.throws(() => answer(invalid), /challenge/)
+    assert.throws(() => answer(first, null), /Proof/)
+    assert.throws(() => answer(first, proof, 'wrong'), /Proof/)
+    assert.throws(() => answer(first, { ...proof, revision:2 }), /scope/)
+    assert.deepEqual(writer.replay('flight'), prior)
+    answer(second)
+    answer(first)
+    board.evidence('time','proof','Ordinary evidence',proof)
+    expected = writer.replay('flight')
+    const responses = expected.slice(prior.length).map(row => row.payload)
+    assert.deepEqual(responses.map(row => row.challengeId), [second, first, undefined])
+    assert.deepEqual(responses.map(row => row.proofResultId), [proof.id, proof.id, undefined])
+    assert.ok(responses.every(row => row.findingId === 'time'))
+  } finally { writer.close() }
+  const reader = openBlackBox({ path })
+  try { assert.deepEqual(reader.replay('flight'), expected) } finally { reader.close() }
+})

@@ -184,7 +184,7 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       expect('examination')
       phase = 'verification'
     },
-    evidence(key, actor, text, record = null) {
+    evidence(key, actor, text, record = null, response) {
       expect('verification')
       if (record !== null) {
         check(record.schemaVersion === 1 && record.projectId === projectId &&
@@ -194,7 +194,17 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
         check(isDeepStrictEqual(copy, record), 'lossless JSON required')
         record = copy
       }
-      return linked('evidence', key, actor, text, { record })
+      const extra = { record }
+      if (response !== undefined) {
+        const { challengeId, proofResultId } = response ?? {}
+        check(history(key).some(row => row.type === 'challenge' && row.id === challengeId),
+          'unknown challenge for finding')
+        const original = findings.get(key).payload.proofResultId
+        check(record && record.id === proofResultId &&
+          (original === undefined || original === proofResultId), 'wrong Proof response')
+        Object.assign(extra, { challengeId, proofResultId })
+      }
+      return linked('evidence', key, actor, text, extra)
     },
     verify(key, actor, outcome, text, evidenceIds = [], limits) {
       expect('verification')
