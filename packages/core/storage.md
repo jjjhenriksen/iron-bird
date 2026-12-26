@@ -91,3 +91,15 @@ have v1 project and revision pins, matching specimen, drawing, build,
 conditions, dimension and unit, nonblank ID, source, author and timestamp,
 a finite numeric value and finite nonnegative expanded uncertainty.
 The reader does not recompute the verdict.
+
+## Open a current Project without initializing storage
+
+The trusted host creates `sqliteProjectReader(privateFile, allowedProjectIds)`
+and passes only the returned reader onward. Use an existing stable regular
+file in rollback-journal mode, as for the pair reader. Call it with project ID,
+snapshot ID and expected current revision; zero selects the current head.
+Absent, out-of-scope or stale pins return null. A present record returns the
+manifest and its validated responsibility plan when present. Unavailable or
+incompatible storage raises a host-directed error without exposing the path.
+The reader performs no schema creation, migration or saves. It does not
+authenticate history or infer whether an absent plan was ever assigned.
