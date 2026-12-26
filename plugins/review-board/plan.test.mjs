@@ -774,3 +774,54 @@ test('trusted coordinator seals only original bound replies and consumes the bat
   assert.throws(() => seal(receipts), /unconfirmed/)
   assert.deepEqual(board.reveal().map(e => e.payload.text), required.map(id => 'private-run-' + id))
 })
+
+test('active board journals only on reveal and before acknowledging each linked event', async t => {
+  const { createActiveBoard } = await stage(t)
+  const policy = { projectId:'flight', revision:1, pin:'a'.repeat(64), scope:'dates',
+    minimum:2, required:['time','dates'], allowPlanning:true }
+  const spec = { ...policy, schemaVersion:1, id:'review',
+    reviewers:policy.required.map(id => ({ id, kind:'agent' })) }
+  function start(importJSON) {
+    const { board, revoke } = createActiveBoard(spec, policy, 'lab', Date.now()+60000, { importJSON })
+    t.after(revoke)
+    for (const [i, task] of board.sessions.entries()) {
+      const hash = n => String(n + 3*i).repeat(64)
+      board.seal(task.sessionId, [{ id:task.reviewerId, text:'Synthetic observation' }], { taskId:task.sessionId, reviewerId:task.reviewerId,
+        revision:1, pin:policy.pin, fresh:true, isolated:true, readOnly:true,
+        runHash:hash(1), sessionHash:hash(2), denialHash:hash(3),
+        peerAccess:'denied', deniedAt:new Date().toISOString() })
+    }
+    return board
+  }
+  const rows = []
+  const board = start(json => {
+    const batch = JSON.parse(json)
+    rows.push(...batch)
+    return batch.length
+  })
+  assert.equal(rows.length, 0)
+  assert.deepEqual(board.reveal(), rows)
+  assert.equal(rows.length, 2)
+  assert.equal(board.challenge('time','student','Check again'), rows[2].id)
+  assert.equal(board.rebut('time','time','Other interpretation'), rows[3].id)
+  board.beginVerification()
+  const evidence = board.evidence('time','fixture','Overlap')
+  assert.equal(evidence, rows[4].id)
+  assert.equal(board.verify('time','verifier','inconclusive','Overlap',[evidence],
+    {nextEvidence:'Repeat'}), rows[5].id)
+  assert.deepEqual(rows.map(r => r.type), ['finding','finding','challenge','dissent','evidence','disposition'])
+  let calls = 0
+  const partial = start(() => { calls++; return 1 })
+  assert.throws(() => partial.reveal(), /journal write incomplete/)
+  assert.throws(() => partial.reveal())
+  assert.equal(calls, 1)
+  const failed = start(json => {
+    if (JSON.parse(json).length === 2) return 2
+    calls++
+    throw Error('write failed')
+  })
+  failed.reveal()
+  assert.throws(() => failed.challenge('time','student','Check again'), /write failed/)
+  assert.throws(() => failed.challenge('time','student','Check again'))
+  assert.equal(calls, 2)
+})

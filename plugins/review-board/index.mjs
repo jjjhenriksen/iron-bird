@@ -225,14 +225,14 @@ const challengeFields = record({ projectId, checkrideId:projectId, revision,
 const active = new WeakMap()
 
 // In-process coordinator API only. Never enroll a supplied plan, packet or board.
-export function createActiveBoard(spec, policy, workspace, expiresAt) {
+export function createActiveBoard(spec, policy, workspace, expiresAt, journal = null) {
   const { projectId, revision, scope, pin } = policy
   nonblank(workspace)
   nonblank(pin)
   check(Number.isSafeInteger(expiresAt) && expiresAt > Date.now(), 'invalid expiry')
   check(spec.projectId === projectId && spec.revision === revision && spec.scope === scope,
     'outside authorized snapshot')
-  const board = createCheckride(spec, policy)
+  const board = createCheckride(spec, policy, journal)
   active.set(board, { workspace, projectId, revision, pin, checkrideId:spec.id, expiresAt })
   return { board, revoke: () => active.delete(board) }
 }

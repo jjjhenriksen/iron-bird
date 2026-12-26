@@ -48,7 +48,20 @@ export function sealPair(board, pending) {
 }
 
 // Only the trusted coordinator receives this object. Reviewers receive one task each.
-export function createCheckride({ schemaVersion, id, projectId, revision, scope, reviewers, injected = [] }, policy) {
+export function createCheckride({ schemaVersion, id, projectId, revision, scope, reviewers, injected = [] }, policy, journal = null) {
+  // Trusted synchronous Black Box only. An uncertain commit needs reconciliation.
+  function persist(rows) {
+    if (journal === null) return
+    const prior = phase
+    phase = 'writing'
+    try {
+      check(journal.importJSON(JSON.stringify(rows)) === rows.length, 'journal write incomplete')
+    } catch (error) {
+      phase = 'aborted'
+      throw error
+    }
+    phase = prior
+  }
   const roster = admit(reviewers, policy)
   check(schemaVersion === 1, 'expected schemaVersion 1')
   if (!Number.isSafeInteger(revision) || revision <= 0) nonblank(revision)
@@ -95,6 +108,7 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
   function linked(type, findingId, actor, text, extra = {}) {
     check(findings.has(findingId), 'unknown finding')
     const row = event(type, actor, { findingId, text:nonblank(text), ...extra })
+    persist([row])
     events.push(row)
     return row.id
   }
@@ -152,6 +166,7 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
     reveal() {
       expect('sealed collection')
       check(seals.size === sessions.length, 'missing seals')
+      persist([...findings.values()])
       events.push(...findings.values())
       phase = 'examination'
       return structuredClone(events)
