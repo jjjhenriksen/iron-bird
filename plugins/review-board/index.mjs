@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { createHash, randomUUID } from 'node:crypto'
 import { reviewerLauncher, reviewerCandidate, checkSpecialistInputs } from './integration/reviewer.mjs'
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
@@ -154,6 +155,22 @@ function registerLaunch(api, retain, journal, original) {
           original.checkrideId === input.id &&
           ['projectId','revision','checkrideId','observationId','proofResultId'].every(
             key => pinned?.[key] === original[key]), 'original snapshot mismatch')
+        // Compact packets may omit records, but embedded evidence must agree.
+        const scoped = (record, id) => record?.schemaVersion === 1 &&
+          record.projectId === original.projectId && record.revision === original.revision &&
+          record.id === id
+        if (Object.hasOwn(pinned, 'observation'))
+          check(scoped(pinned.observation, original.observationId), 'original observation mismatch')
+        if (Object.hasOwn(pinned, 'proof')) {
+          const { proof } = pinned
+          check(scoped(proof, original.proofResultId) &&
+            (!Object.hasOwn(proof, 'observationId') || proof.observationId === original.observationId),
+            'original Proof mismatch')
+          if (Object.hasOwn(proof, 'observation'))
+            check(scoped(proof.observation, original.observationId) &&
+              (!Object.hasOwn(pinned, 'observation') ||
+                isDeepStrictEqual(proof.observation, pinned.observation)), 'original evidence mismatch')
+        }
       }
       const board = retain ? createCheckride(input, policy, journal, original) : undefined
       const dispatchedAt = Date.now()

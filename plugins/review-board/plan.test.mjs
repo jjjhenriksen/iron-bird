@@ -427,7 +427,7 @@ test('only the original complete packaged specialist launch verifies every seat'
   reject(result, data)
 })
 
-async function pairedLaunch(t, required, collect = false, lifecycle, snapshot = 'synthetic callback input') {
+async function pairedLaunch(t, required, collect = false, lifecycle, snapshot = 'synthetic callback input', onRun) {
   const { entry, registerSpecialistCoordinator } = await stage(t)
   const common = { projectId:'flight', revision:1, scope:'synthetic',
     pin:createHash('sha256').update(snapshot).digest('hex') }
@@ -437,6 +437,7 @@ async function pairedLaunch(t, required, collect = false, lifecycle, snapshot = 
     pluginConfig:{ ...common, required, minimum:2, allowPlanning:true, allowLaunch:true },
     registerTool(tool) { if (tool.name === 'iron_bird_review_launch') launch = tool },
     runtime:{ subagent:{ run({ sessionKey, message, extraSystemPrompt }) {
+      onRun?.()
       const id = required[Object.keys(pairs).length]
       const runId = 'run-' + id
       const sessionId = 'session-' + id
@@ -768,7 +769,28 @@ test('sealed findings retain only pinned original references across process rest
     await assert.rejects(pairedLaunch(t, required, true,
       { ...lifecycle, original:{ ...original, ...change } }, snapshot), /original/)
   }
-  const { coordinator, result, pairs } = await pairedLaunch(t, required, true, lifecycle, snapshot)
+  const base = { schemaVersion:1, projectId:original.projectId, revision:original.revision }
+  const observation = { ...base, id:original.observationId, value:10.04 }
+  const proof = { ...base, id:original.proofResultId, observation }
+  const packet = { ...original, observation, proof }
+  let calls = 0
+  for (const change of [
+    { observation:{ ...observation, id:'other' } },
+    { proof:{ ...proof, id:'other' } },
+    { proof:{ ...proof, projectId:'other' } },
+    { proof:{ ...proof, revision:2 } },
+    { proof:{ ...proof, observationId:'other' } },
+    { proof:{ ...proof, observation:{ ...observation, value:10.08 } } },
+    { proof:{ ...proof, observation:null } }
+  ]) {
+    await assert.rejects(pairedLaunch(t, required, true, lifecycle,
+      JSON.stringify({ ...packet, ...change }), () => calls++), /original/)
+  }
+  assert.equal(calls, 0)
+  assert.deepEqual(journal.replay('flight'), [])
+  const { coordinator, result, pairs } = await pairedLaunch(t, required, true, lifecycle,
+    JSON.stringify(packet), () => calls++)
+  assert.equal(calls, 2)
   lifecycle.original.observationId = 'changed'
   const hash = text => createHash('sha256').update(text).digest('hex')
   const receipts = required.map(reviewerId => {
