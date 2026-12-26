@@ -74,7 +74,7 @@ function workerId(config) {
   return id
 }
 
-function registerLaunch(api, retain) {
+function registerLaunch(api, retain, journal) {
   const host = api.runtime?.subagent
   if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
   // Only observe active seats. Never infer a missing session from a launch alone.
@@ -145,7 +145,7 @@ function registerLaunch(api, retain) {
           waitForRun: request => host.waitForRun(request) }
       })
       const worker = policy.sharedReviewer ? workerId(api.config) : undefined
-      const board = retain ? createCheckride(input, policy) : undefined
+      const board = retain ? createCheckride(input, policy, journal) : undefined
       const dispatchedAt = Date.now()
       const tasks = new Map(board?.sessions.map(s => [s.reviewerId, s.sessionId]))
       attempted.add(key)
@@ -285,15 +285,24 @@ function pairedInputs(pairs, sessions) {
 
 // Trusted in-process registration instead of ordinary entry.register.
 // Only the original execute result selects a batch; never read its public fields.
-export function registerSpecialistCoordinator(api) {
+export function registerSpecialistCoordinator(api, lifecycle = null) {
+  const bound = new Set()
+  const workspace = lifecycle?.workspace
+  const expiresAt = lifecycle?.expiresAt
+  const journal = lifecycle?.journal
+  if (lifecycle !== null) {
+    nonblank(workspace)
+    check(Number.isSafeInteger(expiresAt) && expiresAt > Date.now() &&
+      typeof journal?.importJSON === 'function', 'invalid lifecycle')
+  }
   let batches = new WeakMap()
   const expires = performance.now() + 300_000
   const valid = () => batches && performance.now() < expires
-  const dispose = () => { batches = null }
+  const dispose = () => { for (const board of bound) active.delete(board); bound.clear(); batches = null }
   const timer = setTimeout(dispose, 300_000).unref()
   register(api, (result, handles, replies, board, dispatchedAt, pin) => {
-    if (valid()) batches.set(result, { handles, replies, board, dispatchedAt, pin })
-  })
+    if (valid()) batches.set(result, { handles, replies, board, dispatchedAt, pin, binding:structuredClone(result.details) })
+  }, journal)
   function verify(result, observations, project) {
     try {
       if (!valid()) throw Error()
@@ -323,7 +332,7 @@ export function registerSpecialistCoordinator(api) {
     seal(result, observations, receipts) {
       const sessions = new Set()
       verify(result, observations, pairs => pairedInputs(pairs, sessions))
-      const { replies, board, dispatchedAt, pin } = batches.get(result)
+      const { replies, board, dispatchedAt, pin, binding } = batches.get(result)
       check(board.sessions.length === 2 && replies.size === 2 &&
         Array.isArray(receipts) && receipts.length === 2, 'incomplete pair')
       const evidence = structuredClone(receipts)
@@ -343,8 +352,14 @@ export function registerSpecialistCoordinator(api) {
         checked.set(task.sessionId, { receipt })
       }
       check(valid() && batches.has(result), 'expired coordinator')
+      if (lifecycle !== null) check(Date.now() < expiresAt, 'expired lifecycle')
       batches.delete(result)
       sealPair(board, pending)
+      if (lifecycle !== null) {
+        const {projectId, revision, id:checkrideId} = binding
+        active.set(board, {workspace, projectId, revision, checkrideId, pin, expiresAt})
+        bound.add(board)
+      }
       return board
     },
     verifyPairs(result, observations) {
@@ -359,18 +374,25 @@ export default definePluginEntry({
   register(api) { register(api) }
 })
 
-function register(api, retain) {
+function register(api, retain, journal) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
       description: 'Check an agent roster against protected policy and return assignments only.',
       parameters,
       async execute(_callId, args) {
-        const details = plan(structuredClone(api.pluginConfig), structuredClone(args))
+        let details
+        try {
+          details = plan(structuredClone(api.pluginConfig), structuredClone(args))
+        } catch (error) {
+          if (!(error instanceof TypeError) || error.message !== 'outside authorized snapshot') throw error
+          return { isError: true, details: { status: 'blocked', archived: false },
+            content: [{ type: 'text', text: 'Plan blocked. No reviewers started. Check the project, revision, scope and pin against the original practice packet. Ask the operator for a matching packet; do not widen access.' }] }
+        }
         const text = 'Planned ' + details.assignments.length + ' assignments. No sessions started; not archived.'
         return { content: [{ type: 'text', text }], details }
       }
     })
-    registerLaunch(api, retain)
+    registerLaunch(api, retain, journal)
     if (typeof api.reviewHost?.authenticate !== 'function' ||
         typeof api.reviewHost.resolveChallenge !== 'function') return
     api.registerTool({
