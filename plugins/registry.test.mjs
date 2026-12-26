@@ -83,3 +83,26 @@ test('a missing ID after a valid manifest produces no partial list', t => {
   assert.match(child.stderr, /Invalid plugin ID/)
   assert.equal(child.stdout, '')
 })
+
+test('each built plugin carries the same distinct task description in both manifests', async t => {
+  const { readFileSync } = await import('node:fs')
+  const read = path => JSON.parse(readFileSync(path, 'utf8'))
+  const root = mkdtempSync(join(tmpdir(), 'ib-descriptions-'))
+  t.after(() => rmSync(root, { recursive:true, force:true }))
+  const descriptions = new Set()
+  for (const name of read(join(import.meta.dirname, 'registry.json'))) {
+    const source = join(import.meta.dirname, name)
+    const output = join(root, name)
+    const text = read(join(source, 'package.json')).description
+    assert.equal(typeof text, 'string', name)
+    assert.ok(text.trim() === text && text.length > 0 && text.length <= 160, name)
+    assert.ok(!descriptions.has(text), name)
+    descriptions.add(text)
+    const build = spawnSync(process.execPath, [join(source, 'build.mjs'), output], { encoding:'utf8' })
+    assert.equal(build.status, 0, build.stderr)
+    for (const dir of [source, output]) {
+      for (const file of ['package.json', 'openclaw.plugin.json'])
+        assert.equal(read(join(dir, file)).description, text, name + '/' + file)
+    }
+  }
+})

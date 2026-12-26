@@ -1,4 +1,5 @@
 {
+  "description": "Compare two editions of a standard and find decisions citing changed or removed clauses.",
   "name": "iron-bird-standards-watch",
   "version": "0.1.0",
   "private": true,

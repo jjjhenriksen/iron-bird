@@ -1,4 +1,5 @@
 {
+  "description": "Check whether a decision still has supporting evidence after an objection or revision.",
   "id": "iron-bird-assurance",
   "name": "Iron Bird Assurance",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },

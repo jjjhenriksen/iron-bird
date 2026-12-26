@@ -1,4 +1,5 @@
 {
+  "description": "Plan a Checkride against a pinned snapshot and see reviewer assignments before any launch.",
   "id": "iron-bird-review-board",
   "name": "Iron Bird Review Board",
   "controlUi": { "entry": "dist/control-ui/panel.js", "styles": ["dist/control-ui/panel.css"] },

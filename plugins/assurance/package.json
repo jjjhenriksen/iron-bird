@@ -1,4 +1,5 @@
 {
+  "description": "Check whether a decision still has supporting evidence after an objection or revision.",
   "name": "iron-bird-assurance",
   "version": "0.1.0",
   "private": true,

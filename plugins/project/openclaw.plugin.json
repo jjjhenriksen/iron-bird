@@ -1,4 +1,5 @@
 {
+  "description": "Preview, save and reopen versioned engineering projects and compare snapshots.",
   "id": "iron-bird-project",
   "version": "0.1.0",
   "name": "Iron Bird Project",

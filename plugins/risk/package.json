@@ -1,4 +1,5 @@
 {
+  "description": "Trace failure effects to hazards, mitigations and missing evidence.",
   "name": "iron-bird-risk",
   "version": "0.1.0",
   "private": true,

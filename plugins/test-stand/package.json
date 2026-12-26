@@ -1,4 +1,5 @@
 {
+  "description": "Compare a test plan with recorded observations and distinguish a completed run from a missing one.",
   "name": "iron-bird-test-stand",
   "version": "0.1.0",
   "private": true,

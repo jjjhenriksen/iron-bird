@@ -1,4 +1,5 @@
 {
+  "description": "Check a measurement against a requirement and see when uncertainty prevents a verdict.",
   "id": "iron-bird-proof",
   "name": "Iron Bird Proof",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
