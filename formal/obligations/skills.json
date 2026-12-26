@@ -37,6 +37,7 @@
     "skills/iron-bird-uncertainty/run.mjs",
     "skills/iron-bird-verification/SKILL.md",
     "skills/learning.test.mjs",
+    "skills/stage-worksheet.mjs",
     "skills/worksheet-envelope.test-support.mjs"
   ],
   "Rank only feasible alternatives under the declared trade policy": [
