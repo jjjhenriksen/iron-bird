@@ -420,8 +420,8 @@ test('only the original complete packaged specialist launch verifies every seat'
   reject(result, data)
 })
 
-async function pairedLaunch(t, required, collect = false) {
-  const { registerSpecialistCoordinator } = await stage(t)
+async function pairedLaunch(t, required, collect = false, lifecycle) {
+  const { entry, registerSpecialistCoordinator } = await stage(t)
   const snapshot = 'synthetic callback input'
   const common = { projectId:'flight', revision:1, scope:'synthetic',
     pin:createHash('sha256').update(snapshot).digest('hex') }
@@ -442,11 +442,11 @@ async function pairedLaunch(t, required, collect = false) {
       return { status:'ok', runId, sessionKey:context.sessionKey,
         terminalReply:{ disposition:'visible', text:'private-' + runId + '\n' + event.prompt.split('\n').at(-1) } }
     } } }
-  })
+  }, lifecycle)
   t.after(coordinator.dispose)
   const result = await launch.execute('fixture', { ...common, schemaVersion:1, id:'pairs', snapshot,
     reviewers:required.map(id => ({ id, kind:'agent' })) })
-  return { coordinator, result, pairs }
+  return { coordinator, result, pairs, entry }
 }
 
 test('packaged coordinator checks both callback arguments for each specialist input', async t => {
@@ -744,6 +744,44 @@ test('collects only host-bound terminal replies and exposes counts, not findings
     assert.doesNotMatch(JSON.stringify(result), /private finding|old finding|unfinished|END-|:subagent:/)
   }
   assert.equal(waits.length, 40, 'partial duplicate dispatch must not collect')
+})
+
+test('sealed pair accepts a challenge only on the original active workspace', async t => {
+  const required = ['systems','safety']
+  const rows = []
+  const lifecycle = { workspace:'lab', expiresAt:Date.now()+60000,
+    journal:{ importJSON(json) { const events = JSON.parse(json); rows.push(...events); return events.length } } }
+  const { coordinator, result, pairs, entry } = await pairedLaunch(t, required, true, lifecycle)
+  const hash = text => createHash('sha256').update(text).digest('hex')
+  const receipts = required.map(reviewerId => {
+    const [{ event, context }] = pairs[reviewerId]
+    const { taskId, revision, pin } = JSON.parse(event.prompt.split('\n')[1])
+    return { reviewerId, taskId, revision, pin, runHash:hash(context.runId),
+      sessionHash:hash(context.sessionKey), fresh:true, isolated:true, readOnly:true,
+      peerAccess:'denied', denialHash:hash(reviewerId), deniedAt:new Date().toISOString() }
+  })
+  result.details.id = 'edited'
+  const board = coordinator.seal(result, pairs, receipts)
+  assert.deepEqual(rows, [])
+  board.reveal()
+  assert.deepEqual(rows.map(row => row.type), ['finding','finding'])
+  let tool, workspace = 'other'
+  entry.register({
+    pluginConfig:{pin:receipts[0].pin, projectId:'flight', revision:1},
+    registerTool(t) { if (t.name === 'iron_bird_review_challenge') tool = t },
+    reviewHost:{ authenticate:() => ({actor:'student',workspace}), resolveChallenge:() => board }
+  })
+  const ask = (index = 0) => tool.execute('fixture', {projectId:'flight', revision:1,
+    checkrideId:'pairs', findingId:board.sessions[index].sessionId, reason:'Check units'})
+  await assert.rejects(ask(), /Challenge unavailable/)
+  assert.equal(rows.length, 2)
+  workspace = 'lab'
+  const response = await ask()
+  assert.equal(rows[2].type, 'challenge')
+  assert.equal(rows[2].id, response.details.eventId)
+  coordinator.dispose()
+  await assert.rejects(ask(1), /Challenge unavailable/)
+  assert.equal(rows.length, 3)
 })
 
 test('trusted coordinator seals only original bound replies and consumes the batch', async t => {
