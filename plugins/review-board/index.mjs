@@ -484,6 +484,15 @@ export function pendingDirection(events, pins) {
   const record = selected[3].payload.record
   if (record?.id !== originalResultId || record.projectId !== projectId ||
       record.revision !== revision || record.schemaVersion !== 1) return blocked
+  // A compact Proof reference may omit observation details. If supplied,
+  // they must identify the same observation as the pinned finding.
+  if (Object.hasOwn(record, 'observationId') && record.observationId !== originalObservationId)
+    return blocked
+  if (Object.hasOwn(record, 'observation')) {
+    const observation = record.observation
+    if (observation?.id !== originalObservationId || observation.schemaVersion !== 1 ||
+        observation.projectId !== projectId || observation.revision !== revision) return blocked
+  }
   return { status:'awaiting-direction', authenticated:false, authorized:false,
     events:selected.map(({ id, type, payload }) => ({ id, type, text:payload.text })) }
 }

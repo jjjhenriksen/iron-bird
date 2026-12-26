@@ -897,6 +897,9 @@ test('reopened dispute awaits a human without authorizing or completing a correc
   try { rows = reader.replay('flight') } finally { reader.close() }
   const preview = pendingDirection(rows, pins)
   assert.equal(preview.status, 'awaiting-direction')
+  const detailed = structuredClone(rows)
+  detailed[4].payload.record.observation = { ...base, id:'obs' }
+  assert.deepEqual(pendingDirection(detailed, pins), preview)
   assert.equal(preview.authorized, false)
   assert.equal(preview.authenticated, false)
   assert.deepEqual(preview.events.map(e => e.text), ['f','c','d','r'])
@@ -905,6 +908,11 @@ test('reopened dispute awaits a human without authorizing or completing a correc
     a => a.pop(), a => a.splice(3,1), a => a.push(event('later','decision',{})),
     a => a[1].id = 'f', a => a[2].source = 'checkride:other', a => a[3].revision++,
     a => a[3].payload.challengeId = 'other', a => a[4].payload.record.id = 'other',
+    a => a[4].payload.record.observation = { ...base, id:'other' },
+    a => a[4].payload.record.observation = { ...base, id:'obs', projectId:'other' },
+    a => a[4].payload.record.observation = { ...base, id:'obs', revision:2 },
+    a => a[4].payload.record.observation = null,
+    a => a[4].payload.record.observationId = 'other',
     a => a[4].payload.findingId = 'other', a => a[0].payload.observationId = 'wrong'
   ]) {
     const bad = structuredClone(rows)
