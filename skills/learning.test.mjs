@@ -40,3 +40,26 @@ test('role handoffs separate advice from changes', () => {
   assert.equal(work.record.baseRevision, review.record.revision)
   assert.ok(review.record.findings && work.record.changes)
 })
+
+import { execFileSync } from 'node:child_process'
+import { mkdtempDisposableSync, renameSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+for (const name of ['experiment', 'fault-tree', 'uncertainty']) {
+  test(name + ' worksheet runs outside the source tree', t => {
+    const dir = mkdtempDisposableSync(join(tmpdir(), 'worksheet-'))
+    t.after(() => dir.remove())
+    const dest = join(dir.path, name)
+    const run = (...args) => execFileSync(process.execPath, args, { cwd:dir.path, stdio:'pipe' })
+    const stage = () => run(join(import.meta.dirname, 'stage-worksheet.mjs'), name, dest)
+    stage()
+    assert.throws(stage, /EEXIST/)
+    const check = () => run(join(dest, 'method.test.mjs'))
+    check()
+    const helper = 'worksheet-envelope.test-support.mjs'
+    assert.equal(readFileSync(join(dest, helper), 'utf8'), read(helper))
+    renameSync(join(dest, helper), join(dir.path, helper))
+    assert.throws(check, /ERR_MODULE_NOT_FOUND/)
+  })
+}
