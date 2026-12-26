@@ -20,7 +20,17 @@ export function discoverPlugins(root = import.meta.dirname) {
     const manifest = json(join(folder, 'openclaw.plugin.json'))
     if (!valid(manifest?.id)) throw TypeError('Invalid plugin ID')
     if (registry.has(manifest.id)) throw TypeError('Duplicate plugin ID: ' + manifest.id)
-    registry.set(manifest.id, { directory, manifest })
+    const entry = { directory, manifest }
+    const file = join(folder, 'package.json')
+    if (lstatSync(file, { throwIfNoEntry: false })) {
+      const pkg = json(file)
+      if (Object.hasOwn(pkg, 'ironBird')) {
+        if (pkg.name !== manifest.id || Object.hasOwn(manifest, 'contractVersions'))
+          throw TypeError('Ambiguous plugin contract metadata')
+        entry.contractVersions = pkg.ironBird?.contractVersions
+      }
+    }
+    registry.set(manifest.id, entry)
   }
   return registry
 }

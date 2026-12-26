@@ -38,3 +38,38 @@ test('missing or malformed support cannot fall back to a valid match', t => {
     assert.throws(() => loadCompatible(fixture(t, list), 'trial', ['1.0.0'], load), TypeError)
   assert.equal(load.mock.callCount(), 0)
 })
+
+test('Risk and Requirements negotiate from package metadata only', t => {
+  const registry = discoverPlugins()
+  const load = t.mock.fn((_, v) => v)
+  for (const id of ['iron-bird-risk', 'iron-bird-requirements']) {
+    assert.equal(Object.hasOwn(registry.get(id).manifest, 'contractVersions'), false)
+    assert.equal(loadCompatible(registry, id, ['1.0.0'], load), '1.0.0')
+    assert.throws(() => loadCompatible(registry, id, ['2.0.0'], load), /No shared/)
+  }
+  assert.equal(load.mock.callCount(), 2)
+})
+
+test('contract metadata refuses ambiguous, mismatched or invalid offers', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ib-offer-'))
+  t.after(() => rmSync(root, { recursive:true, force:true }))
+  const dir = join(root, 'trial')
+  mkdirSync(dir)
+  const put = (file, data) => writeFileSync(file, JSON.stringify(data))
+  put(join(root, 'registry.json'), ['trial'])
+  const offer = (name, contractVersions) =>
+    put(join(dir, 'package.json'), { name, ironBird:{ contractVersions } })
+  const manifest = join(dir, 'openclaw.plugin.json')
+  put(manifest, { id:'trial', contractVersions:['1.0.0'] })
+  offer('trial', ['1.0.0'])
+  assert.throws(() => discoverPlugins(root), /Ambiguous/)
+  put(manifest, { id:'trial' })
+  offer('other', ['1.0.0'])
+  assert.throws(() => discoverPlugins(root), /Ambiguous/)
+  const load = t.mock.fn()
+  for (const versions of [undefined, null, ['1.0.0', '*']]) {
+    offer('trial', versions)
+    assert.throws(() => loadCompatible(discoverPlugins(root), 'trial', ['1.0.0'], load), TypeError)
+  }
+  assert.equal(load.mock.callCount(), 0)
+})
