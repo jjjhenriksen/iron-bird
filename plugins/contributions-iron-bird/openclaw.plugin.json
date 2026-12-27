@@ -1,0 +1,1 @@
+{"id":"contributions-iron-bird","name":"Contributions: Iron Bird","cliCommands":["contributions-iron-bird"],"configSchema":{"type":"object","additionalProperties":false,"properties":{"output":{"type":"string"},"repository":{"type":"string"},"number":{"type":"integer","minimum":1}}}}
