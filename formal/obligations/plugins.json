@@ -1,5 +1,13 @@
 {
   "Expose only declared operations without expanding caller authority": [
+    "plugins/contributions-iron-bird/.gitignore",
+    "plugins/contributions-iron-bird/README.md",
+    "plugins/contributions-iron-bird/feed.mjs",
+    "plugins/contributions-iron-bird/feed.test.mjs",
+    "plugins/contributions-iron-bird/github.mjs",
+    "plugins/contributions-iron-bird/index.mjs",
+    "plugins/contributions-iron-bird/openclaw.plugin.json",
+    "plugins/contributions-iron-bird/package.json",
     "plugins/assurance/README.md",
     "plugins/assurance/build.mjs",
     "plugins/assurance/case.test.mjs",
