@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
-import { readdirSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, readdirSync, mkdtempSync, mkdirSync, renameSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -31,21 +31,24 @@ test('standalone project preview preserves pins without writes', async t => {
     let writer
     plugin.register({ pluginConfig: { database }, registerTool: tool => { writer = tool } })
     const run = input => writer.execute('busy', { projectId: 'P', snapshotId: 'S', ...input })
-    const save = (revision, name) => run({ action: 'save', revision, name })
+    const save = (revision, name, editToken) => run({ action: 'save', revision, name,
+      ...(editToken && { editToken }) })
     const original = await save(0, 'Original')
     const before = readFileSync(database)
     const lock = new DatabaseSync(database)
     try {
       lock.exec('BEGIN IMMEDIATE')
-      await assert.rejects(save(1, 'Blocked'), /busy.*reopen.*Compare/)
+      await assert.rejects(save(1, 'Blocked', original.details.editToken), /busy.*reopen.*Compare/)
     } finally {
       lock.close()
     }
     assert.deepEqual(readFileSync(database), before)
     const latest = await run({ action: 'open', revision: 0 })
     assert.deepEqual(latest.details.manifest, original.details.manifest)
-    assert.equal((await save(1, 'Explicit')).details.manifest.revision, 2)
-    await assert.rejects(save(1, 'Stale'), /out of date/)
+    await assert.rejects(save(1, 'Unbound'), /new edit decision/)
+    assert.deepEqual(readFileSync(database), before)
+    assert.equal((await save(1, 'Explicit', latest.details.editToken)).details.manifest.revision, 2)
+    await assert.rejects(save(1, 'Stale', original.details.editToken), /out of date/)
   })
   const pins = { projectId: 'P', snapshotId: 'S', revision: 2, preset: 'civil' }
   const fields = { schemaVersion: 1, projectId: 'P', id: 'S', revision: 2, name: 'Span: "A"' }
@@ -120,6 +123,16 @@ test('packaged panel inspects reopened responsibility pins, not mixed revisions'
   let record
   try { record = reopened.readProject('P', 'S') } finally { reopened.close() }
   assert.deepEqual(inspect(JSON.stringify(record)), { name: 'Bench', ...plan })
+  const token = 'ab09'.repeat(16)
+  const guarded = { ...record, editToken: token }
+  const projection = inspect(JSON.stringify(guarded))
+  assert.deepEqual(projection, { name: 'Bench', ...plan })
+  assert.ok(!fileStatus(projection).includes(token))
+  for (const editToken of [null, 7, [token], {}, '', token.slice(1), token + '0',
+    token.toUpperCase(), 'g'.repeat(64), token + '\n'])
+    assert.throws(() => inspect(JSON.stringify({ ...record, editToken })))
+  assert.throws(() => inspect(JSON.stringify({ ...guarded, extra: true })))
+  assert.throws(() => inspect(JSON.stringify({ ...guarded, responsibility: { ...plan, revision: 2 } })))
   const stripped = { ...record }
   delete stripped.responsibility
   assert.equal(fileStatus(inspect(JSON.stringify(stripped))),
@@ -143,15 +156,81 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   writeFileSync(join(sdk, 'stub.mjs'), 'export const definePluginEntry = entry => entry')
   const script = `
     import plugin from './dist/index.mjs'
+    import { DatabaseSync } from 'node:sqlite'
+    if (process.argv[4] === 'after-begin') {
+      const exec = DatabaseSync.prototype.exec
+      DatabaseSync.prototype.exec = function (sql) {
+        const result = exec.call(this, sql)
+        if (sql === 'BEGIN IMMEDIATE') {
+          // Same file, pins and visible head, but a different valid earlier event.
+          const changed = this.prepare("UPDATE ib_project_events SET body=json_set(body,'$.name','Changed') WHERE seq=1").run()
+          if (!this.isTransaction || changed.changes !== 1) throw Error('Injection failed')
+        }
+        return result
+      }
+    }
     let tool
     plugin.register({pluginConfig: {database: process.argv[1], ...JSON.parse(process.argv[3])}, registerTool: x => tool = x})
     console.log(JSON.stringify(await tool.execute('test', JSON.parse(process.argv[2]))))
   `
-  const run = (input, file = join(root, 'demo.sqlite'), config = {}) => JSON.parse(execFileSync(process.execPath,
-    ['--input-type=module', '-e', script, file, JSON.stringify(input), JSON.stringify(config)], {cwd: dir, stdio: 'pipe'}))
+  const run = (input, file = join(root, 'demo.sqlite'), config = {}, mode = '') => JSON.parse(execFileSync(process.execPath,
+    ['--input-type=module', '-e', script, file, JSON.stringify(input), JSON.stringify(config), mode], {cwd: dir, stdio: 'pipe'}))
   const pins = {projectId: 'A', snapshotId: 'S'}
   const create = {...pins, action: 'save', revision: 0, name: 'Demo A'}
   const open = {...pins, action: 'open', revision: 1}
+  await t.test('#1099 a pending rename stays on its original store and history across restarts', () => {
+    const active = join(root, 'active.sqlite')
+    const other = join(root, 'other.sqlite')
+    const parked = join(root, 'parked.sqlite')
+    const load = (file, name) => {
+      const first = run({ ...create, name }, file).details
+      const saved = run({ ...create, revision: 1, editToken: first.editToken }, file).details
+      const reopened = run({ ...open, revision: 2 }, file)
+      assert.deepEqual(reopened.details, saved)
+      assert.ok(!JSON.stringify(reopened).includes(name))
+      assert.ok(!JSON.stringify(reopened).includes(file))
+      return saved
+    }
+    const a = load(active, 'First A')
+    const b = load(other, 'First B')
+    assert.deepEqual(a.manifest, b.manifest)
+    assert.match(a.editToken, /^[0-9a-f]{64}$/)
+    assert.notEqual(a.editToken, b.editToken)
+    const edit = { ...create, name: 'A only', revision: 2, editToken: a.editToken }
+    const refuse = (input, mode) => {
+      const before = readFileSync(active)
+      assert.throws(() => run(input, active, {}, mode), /new edit decision/)
+      assert.deepEqual(readFileSync(active), before)
+    }
+    const original = readFileSync(active)
+    renameSync(active, parked)
+    renameSync(other, active)
+    const replacement = readFileSync(active)
+    assert.throws(() => run({ ...edit, revision: 1 }, active), /out of date/)
+    assert.deepEqual(readFileSync(active), replacement)
+    refuse(edit)
+    assert.deepEqual(readFileSync(parked), original)
+    renameSync(active, other)
+    assert.throws(() => run(edit, active), /check|decision/i)
+    assert.throws(() => readFileSync(active), { code: 'ENOENT' })
+    copyFileSync(parked, active)
+    refuse(edit) // Even byte-identical copies are not the original file.
+    renameSync(parked, active)
+    refuse({ ...create, revision: 2 })
+    refuse({ ...edit, editToken: b.editToken })
+    refuse(edit, 'after-begin')
+    assert.deepEqual(readFileSync(active), original)
+    // Interleaved snapshot writes neither inherit nor invalidate A's decision.
+    const sibling = { ...create, snapshotId: 'sibling' }
+    const first = run(sibling, active).details
+    run({ ...sibling, revision: 1, editToken: first.editToken }, active)
+    refuse({ ...edit, snapshotId: sibling.snapshotId })
+    const result = run(edit, active).details
+    assert.equal(result.manifest.revision, 3)
+    assert.equal(result.manifest.name, edit.name)
+    assert.notEqual(result.editToken, edit.editToken)
+    assert.deepEqual(readFileSync(other), replacement)
+  })
   const missing = join(root, 'missing.sqlite')
   assert.throws(() => run(open, missing), /Ask the host to check/)
   assert.throws(() => readFileSync(missing), {code: 'ENOENT'})
@@ -164,7 +243,7 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   assert.deepEqual(readFileSync(unrelated), unrelatedBytes)
   assert.throws(() => run(create, ''), /private project database/)
   assert.equal(run(create).details.manifest.revision, 1)
-  const {schemaVersion, projectId, id, revision, name} = run(open).details.manifest
+  const {manifest: {schemaVersion, projectId, id, revision, name}, editToken} = run(open).details
   assert.deepEqual({schemaVersion, projectId, id, revision, name}, {schemaVersion: 1, projectId: 'A', id: 'S', revision: 1, name: 'Demo A'})
   const { controlUi } = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json')))
   const { inspect, fileStatus } = await import(pathToFileURL(join(dir, controlUi.entry)))
@@ -175,7 +254,7 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   assert.throws(() => run({...open, projectId: 'B'}), /No match/)
   assert.throws(() => run({...open, database: 'other'}), /Check the project/)
   assert.throws(() => run({...create, revision: 1, name: ' '}), /Check the project/)
-  const change = {...create, revision: 1, name: 'Demo A revised'}
+  const change = {...create, revision: 1, name: 'Demo A revised', editToken}
   assert.equal(run(change).details.manifest.revision, 2)
   assert.throws(() => run({...change, name: 'Lost'}), /out of date/)
   assert.throws(() => run(create), /out of date/)

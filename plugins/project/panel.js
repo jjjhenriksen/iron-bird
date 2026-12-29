@@ -7,7 +7,11 @@ export function inspect(text) {
     Object.keys(row).length === keys.length && keys.every(k => Object.hasOwn(row, k))
   const label = s => typeof s === 'string' && s.length && s.trim() === s
   const hasPlan = Object.hasOwn(record ?? {}, 'responsibility')
-  if (!exact(record, hasPlan ? ['manifest', 'responsibility'] : ['manifest']))
+  const keys = hasPlan ? ['manifest', 'responsibility'] : ['manifest']
+  // Accept direct ID-based tool details, but never use or display an edit guard.
+  if (Object.hasOwn(record ?? {}, 'editToken') && typeof record.editToken === 'string' &&
+      /^[0-9a-f]{64}$/.test(record.editToken)) keys.push('editToken')
+  if (!exact(record, keys))
     throw Error('Select a saved Project record.')
   const { manifest: m, responsibility: r } = record
   if (m?.schemaVersion !== 1 || ![m.projectId, m.id, m.name].every(label) ||
