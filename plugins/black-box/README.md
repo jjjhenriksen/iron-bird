@@ -38,6 +38,29 @@ may close objects: do not use it for extended records or drop fields to
 make them fit. Compare returned events with the originals. The runtime
 still checks payload semantics and links in append order.
 
+## Follow a finding and its dissent
+
+Supply at least two events and set `timeline: true` for a text preview.
+Without it, multi-event replay returns a count in text. Single decisions
+retain their separate rationale view. Omit `timeline` for `compareArchive`
+and `savedLaunches`; these operations cannot be combined with a preview.
+
+```json
+{"projectId":"bench","timeline":true,"events":[
+  {"schemaVersion":1,"id":"f1","projectId":"bench","revision":"B","actor":"inspector","source":"synthetic","timestamp":"2026-12-16T12:00Z","type":"finding","payload":{"text":"Reject S1","injected":false}},
+  {"schemaVersion":1,"id":"d1","projectId":"bench","revision":"B","actor":"reviewer","source":"synthetic","timestamp":"2026-12-16T11:59Z","type":"dissent","payload":{"findingId":"f1","text":"The interval crosses the limit. Remeasure."}}
+]}
+```
+
+The dissent is #2 and points to finding #1, even with the earlier timestamp.
+Numbers refer to append positions in this request, not saved records.
+The preview shows the first and last three events, marks shortened fields,
+and counts skipped events, including dissent, decisions and dispositions.
+It quotes the recorded outcome and up to two evidence links per disposition,
+counting any remaining links. Read `details.events` for full IDs, rationale,
+alternatives and extensions. A missing row is not evidence of agreement;
+Black Box does not decide which claim is right.
+
 ## Record Review Board launches
 
 On a dedicated host with trusted tool registration and project-restricted
