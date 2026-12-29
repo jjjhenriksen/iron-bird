@@ -1,4 +1,12 @@
 {
+  "Distinguish synthetic rehearsal observations from installed host qualification": [
+    "qualification/operations-drill.mjs",
+    "qualification/practicum.md",
+    "qualification/practicum.mjs",
+    "qualification/practicum.test.mjs",
+    "qualification/project-drill.mjs",
+    "qualification/review-drill.mjs"
+  ],
   "Preserve ordered history and scope across replay and recovery": [
     "qualification/edit-race.md",
     "qualification/edit-race.test.mjs",
