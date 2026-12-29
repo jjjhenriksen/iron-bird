@@ -5,9 +5,16 @@ import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 
 const args = process.argv.slice(2)
+const usage = 'Usage: node demo/playback.mjs [--check]'
+if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
+  console.log(usage)
+  console.log('Compare the saved synthetic recording with the current CLI, then play it back.')
+  console.log('Use --check to skip the pauses. A mismatch stops playback.')
+  process.exit(0)
+}
 const check = args.length === 1 && args[0] === '--check'
 if (args.length && !check) {
-  console.error('Usage: node demo/playback.mjs [--check]')
+  console.error(usage)
   process.exit(1)
 }
 

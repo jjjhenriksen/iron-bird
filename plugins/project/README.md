@@ -52,7 +52,10 @@ supplies this list; it proves neither membership nor authority. Nothing is saved
 ## Inspect a saved revision
 
 In Project, choose a synthetic UTF-8 file (up to 1 MiB) produced by
-`JSON.stringify(store.readProject(projectId, id))`. An ordinary save without a
+`JSON.stringify(store.readProject(projectId, id))` or `JSON.stringify(result.details)`
+from an ID-based open or save. The panel accepts an optional `editToken`
+of exactly 64 lowercase hexadecimal characters, then discards it without
+displaying it or treating it as proof. An ordinary save without a
 responsibility plan shows the project, snapshot, and revision and explicitly
 reports “No responsibility plan in this file”. The file cannot establish whether
 a plan exists in storage. A supplied plan must match all three pins.
@@ -72,10 +75,23 @@ Ask the agent to save Demo A. The agent picks stable project and snapshot
 IDs. It calls `iron_bird_preview_project` with `action: save`, the IDs,
 the name and version 0. Use `action: open` with both IDs and version 0
 to see the latest copy. A positive version asks for an exact match.
-To rename it, save with the version you just read. If it changed, open
-it again and check the new name first. Projects with owner plans cannot
-be renamed here. With no action the tool still just shows a preview.
-The panel does not read the database yet.
+An ID-based open or save returns `details.editToken` alongside the manifest.
+To rename, send `action: save`, the new name, and the **original** IDs,
+positive revision and `editToken` from the decision, even after restart.
+Keep the original token with the decision. Projects with owner plans cannot be
+renamed here. With no action the tool still just shows a preview.
+
+**Updating callers:** revision alone no longer suffices. No database
+migration is needed. If a token is missing or does not match, stop. Check
+the trusted file with the host, reopen by ID and get a new edit decision.
+Never attach fresh pins or a fresh token to an old request. A name lookup
+does not supply an edit token.
+
+The token checks continuity of the local file and this snapshot's head and
+history. It does not authenticate the user, grant permission or prove the
+records are genuine. An identical copy in a new file needs a new decision.
+Use stable local file identities and rollback-journal mode. The check covers
+changes between calls; do not replace the file during a call.
 
 For “Open Demo A” in a fresh conversation, the host must also set
 `projectIds` to a nonempty list of distinct allowed project IDs.
@@ -96,6 +112,22 @@ preflight does not protect against concurrent file or mode changes.
 The header check runs in a separate Node process so closing the file
 cannot release this process's SQLite locks. Name lookup fails closed
 if the helper is unavailable, times out or Node permissions are enabled.
+
+## Record an inspection on the selected copy
+
+The host must set `inspectionBinding` for one selected project and snapshot.
+Alongside `projectId`, `snapshotId`, `expectedRevision`, `scope` and
+`criterion`, set `editToken` to the original ID-based open or save's
+`details.editToken`. Existing bindings without this field need a new
+inspection decision. No database migration is needed. Never copy a token
+from chat or refresh a pending binding from a later lookup.
+
+Use `recordInspection` with the exact current `name`, `expectedRevision`,
+`criterionId` (`CR-002`) and `observation` only. The caller cannot choose
+the token or verdict. The computed result and criterion commit with the new
+revision only if the original store and snapshot still match inside the
+write transaction. On mismatch, stop and ask the host to verify the target
+before a new decision. The token checks continuity, not authority.
 
 ## What did we find on Demo A?
 

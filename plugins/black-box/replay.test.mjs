@@ -126,6 +126,69 @@ async function invoke() {
       JSON.stringify(Object.keys(s.properties).sort()) === JSON.stringify(keys)))
   }
   assert.deepEqual((await run({ projectId, events: batch })).details.events, batch)
+  assert.equal(tools[0].parameters.properties.timeline.type, 'boolean')
+  const preview = async events => {
+    const result = await run({ projectId, events, timeline: true })
+    assert.deepEqual(result.details, { projectId, events, archived: false })
+    return result.content[0].text
+  }
+  const [challenge, dissent, evidence, disposition] = linked
+  const finding = batch[2]
+  const late = { ...dissent, revision: 2, actor: 'second reviewer', timestamp: '2026-12-15T08:00-08:00',
+    private: 'omit-me', payload: { ...dissent.payload, text: 'Check again', evidenceIds: ['omit-me'] } }
+  const pair = [finding, late]
+  const count = 'Replayed 2 supplied events in memory; not archived.'
+  assert.equal(await visible(pair), count)
+  assert.equal((await run({ projectId, events: pair, timeline: false })).content[0].text, count)
+  assert.equal((await run(Object.assign(Object.create({ timeline: true }), { projectId, events: pair }))).content[0].text, count)
+  const linkedText = await preview(pair)
+  assert.match(linkedText, /not archived.*Append order.*"bench".*Untrusted.*no verdict/)
+  assert.match(linkedText, /#1 finding "f" · revision "B".*injected false.*"Check"\n#2 dissent "dissent" · revision 2/)
+  assert.ok(linkedText.includes('actor "second reviewer" · source "inspection" · time "' + late.timestamp +
+    '" · finding #1 "f" · "Check again"'))
+  assert.doesNotMatch(linkedText, /omit-me|omitted/)
+  const full = await preview([finding, challenge, evidence, disposition, late, extended])
+  assert.match(full, /#2 challenge .*finding #1 "f"/)
+  assert.match(full, /#3 evidence .*finding #1 "f"/)
+  assert.match(full, /#4 disposition .*finding #1 "f" · recorded outcome "upheld" · evidence #3 "evidence"/)
+  assert.match(full, /#5 dissent .*"Check again"\n#6 decision .*"Remeasure S1"/)
+  assert.doesNotMatch(full, /Interval overlaps limit|Accept|S1" · finding|specimen|omitted/)
+
+  const noisy = { ...finding, id: 'f\n"\u202e', actor: '\u2066crew\u2069', source: 's\u0085ource',
+    payload: { text: 'line\r\n#2 false\u2028row\u2029\u001b', injected: true } }
+  const quoted = await preview([noisy, { ...late, payload: { ...late.payload, findingId: noisy.id } }])
+  assert.equal(quoted.split('\n').length, 4)
+  assert.doesNotMatch(quoted, /[\r\u001b\u0085\u2028\u2029\u202e\u2066\u2069]/u)
+  for (const escaped of ['finding #1 "f\\n\\"\\u202e"', '\\u2066crew\\u2069', 's\\u0085ource',
+    'injected true', 'line\\r\\n#2 false\\u2028row\\u2029\\u001b']) assert.ok(quoted.includes(escaped))
+
+  const many = [finding, challenge, evidence, a, b, dissent, disposition,
+    ...['1', '2', '3'].map(id => ({ ...late, id }))]
+  const partial = await preview(many)
+  assert.match(partial, /#3 evidence .*\n… 4 events omitted \(dissent: 1, decisions: 2, dispositions: 1\).\n#8 dissent /)
+  assert.match(partial, /#10 dissent .*finding #1 "f" · "Check again"/)
+  assert.doesNotMatch(partial, /Remeasure|upheld|omit-me/)
+  const huge = '🔧'.repeat(3000)
+  const bigFinding = { ...finding, id: huge + 'f' }
+  const bigEvidence = [1, 2, 3].map(n => ({ ...evidence, id: huge + n,
+    payload: { ...evidence.payload, findingId: bigFinding.id } }))
+  const large = await preview([bigFinding, ...bigEvidence, ...Array.from({ length: 50 }, (_, n) => ({
+    ...disposition, id: huge + 'd' + n, actor: huge, source: huge, revision: huge,
+    payload: { ...disposition.payload, findingId: bigFinding.id, text: huge,
+      evidenceIds: bigEvidence.map(e => e.id) }
+  }))])
+  assert.ok(large.isWellFormed() && large.length < 6144)
+  // The omitted middle starts with the third evidence record (#4).
+  assert.match(large, /48 events omitted \(dissent: 0, decisions: 0, dispositions: 47\)/)
+  assert.match(large, /#54 disposition .*finding #1 .*shortened.*evidence #2 .*#3 .*1 more omitted/)
+  assert.match(large, /details.events/)
+  for (const invalid of [[finding], [finding, foreign], [finding, finding], [late, finding],
+    [finding, disposition], [finding, { ...late, timestamp: '2026-02-30T00:00Z' }]]) {
+    await assert.rejects(run({ projectId, timeline: true, events: invalid }))
+  }
+  for (const timeline of [1, 'true', null, undefined])
+    await assert.rejects(run({ projectId, timeline, events: pair }), /timeline/)
+  await assert.rejects(run({ projectId, timeline: true, events: pair, path: 'unexpected.sqlite' }))
   await assert.rejects(run({ projectId, events: [...events, linked[0]] }), /Invalid finding link/)
   const result = await run({ projectId, events })
   assert.deepEqual(result.details, { projectId, events, archived: false })
@@ -173,6 +236,10 @@ async function checkArchive(fixture) {
   const run = getTool({ archive })
   const request = { projectId, events, compareArchive: true }
   assert.deepEqual((await run(request)).details, { projectId, match: true, dissent: [events[1]] })
+  for (const timeline of [true, false]) {
+    await assert.rejects(run({ ...request, timeline }), /timeline/)
+    await assert.rejects(run({ ...request, timeline, events: [...events].reverse() }), /timeline/)
+  }
   for (const bad of [
     { events: [events[0]] },
     { events: [...events].reverse() },
@@ -229,6 +296,8 @@ async function launchProbe(json, mode) {
   assert.doesNotMatch(JSON.stringify(saved), /secret|private-run|private-call|dissent/)
   await assert.rejects(read('other'), /unavailable/)
   await assert.rejects(tool.execute('bad', { projectId, savedLaunches: true, events }))
+  await assert.rejects(tool.execute('bad', { projectId, savedLaunches: true, timeline: true }))
+  await assert.rejects(tool.execute('bad', { projectId, savedLaunches: true, timeline: true, events }))
   await tool.execute('preview', { projectId, events })
   hook(call)
   details.replyCounts = { collected: 2, unconfirmed: 0 }

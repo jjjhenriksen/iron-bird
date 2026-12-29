@@ -1,5 +1,8 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { statSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
+import { pathToFileURL } from 'node:url'
 import { decodeManifest, encodeManifest } from './index.mjs'
 
 function key(projectId, id) {
@@ -156,11 +159,60 @@ export function memoryStore() {
   }, () => rows.clear())
 }
 
-export function sqliteStore(file) {
-  const db = new DatabaseSync(file)
+// A conflict guard, not a credential. Pin the host's file (even a byte-for-byte
+// copy is a different target) and only this snapshot's history. No raw file
+// identity or earlier records leave the transaction.
+function projectEditToken(db, k) {
+  const hash = createHash('sha256')
   try {
-    db.exec('CREATE TABLE IF NOT EXISTS ib_heads (k TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL) STRICT')
-    db.exec(`CREATE TABLE IF NOT EXISTS ib_project_events (
+    const { dev, ino, birthtimeNs } = statSync(db.location(), { bigint: true })
+    if (!ino) throw Error()
+    hash.update(JSON.stringify(['project-edit-v1', String(dev), String(ino), String(birthtimeNs), k]))
+  } catch { throw Error('Cannot verify the Project store. Ask the host to check storage.') }
+  const head = db.prepare('SELECT rev, body FROM ib_heads WHERE k = ?').get(k)
+  hash.update(JSON.stringify(head))
+  const [projectId, snapshotId] = JSON.parse(k)
+  const history = db.prepare(`SELECT e.body, r.plan, p.payload FROM ib_project_events e
+    LEFT JOIN ib_responsibilities r USING (seq)
+    LEFT JOIN ib_pairs p USING (seq)
+    WHERE e.project = ? ORDER BY e.seq`)
+  for (const event of history.iterate(JSON.stringify(projectId))) {
+    if (JSON.parse(event.body).id === snapshotId) hash.update(JSON.stringify(event))
+  }
+  return hash.digest('hex')
+}
+
+export function sqliteStore(file) {
+  return openStore(file)
+}
+
+// Project only: hold the write transaction from the read of the old manifest
+// through the guarded append. Closing without writing rolls the read back.
+export function sqliteProjectEditor(file, revision, editToken) {
+  if (!Number.isSafeInteger(revision) || revision < 0) throw TypeError('Expected a Project revision')
+  if (revision > 0) {
+    try { if (!rollbackFile(file)) throw Error() }
+    catch { throw Error('Cannot verify the Project store. Ask the host to check storage and request a new edit decision.') }
+  }
+  const edit = { revision, editToken }
+  const store = openStore(file, edit)
+  return {
+    readProject: store.readProject,
+    write(snapshot, pair) {
+      store.write(snapshot, revision, undefined, pair)
+      return edit.nextToken
+    },
+    close: store.close
+  }
+}
+
+function openStore(file, edit) {
+  const existing = edit?.revision > 0
+  const db = new DatabaseSync(existing ? pathToFileURL(file).href + '?mode=rw' : file)
+  try {
+    if (existing) db.exec('BEGIN IMMEDIATE')
+    else db.exec(`CREATE TABLE IF NOT EXISTS ib_heads (k TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS ib_project_events (
       seq INTEGER PRIMARY KEY, project TEXT NOT NULL, body TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS ib_project_order ON ib_project_events(project, seq);
@@ -186,9 +238,17 @@ export function sqliteStore(file) {
     const headAt = db.prepare('SELECT rev, body FROM ib_heads WHERE k = ?')
     const ordered = db.prepare('SELECT project, body FROM ib_project_events ORDER BY seq')
     function commit(k, expected, revision, json, projectId, plan, payload) {
-      db.exec('BEGIN IMMEDIATE')
+      if (!db.isTransaction) db.exec('BEGIN IMMEDIATE')
       try {
         checkHistory(k, projectId, headAt.get(k), ordered.iterate())
+        if (edit && expected > 0) {
+          if (headAt.get(k)?.rev !== expected) throw Error('Stale revision')
+          if (edit.editToken !== projectEditToken(db, k)) {
+            const error = Error('Cannot match this edit to the original store and snapshot. Check the target and request a new edit decision. Never refresh a pending edit.')
+            error.code = 'PROJECT_EDIT_MISMATCH'
+            throw error
+          }
+        }
         const result = expected === 0 ? create.run(k, revision, json) : update.run(revision, json, k, expected)
         if (result.changes === 1) {
           const event = append.run(JSON.stringify(projectId), json)
@@ -197,6 +257,7 @@ export function sqliteStore(file) {
             throw Error('Responsibility not recorded')
           if (payload !== undefined && savePair.run(event.lastInsertRowid, k, revision, payload).changes !== 1)
             throw Error('Pair not recorded')
+          if (edit) edit.nextToken = projectEditToken(db, k)
         }
         db.exec('COMMIT')
         return result.changes === 1
@@ -261,7 +322,7 @@ function rollbackFile(file) {
 }
 
 // The host supplies a stable existing file and binds the permitted projects.
-export function sqliteProjectReader(file, projectIds) {
+export function sqliteProjectReader(file, projectIds, { forEdit = false } = {}) {
   const valid = x => typeof x === 'string' && x.length && x === x.trim() && !x.includes('\0')
   if (!valid(file) || !Array.isArray(projectIds) || !projectIds.length ||
       new Set(projectIds).size !== projectIds.length || !Array.from(projectIds).every(valid))
@@ -292,7 +353,9 @@ export function sqliteProjectReader(file, projectIds) {
         if (rows.length !== 1 || manifest.projectId !== projectId || manifest.id !== snapshotId ||
             !Number.isSafeInteger(row.rev) || row.rev < 1 || manifest.revision !== row.rev ||
             (row.seq !== null && row.plan === null)) throw Error()
-        return revision === 0 || revision === row.rev ? record : null
+        if (revision !== 0 && revision !== row.rev) return null
+        if (forEdit) record.editToken = projectEditToken(db, key(projectId, snapshotId))
+        return record
       } finally { db.close() }
     } catch {
       throw Error('Cannot read Project storage. Ask the host to check the existing private rollback-journal database.')

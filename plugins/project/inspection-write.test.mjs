@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -25,6 +25,20 @@ const worker = `
   import { DatabaseSync } from 'node:sqlite'
   import assert from 'node:assert/strict'
   const [database, ids, input, trusted, mode] = process.argv.slice(1)
+  if (mode === 'after-begin') {
+    const exec = DatabaseSync.prototype.exec
+    DatabaseSync.prototype.exec = function (sql) {
+      const result = exec.call(this, sql)
+      if (sql === 'BEGIN IMMEDIATE') {
+        assert.equal(this.isTransaction, true)
+        // Preserve all visible pins and a consistent history, but change the
+        // stored snapshot after any preflight check. Refusal must roll back.
+        for (const table of ['ib_heads', 'ib_project_events'])
+          assert.equal(this.prepare("UPDATE " + table + " SET body = body || ' '").run().changes, 1)
+      }
+      return result
+    }
+  }
   if (mode === 'before-commit' || mode === 'after-commit') {
     const exec = DatabaseSync.prototype.exec
     DatabaseSync.prototype.exec = function (sql) {
@@ -57,7 +71,8 @@ function bench(t) {
   writeFileSync(join(sdk, 'stub.mjs'), 'export const definePluginEntry = entry => entry')
   execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), pkg])
   const database = join(root, 'synthetic.sqlite')
-  const args = (input, ids = [pins.projectId], trusted = { inspectionBinding: binding }, mode = '') =>
+  const host = {}
+  const args = (input, ids = [pins.projectId], trusted = host, mode = '') =>
     ['--input-type=module', '-e', worker, database, JSON.stringify(ids), JSON.stringify(input), JSON.stringify(trusted), mode]
   const options = { cwd: pkg, encoding: 'utf8', stdio: 'pipe' }
   const call = (...input) => JSON.parse(execFileSync(process.execPath, args(...input), options))
@@ -67,7 +82,9 @@ function bench(t) {
     assert.equal(child.stdout, '', 'no tool acknowledgement was sent')
   }
   const save = { action: 'save', name: request.name, revision: 0, ...pins }
-  assert.equal(call(save).result.details.manifest.revision, 1)
+  const created = call(save).result.details
+  assert.equal(created.manifest.revision, 1)
+  host.inspectionBinding = { ...binding, editToken: created.editToken }
   assert.deepEqual(call({ action: 'open', name: request.name }).result.details, { ...pins, revision: 1 })
   const state = () => {
     const db = new DatabaseSync(database, { readOnly: true })
@@ -79,8 +96,55 @@ function bench(t) {
   const files = () => readdirSync(root).filter(name => name.startsWith('synthetic.sqlite')).sort()
     .map(name => [name, readFileSync(join(root, name))])
   assert.deepEqual(Object.values(state()).map(rows => rows.length), [1, 1, 0, 0])
-  return { call, cut, save, state, files, database }
+  return { call, cut, save: { ...save, editToken: created.editToken }, state, files, database, pkg }
 }
+
+test('#1172 pending inspection refuses a swapped store and commits only on the original', t => {
+  const a = bench(t)
+  const b = bench(t)
+  assert.deepEqual(a.state(), b.state())
+  assert.notEqual(a.save.editToken, b.save.editToken)
+  const original = a.files()
+  const replacement = b.files()
+  const parked = b.database + '.parked'
+  renameSync(a.database, parked)
+  renameSync(b.database, a.database)
+  const refused = a.call(request)
+  assert.deepEqual(Object.keys(refused), ['error'])
+  assert.match(refused.error, /new inspection decision/)
+  assert.doesNotMatch(refused.error, /synthetic|10\.04|inconclusive|[0-9a-f]{64}/)
+  assert.deepEqual(a.files(), replacement)
+  assert.deepEqual(readFileSync(parked), original[0][1])
+  assert.deepEqual(Object.values(a.state()).map(rows => rows.length), [1, 1, 0, 0])
+  renameSync(a.database, b.database)
+  renameSync(parked, a.database)
+  assert.deepEqual(a.files(), original)
+  assert.equal(a.call(request).result.details.revision, 2)
+  assert.deepEqual(Object.values(a.state()).map(rows => rows.length), [1, 2, 1, 0])
+  assert.deepEqual(b.files(), replacement)
+})
+
+test('#1172 checks the original host token inside the pair transaction', t => {
+  const { call, files, state, pkg, save } = bench(t)
+  const schema = JSON.parse(readFileSync(join(pkg, 'openclaw.plugin.json'))).configSchema.properties.inspectionBinding
+  assert.ok(schema.required.includes('editToken'))
+  assert.equal(schema.properties.editToken.pattern, '^[0-9a-f]{64}$')
+  const before = state()
+  const bytes = files()
+  for (const [input, trusted, mode, reason] of [
+    [request, { inspectionBinding: binding }, '', /new inspection decision/],
+    [request, { inspectionBinding: { ...binding, editToken: 'bad' } }, '', /new inspection decision/],
+    [{ ...request, editToken: save.editToken }, undefined, '', /request fields/],
+    [{ ...request, observation: { ...observation, editToken: save.editToken } }, undefined, '', /request fields/],
+    [request, undefined, 'after-begin', /new inspection decision/]
+  ]) {
+    const refusal = call(input, undefined, trusted, mode)
+    assert.deepEqual(Object.keys(refusal), ['error'])
+    assert.match(refusal.error, reason)
+    assert.deepEqual(state(), before)
+    assert.deepEqual(files(), bytes)
+  }
+})
 
 test('#1082 packaged recordInspection must atomically commit the computed pair', t => {
   const { call, state, files } = bench(t)
@@ -140,13 +204,13 @@ for (const kind of ['stale', 'wrong project']) {
 }
 
 test('#1082 missing config, incompatible binding and caller overrides do not write', t => {
-  const { call, state, files } = bench(t)
+  const { call, state, files, save } = bench(t)
   const before = state()
   const bytes = files()
   for (const [input, trusted, reason] of [
     [request, {}, /configure a trusted inspection binding/],
-    [request, { inspectionBinding: { ...binding, snapshotId: 'another' } }, /No trusted inspection binding/],
-    [request, { inspectionBinding: { ...binding,
+    [request, { inspectionBinding: { ...binding, editToken: save.editToken, snapshotId: 'another' } }, /No trusted inspection binding/],
+    [request, { inspectionBinding: { ...binding, editToken: save.editToken,
       criterion: { ...binding.criterion, limit: 0.1 } } }, /Cannot bind/],
     [{ ...request, verdict: 'accepted' }, undefined, /request fields/],
     [{ ...request, database: '/unused.sqlite' }, undefined, /request fields/],

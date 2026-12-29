@@ -35,6 +35,11 @@
             "type": "integer",
             "minimum": 1
           },
+          "editToken": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Host-retained guard from the original ID-based Project open or save. Never refresh it for a pending inspection."
+          },
           "scope": {
             "type": "object",
             "properties": {
@@ -121,6 +126,7 @@
           "projectId",
           "snapshotId",
           "expectedRevision",
+          "editToken",
           "scope",
           "criterion"
         ],

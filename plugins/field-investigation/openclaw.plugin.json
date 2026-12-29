@@ -1,8 +1,8 @@
 {
-  "description": "Match an incident to the installed configuration and compare observations across affected units.",
+  "description": "Match an incident to the installed configuration, compare observations across units and examine rival explanations for a disputed test.",
   "id": "iron-bird-field-investigation",
   "name": "Iron Bird Field Investigation",
   "version": "0.1.0",
   "configSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-  "contracts": { "tools": ["iron_bird_field_baseline", "iron_bird_field_cohort"] }
+  "contracts": { "tools": ["iron_bird_field_baseline", "iron_bird_field_cohort", "iron_bird_field_cause_sheet"] }
 }
