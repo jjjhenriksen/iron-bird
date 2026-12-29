@@ -24,7 +24,8 @@ function artifact(t) {
   const digest = () => {
     const hash = createHash('sha256')
     for (const file of readdirSync(dir, { recursive: true }).sort()) {
-      if (file !== 'dist') hash.update(file).update('\0').update(readFileSync(join(dir, file)))
+      if (file === 'dist' || file === join('dist', 'control-ui')) continue
+      hash.update(file).update('\0').update(readFileSync(join(dir, file)))
     }
     return hash.digest('hex')
   }
@@ -160,5 +161,134 @@ test('discover and invoke standalone Proof without sibling plugins', async t => 
       })
     }
   }
+  assert.equal(digest(), initial)
+})
+
+test('packaged browser checker agrees with the shipped Proof library on CR-002', async t => {
+  const { entry, manifest } = artifact(t)
+  const panel = new URL('../' + manifest.controlUi.entry, entry)
+  const native = await import(new URL('./inspection.mjs', entry))
+  const browser = await import(new URL('./inspection.js', panel))
+  const { before, pending } = native.inspectionDemo()
+  const { contract, observation } = before
+  for (const check of [native, browser]) {
+    const demo = check.inspectionDemo()
+    assert.equal(demo.after.status, 'accepted')
+    assert.equal(demo.transfer.status, 'blocked')
+    assert.equal(demo.pending.status, 'blocked')
+    assert.equal(check.inspect(pending.contract, observation).interval, undefined)
+    assert.throws(() => check.inspect({ ...contract, tolerance: 0.1, rule: 'accept' }, observation), TypeError)
+    assert.equal(check.inspect(contract, demo.after.observation, { ...before, status: 'accepted' }).status, 'blocked')
+  }
+  for (const [value, expandedUncertainty] of [
+    [10.04, 0.03], [10.04, 0.01], [10.04, 0.010001], [9.95, 0],
+    [9.94, 0.01], [9.94, 0.009999], [10.06, 0], [10, 0.2]
+  ]) {
+    const compare = library => {
+      const { id, recordedAt, ...result } = library.inspect(contract, { ...observation, value, expandedUncertainty })
+      return result
+    }
+    assert.deepEqual(compare(browser), compare(native))
+  }
+})
+
+test('one synthetic session panel: no false pass, transferred verdict, stale mount or chat mutation', async t => {
+  const { entry, manifest, digest } = artifact(t)
+  const initial = digest()
+  const panel = (await import(new URL('../' + manifest.controlUi.entry, entry))).default
+  assert.equal(panel.id, manifest.id)
+  const css = readFileSync(new URL('../' + manifest.controlUi.styles[0], entry), 'utf8')
+  assert.match(css, /\.ib-proof :focus-visible/)
+  assert.match(css, /data:image\/svg/)
+  assert.match(css, /data:font\/otf/)
+  assert.ok(css.includes('data:image/webp;base64,' + readFileSync(new URL('proof.webp', import.meta.url)).toString('base64')))
+  const panels = []
+  const deactivate = panel.activate({ ui: { registerPanel(value) {
+    panels.push(value)
+    return () => panels.splice(panels.indexOf(value), 1)
+  } } })
+  assert.equal(panels.length, 1)
+  const [spec] = panels
+  assert.equal(spec.label, 'Proof')
+
+  // Minimal DOM, no host callbacks for storage, chat or tool invocation.
+  const doc = { createElement: tag => ({
+    tag, ownerDocument: doc, style: {}, children: [],
+    setAttribute(k, v) { this[k] = v },
+    append(child) {
+      this.children.push(child)
+      child.remove = () => { this.children = this.children.filter(node => node !== child) }
+    },
+    replaceChildren() { this.children = [] },
+    focus() { doc.active = this }
+  }) }
+  const nodes = item => [item, ...item.children.flatMap(nodes)]
+  const find = tag => nodes(container).filter(node => node.tag === tag)
+  const text = () => nodes(container).map(node => node.textContent).join(' ')
+  const container = doc.createElement('div')
+  const chat = doc.createElement('textarea')
+  chat.value = 'unsent'
+  container.append(chat)
+  const controller = new AbortController()
+  const context = (sessionKey, agentId = 'agent-A', presented = true) =>
+    ({ props: { sessionKey, agentId }, presented, signal: controller.signal })
+  const view = spec.mount(container, context('session-A'))
+  const [reading, spread] = find('input')
+  const [form] = find('form')
+  const [compare, reset] = find('button')
+  assert.equal(compare.type, 'submit')
+  view.focus()
+  assert.equal(doc.active, reading)
+  assert.match(text(), /Synthetic.*S1.*Revision 1.*Inconclusive.*10.01–10.07.*9.95–10.05.*inspection-1.*S2.*Revision 2.*Not run · Blocked/s)
+  assert.doesNotMatch(text(), /session-A|agent-A|accepted|passed/i)
+
+  function trial(value, uncertainty) {
+    reading.value = value
+    spread.value = uncertainty
+    form.oninput()
+    assert.doesNotMatch(text(), /Interval:|accepted|inconclusive|rejected/i)
+    let prevented = false
+    form.onsubmit({ preventDefault() { prevented = true } })
+    assert.ok(prevented)
+    assert.match(text(), /S2.*Not run · Blocked/s)
+    return text()
+  }
+  assert.match(trial('10.04', '.01'), /Accepted interval.*10.03–10.05.*trial-1/s)
+  assert.match(trial('10.04', '.010001'), /Inconclusive.*10.050001/s)
+  assert.match(trial('9.94', '.01'), /Inconclusive/)
+  assert.match(trial('9.94', '.009999'), /Rejected interval/)
+  assert.match(trial('', ''), /Not run · Blocked.*No observation.*S1/s)
+  assert.match(trial('10', ''), /Not run.*Supply both/)
+  for (const uncertain of ['0.0100000000000000001', '-1', '1e-4', '1'.repeat(1000), 'NaN', '1000001']) {
+    assert.match(trial('10.04', uncertain), /Not run · Invalid input/)
+    assert.doesNotMatch(text(), /Interval:|accepted|passed/i)
+  }
+  reset.onclick()
+  assert.equal(spread.value, '0.03')
+  assert.match(text(), /Inconclusive.*inspection-1/s)
+  trial('10.01', '0')
+  view.update(context('session-A'))
+  assert.equal(find('input')[0], reading)
+  assert.match(text(), /Accepted interval/)
+  view.update(context('session-B'))
+  assert.notEqual(find('input')[0], reading)
+  assert.doesNotMatch(text(), /Accepted|trial-/)
+  const current = find('input')[0]
+  view.update(context('session-B', 'agent-B'))
+  assert.notEqual(find('input')[0], current)
+  view.update(context('session-B', 'agent-B', false))
+  assert.equal(find('input').length, 0)
+  view.update(context(''))
+  assert.match(text(), /Select a session/)
+  assert.doesNotMatch(text(), /CR-002/)
+  view.update(context('session-C'))
+  controller.abort()
+  view.update(context('session-A'))
+  view.dispose()
+  spec.mount(container, context('session-A'))
+  assert.deepEqual(container.children, [chat])
+  assert.equal(chat.value, 'unsent')
+  deactivate()
+  assert.equal(panels.length, 0)
   assert.equal(digest(), initial)
 })
