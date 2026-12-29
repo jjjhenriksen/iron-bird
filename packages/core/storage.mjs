@@ -167,8 +167,8 @@ export function sqliteProjectEditor(file, revision, editToken) {
   const store = openStore(file, edit)
   return {
     readProject: store.readProject,
-    write(snapshot) {
-      store.write(snapshot, revision)
+    write(snapshot, pair) {
+      store.write(snapshot, revision, undefined, pair)
       return edit.nextToken
     },
     close: store.close
@@ -238,8 +238,11 @@ function openStore(file, edit) {
         checkHistory(k, projectId)
         if (edit && expected > 0) {
           if (headAt.get(k)?.rev !== expected) throw Error('Stale revision')
-          if (edit.editToken !== projectEditToken(db, k))
-            throw Error('Cannot match this edit to the original store and snapshot. Check the target and request a new edit decision. Never refresh a pending edit.')
+          if (edit.editToken !== projectEditToken(db, k)) {
+            const error = Error('Cannot match this edit to the original store and snapshot. Check the target and request a new edit decision. Never refresh a pending edit.')
+            error.code = 'PROJECT_EDIT_MISMATCH'
+            throw error
+          }
         }
         const result = expected === 0 ? create.run(k, revision, json) : update.run(revision, json, k, expected)
         if (result.changes === 1) {

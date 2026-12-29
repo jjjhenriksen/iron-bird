@@ -104,7 +104,7 @@ incompatible storage raises a host-directed error without exposing the path.
 The reader performs no schema creation, migration or saves. It does not
 authenticate history or infer whether an absent plan was ever assigned.
 
-## Guard an ID-based Project rename
+## Guard a Project rename or inspection
 
 With `sqliteProjectReader(file, ids, { forEdit: true })`, an in-scope record
 includes `editToken` from the same read transaction. This does not change
@@ -113,7 +113,9 @@ original decision, not in the manifest. It is a conflict check, not authority.
 
 For Project saves, use `sqliteProjectEditor(file, revision, editToken)`.
 Read the current record with `readProject(projectId, id)`, check its pins
-and owners, and call `write(nextManifest)` once. Always `close()` in a
+and owners, and call `write(nextManifest)` once. For an inspection use
+`write(nextManifest, pair)` with the original host-bound token; the head,
+event and pair commit together or not at all. Always `close()` in a
 `finally` block. A positive revision opens an existing file without schema
 initialization and holds `BEGIN IMMEDIATE` through read, token comparison
 and append. Revision zero creates without a token. A successful write
