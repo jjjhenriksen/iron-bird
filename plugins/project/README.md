@@ -52,7 +52,10 @@ supplies this list; it proves neither membership nor authority. Nothing is saved
 ## Inspect a saved revision
 
 In Project, choose a synthetic UTF-8 file (up to 1 MiB) produced by
-`JSON.stringify(store.readProject(projectId, id))`. An ordinary save without a
+`JSON.stringify(store.readProject(projectId, id))` or `JSON.stringify(result.details)`
+from an ID-based open or save. The panel accepts an optional `editToken`
+of exactly 64 lowercase hexadecimal characters, then discards it without
+displaying it or treating it as proof. An ordinary save without a
 responsibility plan shows the project, snapshot, and revision and explicitly
 reports “No responsibility plan in this file”. The file cannot establish whether
 a plan exists in storage. A supplied plan must match all three pins.
@@ -75,7 +78,7 @@ to see the latest copy. A positive version asks for an exact match.
 An ID-based open or save returns `details.editToken` alongside the manifest.
 To rename, send `action: save`, the new name, and the **original** IDs,
 positive revision and `editToken` from the decision, even after restart.
-Keep the token out of panel files. Projects with owner plans cannot be
+Keep the original token with the decision. Projects with owner plans cannot be
 renamed here. With no action the tool still just shows a preview.
 
 **Updating callers:** revision alone no longer suffices. No database

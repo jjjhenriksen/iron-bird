@@ -108,7 +108,7 @@ authenticate history or infer whether an absent plan was ever assigned.
 
 With `sqliteProjectReader(file, ids, { forEdit: true })`, an in-scope record
 includes `editToken` from the same read transaction. This does not change
-`store.readProject()` or the panel file format. Keep the token with the
+`store.readProject()`. The panel ignores a well-formed token. Keep it with the
 original decision, not in the manifest. It is a conflict check, not authority.
 
 For Project saves, use `sqliteProjectEditor(file, revision, editToken)`.

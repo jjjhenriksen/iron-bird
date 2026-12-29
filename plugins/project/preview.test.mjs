@@ -123,6 +123,16 @@ test('packaged panel inspects reopened responsibility pins, not mixed revisions'
   let record
   try { record = reopened.readProject('P', 'S') } finally { reopened.close() }
   assert.deepEqual(inspect(JSON.stringify(record)), { name: 'Bench', ...plan })
+  const token = 'ab09'.repeat(16)
+  const guarded = { ...record, editToken: token }
+  const projection = inspect(JSON.stringify(guarded))
+  assert.deepEqual(projection, { name: 'Bench', ...plan })
+  assert.ok(!fileStatus(projection).includes(token))
+  for (const editToken of [null, 7, [token], {}, '', token.slice(1), token + '0',
+    token.toUpperCase(), 'g'.repeat(64), token + '\n'])
+    assert.throws(() => inspect(JSON.stringify({ ...record, editToken })))
+  assert.throws(() => inspect(JSON.stringify({ ...guarded, extra: true })))
+  assert.throws(() => inspect(JSON.stringify({ ...guarded, responsibility: { ...plan, revision: 2 } })))
   const stripped = { ...record }
   delete stripped.responsibility
   assert.equal(fileStatus(inspect(JSON.stringify(stripped))),
@@ -233,12 +243,11 @@ test('save without a plan, exit, and inspect the same reopened revision in the p
   assert.deepEqual(readFileSync(unrelated), unrelatedBytes)
   assert.throws(() => run(create, ''), /private project database/)
   assert.equal(run(create).details.manifest.revision, 1)
-  const {schemaVersion, projectId, id, revision, name} = run(open).details.manifest
+  const {manifest: {schemaVersion, projectId, id, revision, name}, editToken} = run(open).details
   assert.deepEqual({schemaVersion, projectId, id, revision, name}, {schemaVersion: 1, projectId: 'A', id: 'S', revision: 1, name: 'Demo A'})
   const { controlUi } = JSON.parse(readFileSync(join(dir, 'openclaw.plugin.json')))
   const { inspect, fileStatus } = await import(pathToFileURL(join(dir, controlUi.entry)))
-  const { editToken, ...record } = run(open).details
-  const ordinary = inspect(JSON.stringify(record))
+  const ordinary = inspect(JSON.stringify(run(open).details))
   assert.equal(fileStatus(ordinary), 'File revision 1 · No responsibility plan in this file')
   assert.deepEqual(ordinary,
     { name, projectId, snapshotId: id, revision })
