@@ -13,7 +13,8 @@ function stage(source, target, files) {
 }
 stage('./', '.', ['package.json', 'openclaw.plugin.json', 'README.md'])
 stage('./', 'dist/plugins/field-investigation', ['index.mjs', 'baseline.mjs', 'effectiveness.mjs'])
+stage('../../integration/', 'dist/integration', ['cause-sheet.mjs'])
 stage('../../packages/core/', 'dist/packages/core', [
-  'index', 'design-fork', 'incident', 'installations', 'configuration-diff', 'quarantine',
+  'index', 'support', 'design-fork', 'incident', 'installations', 'configuration-diff', 'quarantine',
   'inspection-plan', 'verification-matrix', 'effectiveness'
 ].map(name => name + '.mjs'))

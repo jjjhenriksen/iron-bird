@@ -17,7 +17,8 @@ node integration/stage-plugins.mjs verify "$out" "$pin"
 Keep the commit and pin separately from the package set. Each existing
 builder runs in its own Node process. The new 0700 directory contains
 three standalone plugin directories and one inventory.json with sorted
-relative paths and SHA-256 values for all 21 files. No runtime IDs,
+relative paths and SHA-256 values for all 30 files, including the Proof and
+Review Board panels. No runtime IDs,
 timestamps or machine paths enter the inventory.
 
 ## Operator check before any authorized testing
