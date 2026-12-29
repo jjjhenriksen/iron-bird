@@ -66,13 +66,14 @@ const agentIdPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const digest = value => createHash('sha256').update(value).digest('hex')
 
 // Routing is host policy, never a tool argument. Config checks are not isolation evidence.
-function workerId(config) {
+function workerId(config,connected) {
   const id = 'iron-bird-reviewer'
   const worker = config?.agents?.entries?.[id]
   const sandbox = worker?.sandbox
   const denied = rules => Array.isArray(rules?.deny) && rules.deny.includes('*')
   check(worker?.default !== true && sandbox?.mode === 'all' && sandbox.scope === 'session' &&
-    sandbox.backend === 'openshell' && sandbox.workspaceAccess === 'none' &&
+    (sandbox.backend === 'openshell' || (connected === true && sandbox.backend === 'iron-bird-review')) &&
+    sandbox.workspaceAccess === 'none' &&
     denied(worker.tools) && denied(worker.tools.sandbox?.tools), 'restricted reviewer worker required')
   return id
 }
@@ -146,7 +147,7 @@ function registerLaunch(api, retain, journal, original, attempted = new Set()) {
         return { run: request => host.run({ ...request, extraSystemPrompt }),
           waitForRun: request => host.waitForRun(request) }
       })
-      const worker = policy.sharedReviewer ? workerId(api.config) : undefined
+      const worker = policy.sharedReviewer ? workerId(api.config,policy.connected) : undefined
       // Only a trusted host may opt into a single-observation snapshot.
       // The snapshot digest was checked above; reviewer prose never selects IDs.
       if (original !== undefined) {

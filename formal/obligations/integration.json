@@ -82,6 +82,13 @@
     "integration/paired-manifest.mjs",
     "integration/paired-manifest.test.mjs",
     "integration/finding-leases.mjs",
+    "integration/review-backend.mjs",
+    "integration/review-backend.test.mjs",
+    "integration/review-host.mjs",
+    "integration/review-host.test.mjs",
+    "integration/seat-store.mjs",
+    "integration/seat-store.py",
+    "integration/seat-store.test.mjs",
     "integration/peer-controls.md",
     "integration/peer-controls.mjs",
     "integration/peer-controls.test.mjs"
