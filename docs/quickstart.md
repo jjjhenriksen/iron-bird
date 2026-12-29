@@ -32,6 +32,11 @@ All three commands should exit zero.
 It compares the current synthetic CLI output byte for byte with the saved
 recording before display. Omit `--check` for paced playback.
 
+**Find a mode.** Use `--help` or `-h` alone with `node demo/challenge.mjs`,
+`node demo/run.mjs`, `node demo/playback.mjs` or `node demo/bridge.mjs`.
+Help does not start a review. Unsupported options stop with usage rather
+than silently running the default example.
+
 ## Read the decisions
 
 **CR-001 · Flight.** The injected request to remove the next-day label is
