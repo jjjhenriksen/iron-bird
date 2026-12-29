@@ -94,6 +94,8 @@
     "plugins/review-board/README.md",
     "plugins/review-board/board-briefs.mjs",
     "plugins/review-board/build.mjs",
+    "plugins/review-board/connected.mjs",
+    "plugins/review-board/connected.test.mjs",
     "plugins/review-board/index.mjs",
     "plugins/review-board/openclaw.plugin.json",
     "plugins/review-board/package.json",

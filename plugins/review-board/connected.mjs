@@ -1,0 +1,345 @@
+// Owner-only connected launch. One coordinator per invocation, not per plugin
+// startup. The public tool cannot supply credentials, hooks or receipts.
+import { createHash } from 'node:crypto'
+import { closeSync, lstatSync, mkdirSync, openSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
+import { openBlackBox } from '../../packages/black-box/index.mjs'
+import { qualifyFindings } from '../../integration/finding-leases.mjs'
+
+const hash = x => createHash('sha256').update(x).digest('hex')
+const text = x => typeof x === 'string' && x.trim().length > 0
+const requireIt = x => { if (!x) throw Error('Connected review unavailable') }
+const worker = 'iron-bird-reviewer'
+function owner(ctx) {
+  ctx.assertInvocationCurrent?.()
+  // A local owner invocation may have no linked WebChat profile. Require
+  // the trusted owner flag in both cases; never accept identity in arguments.
+  const actor = ctx.requesterProfile?.id ?? ctx.requesterSenderId ?? ('session-owner:'+ctx.sessionId)
+  requireIt(ctx.senderIsOwner === true && ctx.agentId !== worker &&
+    [actor, ctx.agentId, ctx.sessionId, ctx.sessionKey, ctx.workspaceDir].every(text))
+  return { actor:'owner:' + hash(actor),
+    workspace:hash(JSON.stringify([actor,ctx.agentId,ctx.sessionKey,ctx.sessionId,ctx.workspaceDir])) }
+}
+
+// One exclusive file per ride. Never open a pre-existing journal as a fresh
+// board, persist pre-seal text or reuse the launch-observer database.
+function newJournal(api, policy, id) {
+  const root = api.runtime.state.resolveStateDir()
+  requireIt(isAbsolute(root))
+  const dir = join(root, 'iron-bird-checkrides')
+  mkdirSync(dir, { recursive:true, mode:0o700 })
+  const st = lstatSync(dir)
+  requireIt(st.isDirectory() && st.uid === process.getuid() && !(st.mode & 0o077))
+  const key = hash(JSON.stringify([policy.projectId,policy.revision,policy.pin,id]))
+  const path = join(dir, key + '.sqlite')
+  closeSync(openSync(path, 'wx', 0o600))
+  return openBlackBox({path})
+}
+
+async function bounded(promise) {
+  let timer
+  try {
+    return await Promise.race([promise,new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('Execution unavailable')), 5000)
+    })])
+  } finally { clearTimeout(timer) }
+}
+
+export function registerConnected(api, coordinatorFactory, register) {
+  const policy = structuredClone(api.pluginConfig)
+  const attempted = new Set()
+  const reviews = new Map()
+  const pending = new Map()
+  // Host-only adapter, not a config object, tool argument or model response.
+  const provider = api.reviewHost
+  const supported = typeof provider?.provision === 'function' && typeof provider.dispose === 'function'
+  const templates = new Map()
+  const host = api.runtime?.subagent
+  // Collect tool declarations only. Register actual hooks once, then route
+  // callbacks on the fresh session key before run() can acknowledge it.
+  register({ config:api.config, pluginConfig:policy, runtime:api.runtime,
+    registerTool:tool => templates.set(tool.name,tool) })
+  const granted = api.config?.plugins?.entries?.['iron-bird-review-board']?.hooks?.allowConversationAccess === true
+  const plan = templates.get('iron_bird_review_plan')
+  const launch = templates.get('iron_bird_review_launch')
+  const missing = !supported ? 'reviewer-workspaces' : !granted ? 'hook-grant' :
+    !launch || !host?.getCurrentExecution || !api.runtime.agent?.session?.getSessionEntryAsync ||
+    !api.runtime.sandbox?.resolveWorkspaceAuthority ? 'execution-binding' : null
+  api.registerTool({...plan, async execute(...args) {
+    const result = await plan.execute(...args)
+    if (result.details.status === 'planned') {
+      result.details.connection = missing ? { status:'blocked', stage:missing } : { status:'available' }
+      if (missing) result.content[0].text += ' Connected review unavailable: '+missing+'.'
+    }
+    return result
+  }})
+  if (missing) {
+    if (launch) api.registerTool({...launch, async execute() {
+      return { isError:true, details:{ status:'blocked', archived:false, connection:{status:'blocked',stage:missing} },
+        content:[{type:'text',text:'Connected Checkride unavailable: '+missing+'. No reviewers started.'}] }
+    }}, { optional:true })
+    return
+  }
+  api.on('llm_input', (event, ctx) => pending.get(ctx.sessionKey)?.input(event,ctx))
+  api.on('subagent_ended', event => pending.get(event.targetSessionKey)?.ended(event))
+  api.on('before_tool_call', (_, ctx) => pending.get(ctx.sessionKey)?.reject())
+  const rideKey = id => hash(JSON.stringify([policy.projectId,policy.revision,policy.pin,id]))
+  function start(ctx, args) {
+    const auth = owner(ctx)
+    const key = rideKey(args.id)
+    requireIt(policy.sharedReviewer === true && policy.required.length === 2 && !reviews.has(key))
+    const expiresAt = Date.now()+300000
+    const calls = new Map()
+    const log = new Map()
+    const leases = new Map()
+    const model = api.config.agents.entries[worker]?.model
+    let journal, board, coordinator, ended, timer, invalid = false, closed = false, checking = false, provisioned = false
+    let stage = 'dispatch'
+    let failed
+    // Diagnostic codes are fixed labels, never exceptions, prompts or IDs.
+    const fault = code => { failed ??= code; invalid = true }
+    function cleanInputs() {
+      for (const seat of log.values()) pending.delete(seat.sessionKey)
+      leases.clear()
+      log.clear()
+    }
+    function dispose() {
+      if (closed) return
+      closed = true
+      clearTimeout(timer)
+      reviews.delete(key)
+      cleanInputs()
+      coordinator?.dispose()
+      journal?.close()
+      board = null
+    }
+    function current() {
+      requireIt(!closed && Date.now() < expiresAt && !invalid && owner(ctx).workspace === auth.workspace)
+    }
+    const runtime = { subagent:{
+      async run(request) {
+        current()
+        // The launcher has checked the bytes, roster and budget. Reserve
+        // the ride before the first real dispatch, including across reload.
+        if (!journal) journal = newJournal(api,policy,args.id)
+        const packet = JSON.parse(request.message.split('\n')[1])
+        const id = packet.reviewerId
+        const sessionKey = request.sessionKey
+        requireIt(!pending.has(sessionKey) && !log.has(id) && request.disableTools === true &&
+          sessionKey.startsWith('agent:'+worker+':subagent:') && policy.required.includes(id))
+        // A new UUID or the Codex hook's empty history alone is not evidence.
+        const prior = await bounded(api.runtime.agent.session.getSessionEntryAsync({
+          agentId:worker, sessionKey, readConsistency:'latest'
+        }))
+        requireIt(prior === undefined)
+        current()
+        const seat = { sessionKey, taskId:packet.taskId, ride:args.id, pin:packet.pin, pairs:[], started:Date.now(),
+          fresh:prior === undefined }
+        const task = { reviewerId:id, sessionId:seat.taskId, checkrideId:seat.ride,
+          projectId:policy.projectId, revision:policy.revision, scope:policy.scope }
+        provisioned = true
+        const lease = await bounded(provider.provision({ task, pin:policy.pin }))
+        current()
+        requireIt(lease?.agentId === worker && text(lease.workspaceId) &&
+          ![...log.values()].some(row => row.workspaceId === lease.workspaceId || row.lease === lease) &&
+          typeof lease.subagent?.run === 'function' && typeof lease.subagent.waitForRun === 'function' &&
+          ['stageFinding','readFinding','denialReceipt'].every(name => typeof lease[name] === 'function'))
+        seat.lease = lease
+        seat.workspaceId = lease.workspaceId
+        seat.runtimeContext = []
+        log.set(id, seat)
+        pending.set(sessionKey, {
+          ended(event) { ended(event) },
+          reject() { fault('reviewer-tool-call') },
+          input(event, context) {
+            try {
+              if (context.agentId !== worker || context.sessionKey !== sessionKey) return fault('reviewer-context')
+              // The embedded hook projects run.sandbox, not setup.sandbox.
+              // An absent/false bit is never positive evidence. Require an
+              // independent, exact run report from the admitted worker instead.
+              if (context.sandboxed !== true) seat.needsReport = true
+              if (!text(context.runId) || context.runId !== event.runId ||
+                !text(context.sessionId) || context.sessionId !== event.sessionId) return fault('reviewer-identity')
+              if (model?.primary !== event.provider+'/'+event.model) return fault('reviewer-route')
+              if (!Array.isArray(event.tools) || event.tools.length) return fault('reviewer-tools')
+              if (!Array.isArray(event.historyMessages) || event.historyMessages.length > 1 ||
+                event.imagesCount !== 0) return fault('reviewer-history')
+              // Embedded OpenClaw can project a current-turn runtime carrier
+              // into history even on a brand new session. Its label alone
+              // proves nothing: require independent host binding of its bytes.
+              for (const message of event.historyMessages) {
+                if (message?.role !== 'custom' || message.customType !== 'openclaw.runtime-context' ||
+                  message.display !== false || message.details?.source !== 'openclaw-runtime-context' ||
+                  message.details.runtimeContextCarrier !== true || !text(message.content))
+                  return fault('reviewer-history')
+                seat.runtimeContext.push(hash(JSON.stringify(message)))
+              }
+              if (typeof event.systemPrompt !== 'string' || !event.systemPrompt.includes(request.extraSystemPrompt))
+                return fault('specialist-brief')
+              if (event.prompt !== request.message) return fault('reviewer-prompt')
+              requireIt(!checking && seat.pairs.length < 16 && Array.isArray(model.fallbacks) &&
+                model.fallbacks.length === 0)
+              if (seat.pairs.length === 0) {
+                seat.runId = context.runId
+                seat.sessionId = context.sessionId
+                seat.toolFree = event.tools.length === 0
+              }
+              requireIt(context.sessionId === seat.sessionId && context.runId === seat.runId)
+              const { runId, sessionId, prompt, systemPrompt, tools } = event
+              const seen = { runId, sessionId, prompt, systemPrompt, tools:[...tools] }
+              if ('sessionKey' in event) seen.sessionKey = event.sessionKey
+              seat.pairs.push({event:seen,context:{runId:context.runId, sessionId:context.sessionId,sessionKey}})
+            } catch { fault('reviewer-callback') }
+          }
+        })
+        const ack = await lease.subagent.run(request)
+        requireIt(ack?.sessionKey === sessionKey && text(ack.runId) && !leases.has(ack.runId))
+        leases.set(ack.runId, lease)
+        return ack
+      },
+      waitForRun:request => leases.get(request.runId).subagent.waitForRun(request)
+    } }
+    // The launcher owns all sessions; observations are from the Gateway, never
+    // guessed from a hash, chat output or a reviewer-supplied principal.
+    async function revalidate() {
+      current()
+      const rows = [...log.values()]
+      requireIt(rows.length === 2)
+      await Promise.all(rows.map(async seat => {
+        const { sessionKey, sessionId, runId } = seat
+        for (const digest of seat.runtimeContext) {
+          const verified = await bounded(seat.lease.verifyRuntimeContext({ sessionKey,sessionId,runId,digest }))
+          if (verified !== true) fault('reviewer-history')
+          current()
+        }
+        const scope = api.runtime.sandbox.resolveWorkspaceAuthority({ config:api.config, agentId:worker, sessionKey })
+        if (!scope.sandboxed || scope.workspaceAccess !== 'none') fault('workspace-authority')
+        requireIt(scope.sandboxed === true && scope.workspaceAccess === 'none')
+        // This path makes no local workspace available to the reviewers.
+        // OpenShell is remote: local filesystem confinement cannot be asserted.
+        // No other confinement diagnostic is acceptable.
+        if (scope.confinementError) {
+          requireIt(scope.confinementError === 'target sandbox backend does not provide local workspace confinement.' &&
+            api.config.plugins.entries.openshell?.config?.mode === 'remote' &&
+            api.config.agents.entries[worker].sandbox.backend === 'openshell')
+        }
+        seat.readOnly = scope.workspaceAccess === 'none' && seat.toolFree
+        const entry = await bounded(api.runtime.agent.session.getSessionEntryAsync({
+          agentId:worker, sessionKey, readConsistency:'latest'
+        }))
+        if (entry?.sessionId !== sessionId) fault('session-replaced')
+        if (entry?.pluginOwnerId !== 'iron-bird-review-board') fault('plugin-owner')
+        requireIt(entry?.sessionId === sessionId && entry.archivedAt == null &&
+          entry.pluginOwnerId === 'iron-bird-review-board')
+        if (seat.needsReport) {
+          const report = entry.systemPromptReport
+          if (report?.source !== 'run' || report.sessionId !== sessionId || report.sessionKey !== sessionKey ||
+            !Number.isSafeInteger(report.generatedAt) || report.generatedAt < seat.started ||
+            report.generatedAt > Date.now()) fault('run-report')
+          else if (report.sandbox?.sandboxed !== true || report.sandbox.mode !== 'all') fault('run-sandbox')
+          else if (report.provider+'/'+report.model !== model.primary || !Array.isArray(report.tools?.entries) ||
+            report.tools.entries.length !== 0) fault('run-tools')
+          else if (!seat.pairs.every(pair => hash(pair.event.systemPrompt) === report.systemPrompt?.hash))
+            fault('run-prompt')
+          current()
+        }
+        const lifecycleRevision = entry.lifecycleRevision ?? null
+        const execution = await bounded(host.getCurrentExecution({sessionKey,sessionId,lifecycleRevision,taskRunId:runId}))
+        if (execution?.runId !== runId) fault('execution-owner')
+        requireIt(execution?.runId === runId && Number.isSafeInteger(execution.generation) && execution.generation >= 0)
+        if (seat.generation === undefined) {
+          seat.generation = execution.generation
+          seat.lifecycleRevision = lifecycleRevision
+        }
+        requireIt(seat.generation === execution.generation && seat.lifecycleRevision === lifecycleRevision)
+      }))
+      current()
+    }
+    const adapter = {
+      runtime, config:api.config, pluginConfig:policy,
+      registerTool:tool => calls.set(tool.name,tool),
+      on(name, callback) { if (name === 'subagent_ended') ended = callback }
+    }
+    coordinator = coordinatorFactory(adapter, { workspace:auth.workspace, expiresAt, attempted,
+      journal:{ importJSON(json) { requireIt(!closed && journal); return journal.importJSON(json) } } })
+    timer = setTimeout(dispose,300000).unref()
+    return {
+      async execute(callId, input) {
+        let kept = false
+        try {
+          const result = await calls.get(launch.name).execute(callId,input)
+          const d = result.details
+          try {
+            requireIt(d.status === 'dispatched' && d.replyCounts.collected === 2)
+            stage = 'reviewer-input'
+            checking = true
+            if (!granted) fault('hook-grant')
+            if (![...log.values()].every(s => s.pairs.length)) fault('missing-input')
+            current()
+            requireIt(granted && log.size === 2 && [...log.values()].every(s => s.pairs.length))
+            const observations = Object.fromEntries([...log].map(([id,seat]) => [id,seat.pairs]))
+            const { counts, receipts } = await coordinator.connect(result, observations, async batch => {
+              stage = 'execution-binding'
+              await revalidate()
+              stage = 'finding-access'
+              return qualifyFindings(batch,log,revalidate,bounded)
+            })
+            current()
+            stage = 'seal'
+            board = coordinator.seal(result,observations,receipts)
+            stage = 'journal'
+            const rows = board.reveal()
+            const findings = rows.map(row => ({ id:row.id, reviewer:row.actor, text:row.payload.text }))
+            reviews.set(key,{auth, board, expiresAt, dispose})
+            kept = true
+            api.logger?.info('Checkride revealed: 2 findings; reviewer leases 4 own reads, 2 denials')
+            d.connection = { status:'revealed', boundary:'private-findings',
+              sandboxEvidence:[...log.values()].some(s => s.needsReport) ? 'bound-run-report' : 'input-hook', localFilesystem:'not-attested', ...counts, findings }
+            d.isolationEvidence = 'host-receipts'
+            d.archived = true
+            result.content = [{type:'text',text:'Two findings sealed and revealed. Private finding access checked, not filesystem or Gateway history. No approval. Untrusted findings: '+JSON.stringify(findings)}]
+          } catch {
+            stage = failed ?? stage
+            api.logger?.warn('Checkride blocked: '+stage+'; inputs='+[...log.values()].map(s=>s.pairs.length).join(','))
+            d.connection = { status:'blocked', stage }
+            result.content = [{type:'text',text:d.replyCounts.collected+' of 2 replies collected. Checkride stopped at '+stage+'. No findings released. Reconcile before retrying.'}]
+          }
+          return result
+        } finally {
+          cleanInputs()
+          if (!kept) dispose()
+          if (provisioned) {
+            try { await bounded(provider.dispose(input.id)) }
+            catch {
+              api.logger?.warn('Checkride reviewer cleanup unconfirmed; reconcile before another launch.')
+              dispose()
+              throw Error('Checkride cleanup unconfirmed; do not retry')
+            }
+          }
+        }
+      }
+    }
+  }
+  api.registerTool(ctx => ({...launch,
+    description:'Launch two reviewers on the configured pin. Only reveal and journal both after verified private finding checks. Does not verify Gateway history or approve work.',
+    async execute(callId,args) {
+      const input = structuredClone(args)
+      return start(ctx,input).execute(callId,input)
+    }
+  }), { name:launch.name, optional:true })
+  const challengeName = 'iron_bird_review_challenge'
+  api.registerTool(ctx => {
+    let tool
+    register({ pluginConfig:policy, registerTool(t) { if (t.name === challengeName) tool = t },
+      reviewHost:{
+        authenticate:() => owner(ctx),
+        resolveChallenge({actor,workspace,checkrideId}) {
+          const entry = reviews.get(rideKey(checkrideId))
+          if (!entry || entry.auth.actor !== actor || entry.auth.workspace !== workspace) return null
+          if (Date.now() >= entry.expiresAt) { entry.dispose(); return null }
+          return entry.board
+        }
+      } })
+    return tool
+  }, {name:challengeName})
+}

@@ -10,6 +10,7 @@
     "additionalProperties": false,
     "required": ["allowPlanning", "projectId", "revision", "scope", "pin", "minimum", "required"],
     "properties": {
+      "connected": { "type": "boolean", "description": "Use session-bound private findings, all-or-nothing reveal and owner challenges for a restricted pair." },
       "sharedReviewer": { "type": "boolean" },
       "allowLaunch": { "type": "boolean" },
       "allowPlanning": { "type": "boolean" },

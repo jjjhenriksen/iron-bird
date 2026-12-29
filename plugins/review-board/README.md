@@ -169,3 +169,51 @@ planning or dispatch. The calibration roster uses `metrology` (an alias for
 `metrologist`) and `statistics` (a Review Board-specific brief). Do not use both
 names of the same discipline as separate reviewers. Unknown shared roles block
 the entire request. Role IDs in packets and receipts remain unchanged.
+
+## Connected private findings (opt in)
+
+**Requires a trusted reviewer-workspace provider.** Stock OpenClaw does not
+supply this adapter. Without it, connected mode reports reviewer-workspaces
+and stops before any dispatch. Do not enable it in place of ordinary launch
+until the provider is installed. No tool argument or config field can attest
+a reviewer. No general session-history proxy is used.
+
+For a two-role, shared, tool-free reviewer, set Review Board's protected
+config.connected to true. The coordinator must be a signed-in owner with
+a bound workspace and session. Grant the Review Board plugin conversation
+access **only after review**: OpenClaw's hook grant spans the Gateway.
+The plugin examines only pending reviewer session keys. It does not grant
+reviewers history, filesystem tools or additional privileges. Pin a reviewer
+model with no fallbacks. The default path is unchanged when disconnected.
+
+A launch reserves a new ID before dispatch. The coordinator checks each
+actual input callback, absence of prior conversation and tools, the exact brief, task,
+revision, terminal reply, session generation and sandbox authority. It
+uses the callback's private finding lease to check own, peer, own in both
+directions. Each own read must return the original marker and match the
+candidate. A missing observation never counts as denial. A blocked result
+shows the stage, not the findings. Reconcile starts before any retry.
+
+Supply api.reviewHost from trusted host code only. Its provision({task,pin})
+binds a private workspace and returns the original reviewer subagent runtime,
+agentId, workspaceId, stageFinding, readFinding and denialReceipt. Each
+operation must observe the actual lease. Revalidate both live identities,
+pins and pre-seal state on every access. Only the targeted reviewer session
+may perform a read. A current-turn runtime carrier requires independent
+verifyRuntimeContext validation against the host's own per-run digest. Never
+echo a submitted digest or issue a receipt from the coordinator. The provider
+must enforce deadlines, reconcile late starts and release all seats via
+dispose(checkrideId), including after an uncertain dispatch. See
+integration/finding-leases.mjs for exact bindings and connected.test.mjs for
+synthetic examples. They are not an implementation of host isolation.
+
+The boundary is the provider's private finding store. It does not demonstrate
+a model trying to read another transcript, complete provider input coverage,
+OS-level isolation, or peer refusal on any other route. After both seals,
+the original board reveals the findings together. They are untrusted data.
+Within five minutes of launch the same owner in the same workspace and
+session can use iron_bird_review_challenge on a returned finding ID.
+The private Black Box journal lives under iron-bird-checkrides in Gateway
+state. It persists revealed events and linked challenges, not authority.
+Expiry or restart ends the active board. This does not implement a
+correction, independent rerun, grade or approval.
