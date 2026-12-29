@@ -50,15 +50,73 @@ function replayText(history) {
   ].join('\n')
 }
 
+// Only call after validating the complete supplied history. Keep JSON escapes
+// and code points intact even when an ID, timestamp or message is shortened.
+function timelineQuote(value, limit = 40) {
+  if (typeof value !== 'string') return JSON.stringify(value)
+  let text = ''
+  for (const c of value) {
+    const token = /[\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/u.test(c)
+      ? '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')
+      : JSON.stringify(c).slice(1, -1)
+    if (text.length + token.length > limit) return '"' + text + '" (shortened)'
+    text += token
+  }
+  return '"' + text + '"'
+}
+
+function timelineText(history) {
+  const quote = timelineQuote
+  // Append positions disambiguate even links with identical shortened IDs.
+  const positions = new Map()
+  const omitted = { dissent: 0, decision: 0, disposition: 0 }
+  const rows = []
+  history.forEach(({ id, type }, index) => {
+    positions.set(id, index + 1)
+    if (index < 3 || index >= history.length - 3) rows.push(index)
+    else if (Object.hasOwn(omitted, type)) omitted[type]++
+  })
+  const link = id => '#' + positions.get(id) + ' ' + quote(id)
+  const lines = [
+    'Replayed ' + history.length + ' supplied events in memory; not archived. Append order for ' +
+      quote(history[0].projectId) + '. Untrusted, unverified data; no verdict or agreement inferred.',
+  ]
+  for (const index of rows) {
+    const hidden = history.length - rows.length
+    if (hidden && index === history.length - 3) {
+      lines.push('… ' + hidden + (hidden === 1 ? ' event' : ' events') + ' omitted (dissent: ' + omitted.dissent +
+        ', decisions: ' + omitted.decision + ', dispositions: ' + omitted.disposition + ').')
+    }
+    const { id, type, revision, actor, source, timestamp, payload } = history[index]
+    const fields = [
+      '#' + (index + 1) + ' ' + type + ' ' + quote(id), 'revision ' + quote(revision),
+      'actor ' + quote(actor), 'source ' + quote(source), 'time ' + quote(timestamp),
+    ]
+    if (type === 'finding') fields.push('injected ' + payload.injected)
+    if (type !== 'decision' && type !== 'finding') fields.push('finding ' + link(payload.findingId))
+    if (type === 'disposition') {
+      const { outcome, evidenceIds } = payload
+      const refs = evidenceIds.slice(0, 2).map(link)
+      if (evidenceIds.length > 2) refs.push((evidenceIds.length - 2) + ' more omitted')
+      fields.push('recorded outcome ' + quote(outcome), 'evidence ' + (refs.join(', ') || 'none cited'))
+    }
+    fields.push(quote(payload.text, 96))
+    lines.push(fields.join(' · '))
+  }
+  lines.push('Selected fields only. See details.events for the full supplied history.')
+  return lines.join('\n')
+}
+
 function replayTool(archive) {
   return {
     name: 'iron_bird_history_replay',
     label: 'Replay Iron Bird history',
-    description: 'Replay supplied v1 events for one project in append order. Set compareArchive to compare with an authorized saved archive instead. Or set savedLaunches true with only projectId to read recorded launches. Replay never writes.',
+    description: 'Replay supplied v1 events for one project in append order. For two or more events, set timeline true to preview linked findings and dissent. Instead, set compareArchive to compare with an authorized saved archive, or savedLaunches true with only projectId to read recorded launches. Replay never writes.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['projectId'],
       properties: {
         projectId: { type: 'string', minLength: 1 },
+        timeline: { type: 'boolean', description: 'Bounded text preview of supplied events only. Omit for archive operations.' },
         savedLaunches: { type: 'boolean' },
         compareArchive: { type: 'boolean' },
         events: { type: 'array', minItems: 1, items: event },
@@ -77,10 +135,15 @@ function replayTool(archive) {
       }
       if (typeof projectId !== 'string' || !projectId.trim() ||
         !Object.hasOwn(args, 'projectId') || !Object.hasOwn(args, 'events') ||
-        Reflect.ownKeys(args).some(key => !['projectId', 'events', 'compareArchive'].includes(key)) ||
+        Reflect.ownKeys(args).some(key => !['projectId', 'events', 'compareArchive', 'timeline'].includes(key)) ||
         (Object.hasOwn(args, 'compareArchive') && typeof compareArchive !== 'boolean')
         || !Array.isArray(events) || !events.length) {
         throw new TypeError('Expected projectId and a nonempty history for that project only')
+      }
+      const timeline = Object.hasOwn(args, 'timeline') ? args.timeline : false
+      if (typeof timeline !== 'boolean' || (timeline && events.length < 2) ||
+          (Object.hasOwn(args, 'timeline') && Object.hasOwn(args, 'compareArchive'))) {
+        throw new TypeError('Set timeline true only for multiple supplied events without archive options')
       }
       if (compareArchive) {
         const refusal = {
@@ -111,7 +174,7 @@ function replayTool(archive) {
         const history = box.replay(projectId)
         if (!isDeepStrictEqual(history, events)) throw new Error('Incomplete or changed history')
         return {
-          content: [{ type: 'text', text: replayText(history) }],
+          content: [{ type: 'text', text: timeline ? timelineText(history) : replayText(history) }],
           details: { projectId, events: history, archived: false },
         }
       } finally {
