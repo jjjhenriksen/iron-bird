@@ -140,6 +140,19 @@ test('packaged cause sheet preserves both independently pinned accounts without 
     change(input)
     await assert.rejects(worksheet.execute('test', input), TypeError, String(change))
   }
+  // Keep input errors distinct from server errors at the Gateway boundary.
+  const stale = structuredClone(request)
+  stale.pins.sources[1].revision = 4
+  stale.accounts[0].result = 'untrusted-marker'
+  await assert.rejects(worksheet.execute('test', stale), error => {
+    assert.ok(error instanceof TypeError)
+    assert.equal(error.name, 'ToolInputError')
+    assert.equal(error.status, 400)
+    assert.match(error.message, /blocked.*independent source pins/i)
+    assert.doesNotMatch(JSON.stringify(error) + error.message, /untrusted-marker|Left camera|Rotation came first/)
+    return true
+  })
+  assert.equal((await worksheet.execute('test', request)).details.status, 'disputed')
   const duplicate = structuredClone(request)
   duplicate.pins.sources[1].id = 'R'
   await assert.rejects(worksheet.execute('test', duplicate), /Duplicate source pin/)

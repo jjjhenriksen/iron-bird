@@ -26,7 +26,9 @@ All tools require synthetic: true. Use one integer clock for timed records.
   Duplicate or mismatched pins are rejected; revision `3` is not `"3"`.
   One account reports `sufficient` and one `contradicted` for the same test.
   These are supplied positions, not findings. The proposed observation is
-  not run; no root cause is established.
+  not run; no root cause is established. If the worksheet is blocked, compare
+  both accounts with the original test and independently retained source
+  revisions. Do not change the pins to make an account fit.
 
 Run `node --test plugins/field-investigation/package.test.mjs` from the checkout
 for worked inputs and a disposable SDK stub. Each call reconstructs local state.
