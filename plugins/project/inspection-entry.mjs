@@ -1,6 +1,6 @@
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry'
 import base from './index.mjs'
-import { sqliteStore } from './storage.mjs'
+import { sqliteProjectEditor } from './storage.mjs'
 import { bindInspection } from './inspection-binding.mjs'
 import { inspectionContract } from './inspection.mjs'
 
@@ -26,6 +26,7 @@ const exact = (row, keys) => row && typeof row === 'object' && !Array.isArray(ro
   Object.keys(row).length === keys.length && keys.every(key => Object.hasOwn(row, key))
 const label = x => typeof x === 'string' && x.length > 0 && x.trim() === x
 const stale = () => Error('This version is out of date. Check the latest version and request a new inspection decision.')
+const unbound = () => Error('Cannot match the original inspection store and snapshot. Ask the host to check the target and request a new inspection decision. Never refresh a pending inspection.')
 
 async function record(tool, id, input, config) {
   const { name, expectedRevision, criterionId, observation } = input
@@ -34,13 +35,16 @@ async function record(tool, id, input, config) {
       !exact(observation, observationSchema.required))
     throw TypeError('Check the inspection request fields.')
   const trusted = config?.inspectionBinding
-  if (!trusted) throw Error('Ask the host to configure a trusted inspection binding.')
+  if (!trusted) throw Error('Ask the host to configure a trusted inspection binding and request a new inspection decision.')
+  // Name lookup checks the current pins. It must never choose a replacement token.
+  const { editToken } = trusted
+  if (typeof editToken !== 'string' || !/^[0-9a-f]{64}$/.test(editToken)) throw unbound()
   const opened = await tool.execute(id, { action: 'open', name })
   const { projectId, snapshotId, revision } = opened.details
   if (expectedRevision !== revision) throw stale()
   if (trusted.projectId !== projectId || trusted.snapshotId !== snapshotId ||
       trusted.expectedRevision !== revision)
-    throw Error('No trusted inspection binding for the current project version.')
+    throw Error('No trusted inspection binding for the current project version. Request a new inspection decision.')
   const next = revision + 1
   if (!Number.isSafeInteger(next)) throw stale()
   // Resolve both records from configuration, not from the chat observation.
@@ -53,14 +57,16 @@ async function record(tool, id, input, config) {
   } catch {
     throw Error('Cannot bind the inspection to the trusted criterion and scope.')
   }
-  const store = sqliteStore(config.database)
+  const store = sqliteProjectEditor(config.database, revision, editToken)
   try {
     const current = store.readProject(projectId, snapshotId)
-    if (current?.manifest.revision !== revision || current.manifest.name !== name) throw stale()
+    if (current?.manifest.revision !== revision || current.manifest.name !== name ||
+        current.manifest.projectId !== projectId || current.manifest.id !== snapshotId) throw stale()
     if (current.responsibility) throw Error('This project has owners. Review their roles before a change.')
-    try { store.write({ ...current.manifest, revision: next }, revision, undefined, pair) }
+    try { store.write({ ...current.manifest, revision: next }, pair) }
     catch (error) {
       if (error.message === 'Stale revision') throw stale()
+      if (error.code === 'PROJECT_EDIT_MISMATCH') throw unbound()
       throw error
     }
   } finally { store.close() }
@@ -79,7 +85,7 @@ export default definePluginEntry({
     base.register({ pluginConfig: api.pluginConfig, registerTool(tool) {
       api.registerTool({
         ...tool,
-        description: tool.description + ' To record a bound inspection, use recordInspection with exact name, expectedRevision, criterionId and observation.',
+        description: tool.description + ' Use recordInspection with exact name, expectedRevision, criterionId and observation only. The host binds the original store; never supply or refresh an inspection token.',
         parameters: {
           ...tool.parameters,
           properties: { ...tool.parameters.properties, ...requestFields,

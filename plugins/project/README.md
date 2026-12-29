@@ -113,6 +113,22 @@ The header check runs in a separate Node process so closing the file
 cannot release this process's SQLite locks. Name lookup fails closed
 if the helper is unavailable, times out or Node permissions are enabled.
 
+## Record an inspection on the selected copy
+
+The host must set `inspectionBinding` for one selected project and snapshot.
+Alongside `projectId`, `snapshotId`, `expectedRevision`, `scope` and
+`criterion`, set `editToken` to the original ID-based open or save's
+`details.editToken`. Existing bindings without this field need a new
+inspection decision. No database migration is needed. Never copy a token
+from chat or refresh a pending binding from a later lookup.
+
+Use `recordInspection` with the exact current `name`, `expectedRevision`,
+`criterionId` (`CR-002`) and `observation` only. The caller cannot choose
+the token or verdict. The computed result and criterion commit with the new
+revision only if the original store and snapshot still match inside the
+write transaction. On mismatch, stop and ask the host to verify the target
+before a new decision. The token checks continuity, not authority.
+
 ## What did we find on Demo A?
 
 With the same host settings, ask in chat with the panel closed. Use
