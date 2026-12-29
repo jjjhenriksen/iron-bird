@@ -106,9 +106,31 @@ function describeSheet({ test, accounts, status, nextCheck }) {
   ].join('\n\n')
 }
 
-const worksheet = operation('iron_bird_field_cause_sheet', 'rival explanations',
+const comparison = operation('iron_bird_field_cause_sheet', 'rival explanations',
   'Compare opposing synthetic accounts. Supply independent test and source pins, not copied from accounts. Propose an observation without running it.',
   fields, compare, describeSheet)
+
+// Gateway maps the cross-package ToolInputError name to an input failure.
+// Keep native TypeError semantics for direct callers. Never forward raw data.
+class WorksheetInputError extends TypeError {
+  name = 'ToolInputError'
+  status = 400
+}
+
+const worksheet = {
+  ...comparison,
+  async execute(id, input) {
+    try {
+      return await comparison.execute(id, input)
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error
+      const detail = error.message === 'Duplicate source pin' ? 'Duplicate source pin. ' : ''
+      throw new WorksheetInputError('Worksheet blocked. ' + detail +
+        'Check the original synthetic test, two opposing accounts and independent source pins. ' +
+        'Do not copy pins from the accounts. No check was run or verdict issued.')
+    }
+  }
+}
 
 export default definePluginEntry({
   id: 'iron-bird-field-investigation', name: 'Iron Bird Field Investigation',
