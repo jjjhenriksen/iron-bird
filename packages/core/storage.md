@@ -103,3 +103,25 @@ manifest and its validated responsibility plan when present. Unavailable or
 incompatible storage raises a host-directed error without exposing the path.
 The reader performs no schema creation, migration or saves. It does not
 authenticate history or infer whether an absent plan was ever assigned.
+
+## Guard an ID-based Project rename
+
+With `sqliteProjectReader(file, ids, { forEdit: true })`, an in-scope record
+includes `editToken` from the same read transaction. This does not change
+`store.readProject()` or the panel file format. Keep the token with the
+original decision, not in the manifest. It is a conflict check, not authority.
+
+For Project saves, use `sqliteProjectEditor(file, revision, editToken)`.
+Read the current record with `readProject(projectId, id)`, check its pins
+and owners, and call `write(nextManifest)` once. Always `close()` in a
+`finally` block. A positive revision opens an existing file without schema
+initialization and holds `BEGIN IMMEDIATE` through read, token comparison
+and append. Revision zero creates without a token. A successful write
+returns the next token, computed before commit. Other adapters and ordinary
+`store.write()` do not enforce this Project-specific guard.
+
+The digest covers local device, inode, birth time, snapshot key, head and
+ordered snapshot events with their plans and pairs. Use a stable local
+filesystem and the same rollback-journal restrictions as the reader.
+This detects file changes between calls, not malicious storage or replacement
+during a call. A mismatch requires a new decision, never an automatic retry.

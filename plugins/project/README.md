@@ -72,10 +72,23 @@ Ask the agent to save Demo A. The agent picks stable project and snapshot
 IDs. It calls `iron_bird_preview_project` with `action: save`, the IDs,
 the name and version 0. Use `action: open` with both IDs and version 0
 to see the latest copy. A positive version asks for an exact match.
-To rename it, save with the version you just read. If it changed, open
-it again and check the new name first. Projects with owner plans cannot
-be renamed here. With no action the tool still just shows a preview.
-The panel does not read the database yet.
+An ID-based open or save returns `details.editToken` alongside the manifest.
+To rename, send `action: save`, the new name, and the **original** IDs,
+positive revision and `editToken` from the decision, even after restart.
+Keep the token out of panel files. Projects with owner plans cannot be
+renamed here. With no action the tool still just shows a preview.
+
+**Updating callers:** revision alone no longer suffices. No database
+migration is needed. If a token is missing or does not match, stop. Check
+the trusted file with the host, reopen by ID and get a new edit decision.
+Never attach fresh pins or a fresh token to an old request. A name lookup
+does not supply an edit token.
+
+The token checks continuity of the local file and this snapshot's head and
+history. It does not authenticate the user, grant permission or prove the
+records are genuine. An identical copy in a new file needs a new decision.
+Use stable local file identities and rollback-journal mode. The check covers
+changes between calls; do not replace the file during a call.
 
 For “Open Demo A” in a fresh conversation, the host must also set
 `projectIds` to a nonempty list of distinct allowed project IDs.

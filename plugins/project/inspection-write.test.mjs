@@ -67,7 +67,8 @@ function bench(t) {
     assert.equal(child.stdout, '', 'no tool acknowledgement was sent')
   }
   const save = { action: 'save', name: request.name, revision: 0, ...pins }
-  assert.equal(call(save).result.details.manifest.revision, 1)
+  const created = call(save).result.details
+  assert.equal(created.manifest.revision, 1)
   assert.deepEqual(call({ action: 'open', name: request.name }).result.details, { ...pins, revision: 1 })
   const state = () => {
     const db = new DatabaseSync(database, { readOnly: true })
@@ -79,7 +80,7 @@ function bench(t) {
   const files = () => readdirSync(root).filter(name => name.startsWith('synthetic.sqlite')).sort()
     .map(name => [name, readFileSync(join(root, name))])
   assert.deepEqual(Object.values(state()).map(rows => rows.length), [1, 1, 0, 0])
-  return { call, cut, save, state, files, database }
+  return { call, cut, save: { ...save, editToken: created.editToken }, state, files, database }
 }
 
 test('#1082 packaged recordInspection must atomically commit the computed pair', t => {

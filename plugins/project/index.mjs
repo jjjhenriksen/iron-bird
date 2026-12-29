@@ -94,7 +94,7 @@ function preview(input) {
 // Only the host picks the file. Never take a path from chat.
 import { execFileSync } from 'node:child_process'
 import { isAbsolute } from 'node:path'
-import { sqliteNameLookup, sqlitePairLookup, sqliteProjectReader, sqliteStore } from './storage.mjs'
+import { sqliteNameLookup, sqlitePairLookup, sqliteProjectReader, sqliteProjectEditor } from './storage.mjs'
 
 function byName(input, database, ids) {
   if (!exactFields(input, { action: true, name: true }) ||
@@ -186,25 +186,27 @@ function saved(input, database, ids) {
   if (action === 'inspection' || (read && Object.hasOwn(input, 'name'))) return byName(input, database, ids)
   const keys = ['action', 'projectId', 'snapshotId', 'revision']
   if (!read) keys.push('name')
+  if (!read && revision > 0) keys.push('editToken')
   if (!['open', 'save'].includes(action) || !label(projectId) || !label(snapshotId) ||
       !Number.isSafeInteger(revision) || revision < 0 ||
       (!read && !label(name)) || Object.keys(input).some(k => !keys.includes(k)))
     throw TypeError('Check the project, snapshot, name and version.')
   const stale = 'This version is out of date. Check the latest version and request a new edit decision. Never retry a pending change with new pins.'
   if (read) {
-    const details = sqliteProjectReader(database, [projectId])(projectId, snapshotId)
+    const details = sqliteProjectReader(database, [projectId], { forEdit: true })(projectId, snapshotId)
     if (!details) throw Error('No match. Check the project and snapshot.')
     const row = details.manifest
     if (revision !== 0 && row.revision !== revision) throw Error(stale)
     const text = 'Opened ' + JSON.stringify(row.name) +
       ' read-only. Project: ' + JSON.stringify(projectId) + '. Snapshot: ' + JSON.stringify(snapshotId) +
-      '. Version: ' + row.revision + '. No changes made.'
+      '. Version: ' + row.revision + '. No changes made. Edit token: ' + details.editToken
     return { content: [{ type: 'text', text }], details }
   }
-  const db = sqliteStore(database)
+  const db = sqliteProjectEditor(database, revision, input.editToken)
   try {
     const old = db.readProject(projectId, snapshotId)
-    if (!old && revision !== 0) throw Error('No match. Check the project and snapshot.')
+    if (revision > 0 && (old?.manifest.projectId !== projectId || old.manifest.id !== snapshotId))
+      throw Error('No match. Check the project and snapshot and request a new edit decision.')
     if (old && old.manifest.revision !== revision) throw Error(stale)
     const manifest = normalizeConfiguration('conversation', {
       ...(old?.manifest ?? { schemaVersion: 1, projectId, id: snapshotId }),
@@ -212,16 +214,17 @@ function saved(input, database, ids) {
     })
     const plan = old?.responsibility
     if (plan) throw Error('This project has owners. Review their roles before a change.')
-    try { db.write(manifest, revision) }
+    let editToken
+    try { editToken = db.write(manifest) }
     catch (e) {
       if (e.message === 'Stale revision') throw Error(stale)
       throw e
     }
-    const details = { manifest }
+    const details = { manifest, editToken }
     const row = manifest
     const text = 'Saved ' + JSON.stringify(row.name) +
       '. Project: ' + JSON.stringify(projectId) + '. Snapshot: ' + JSON.stringify(snapshotId) +
-      '. Version: ' + row.revision + '.'
+      '. Version: ' + row.revision + '. Edit token: ' + editToken
     return { content: [{ type: 'text', text }], details }
   } finally { db.close() }
 }
@@ -229,11 +232,15 @@ function saved(input, database, ids) {
 const tool = {
   name: 'iron_bird_preview_project',
   label: 'Open, save or preview a project',
-  description: 'Preview by default. To save a new project, use action save, a name, stable project and snapshot IDs and revision 0. To rename, use its current revision. To report the saved inspection at the current version, use action inspection and the exact name alone. Never infer approval. To reopen by exact current name, use action open with name alone. Never use lookup to retarget a pending change. Otherwise use action open and the saved IDs with revision 0 for latest or a saved version to check it. Never guess a change.',
+  description: 'Preview by default. To create, use save with a name, stable project and snapshot IDs and revision 0. To rename, send the original IDs, revision and editToken from the ID-based open or save that informed the decision. Never refresh pins or token for a pending edit; ask for a new decision. Use open with IDs and revision 0 for latest or an exact revision to check it. For lookup or saved inspection, use open or inspection with the exact current name alone. Never infer approval.',
   parameters: {
-    type: 'object', properties: { ...properties, action: { type: 'string', enum: ['open', 'save', 'inspection'] }, name: text, revision: { anyOf: [text, { type: 'integer', minimum: 0 }] } },
+    type: 'object', properties: { ...properties, action: { type: 'string', enum: ['open', 'save', 'inspection'] },
+      name: text, revision: { anyOf: [text, { type: 'integer', minimum: 0 }] },
+      editToken: { type: 'string', pattern: '^[0-9a-f]{64}$', description: 'Original edit guard, not authority.' } },
     anyOf: [
-      { required: ['projectId', 'snapshotId', 'revision'], properties: { action: { enum: ['open', 'save'] } } },
+      { required: ['projectId', 'snapshotId', 'revision'], properties: { action: { enum: ['open', 'save'] } },
+        if: { required: ['action'], properties: { action: { const: 'save' }, revision: { type: 'integer', minimum: 1 } } },
+        then: { required: ['editToken'] }, else: { not: { required: ['editToken'] } } },
       { required: ['action', 'name'], properties: { action: { enum: ['open', 'inspection'] } }, maxProperties: 2 }
     ],
     additionalProperties: false
