@@ -1,3 +1,4 @@
+import { registerConnected } from './connected.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { createHash, randomUUID } from 'node:crypto'
 import { reviewerLauncher, reviewerCandidate, checkSpecialistInputs } from './integration/reviewer.mjs'
@@ -25,7 +26,8 @@ function exact(value, schema) {
 }
 
 function plan(policy, input) {
-  const { allowLaunch, sharedReviewer, ...planning } = policy
+  const { allowLaunch, sharedReviewer, connected, ...planning } = policy
+  check(connected === undefined || typeof connected === 'boolean', 'invalid connection mode')
   check(sharedReviewer === undefined || typeof sharedReviewer === 'boolean', 'invalid reviewer mode')
   check(allowLaunch === undefined || typeof allowLaunch === 'boolean', 'invalid launch policy')
   exact(planning, config)
@@ -75,7 +77,7 @@ function workerId(config) {
   return id
 }
 
-function registerLaunch(api, retain, journal, original) {
+function registerLaunch(api, retain, journal, original, attempted = new Set()) {
   const host = api.runtime?.subagent
   if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
   // Only observe active seats. Never infer a missing session from a launch alone.
@@ -116,7 +118,6 @@ function registerLaunch(api, retain, journal, original) {
     }
     return seat.confirmed
   }
-  const attempted = new Set()
   api.registerTool({
     name: 'iron_bird_review_launch', label: 'Launch Checkride reviewers',
     description: 'Dispatch the configured reviewers against the pinned snapshot. Collects bound reply candidates when supported; never seals findings.',
@@ -330,7 +331,7 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
   const timer = setTimeout(dispose, 300_000).unref()
   register(api, (result, handles, replies, board, dispatchedAt, pin) => {
     if (valid()) batches.set(result, { handles, replies, board, dispatchedAt, pin, binding:structuredClone(result.details) })
-  }, journal, original)
+  }, journal, original, lifecycle?.attempted)
   function verify(result, observations, project) {
     try {
       if (!valid()) throw Error()
@@ -352,6 +353,15 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
     dispose() {
       clearTimeout(timer)
       dispose()
+    },
+    // Only the original in-process launch may populate its private stores.
+    // No public result fields, reviewer text or supplied handles select seats.
+    async connect(result, observations, qualify) {
+      const sessions = new Set()
+      verify(result, observations, pairs => pairedInputs(pairs, sessions))
+      const { board, replies } = batches.get(result)
+      check(replies.size === 2 && board.sessions.length === 2, 'incomplete pair')
+      return qualify(board.sessions.map(task => ({ task, reply:replies.get(task.reviewerId) })))
     },
     verify(result, observations) {
       return verify(result, observations, events => events)
@@ -399,10 +409,15 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
 
 export default definePluginEntry({
   id: manifest.id, name: manifest.name, description: 'Plan or launch a Checkride, or challenge an active review.',
-  register(api) { register(api) }
+  register(api) {
+    if (api.pluginConfig?.connected === true) {
+      return registerConnected(api, registerSpecialistCoordinator, register)
+    }
+    register(api)
+  }
 })
 
-function register(api, retain, journal, original) {
+function register(api, retain, journal, original, attempted) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
       description: 'Check an agent roster against protected policy and return assignments only.',
@@ -420,7 +435,7 @@ function register(api, retain, journal, original) {
         return { content: [{ type: 'text', text }], details }
       }
     })
-    registerLaunch(api, retain, journal, original)
+    registerLaunch(api, retain, journal, original, attempted)
     if (typeof api.reviewHost?.authenticate !== 'function' ||
         typeof api.reviewHost.resolveChallenge !== 'function') return
     api.registerTool({

@@ -7,7 +7,7 @@ const target = process.argv[2]
 if (!target) throw new Error('Supply a new staging directory')
 mkdirSync(target)
 mkdirSync(join(target, 'checkride'))
-for (const file of ['index.mjs', 'package.json', 'openclaw.plugin.json', 'README.md']) {
+for (const file of ['package.json', 'openclaw.plugin.json', 'README.md']) {
   copyFileSync(join(import.meta.dirname, file), join(target, file))
 }
 for (const file of ['index.mjs', 'policy.mjs']) {
@@ -15,6 +15,50 @@ for (const file of ['index.mjs', 'policy.mjs']) {
 }
 
 mkdirSync(join(target, 'integration'))
+// Keep the standalone runtime inventory stable. Statically link the small
+// connection and journal modules into the entry; never evaluate runtime input.
+const load = path => readFileSync(join(import.meta.dirname, path), 'utf8')
+function internal(path, imports) {
+  let source = load(path)
+  for (const line of imports) {
+    if (!source.split('\n').includes(line)) throw Error('Review import in ' + path)
+    source = source.replace(line + '\n', '')
+  }
+  if (/^(import |export \{)/m.test(source)) throw Error('Unexpected dependency in ' + path)
+  return source.replace(/^export (?=(async )?function )/gm, '')
+}
+const entry = load('index.mjs').replace("import { registerConnected } from './connected.mjs'", [
+  "import { DatabaseSync } from 'node:sqlite'",
+  "import { closeSync, lstatSync, mkdirSync, openSync } from 'node:fs'",
+  "import { isAbsolute, join } from 'node:path'",
+  "import { checkPeerControls } from './integration/peer-controls.mjs'"
+].join('\n'))
+const providers = internal('../../packages/black-box/providers.mjs', [
+  "import { DatabaseSync } from 'node:sqlite'"
+])
+const box = internal('../../packages/black-box/index.mjs', [
+  "import { isDeepStrictEqual } from 'node:util'",
+  "import { sqliteProvider } from './providers.mjs'",
+  "export { memoryProvider, sqliteProvider } from './providers.mjs'",
+  "export { eligibleForPromotion } from './promotion.mjs'"
+])
+const leases = internal('../../integration/finding-leases.mjs', [
+  "import { createHash, randomUUID } from 'node:crypto'",
+  "import { checkPeerControls } from './peer-controls.mjs'"
+])
+const connected = internal('connected.mjs', [
+  "import { createHash } from 'node:crypto'",
+  "import { closeSync, lstatSync, mkdirSync, openSync } from 'node:fs'",
+  "import { isAbsolute, join } from 'node:path'",
+  "import { openBlackBox } from '../../packages/black-box/index.mjs'",
+  "import { qualifyFindings } from '../../integration/finding-leases.mjs'"
+])
+writeFileSync(join(target, 'index.mjs'), [
+  entry, 'const registerConnected = (() => {',
+  'const openBlackBox = (() => {', providers, box, 'return openBlackBox })()',
+  'const { qualifyFindings } = (() => {', leases,
+  'return { qualifyFindings } })()', connected, 'return registerConnected })()'
+].join('\n'))
 for (const file of ['reviewer.mjs', 'peer-controls.mjs']) {
   copyFileSync(join(import.meta.dirname, '../../integration', file), join(target, 'integration', file))
 }

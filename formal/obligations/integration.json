@@ -81,6 +81,7 @@
   "Require all assigned seals before disclosure and preserve dissent": [
     "integration/paired-manifest.mjs",
     "integration/paired-manifest.test.mjs",
+    "integration/finding-leases.mjs",
     "integration/peer-controls.md",
     "integration/peer-controls.mjs",
     "integration/peer-controls.test.mjs"
