@@ -22,10 +22,10 @@ const suite = [
     'dist/packages/black-box/paired.mjs'],
   ['evidence-exchange', 'index.mjs', 'OFL.txt', 'dist/control-ui/panel.css',
     'dist/control-ui/panel.js', 'dist/control-ui/validate.js'],
-  ['field-investigation', 'dist/plugins/field-investigation/index.mjs',
+  ['field-investigation', 'dist/integration/cause-sheet.mjs', 'dist/plugins/field-investigation/index.mjs',
     'dist/plugins/field-investigation/baseline.mjs', 'dist/plugins/field-investigation/effectiveness.mjs',
     ...['configuration-diff', 'design-fork', 'effectiveness', 'incident', 'index',
-      'inspection-plan', 'installations', 'quarantine', 'verification-matrix']
+      'inspection-plan', 'installations', 'quarantine', 'support', 'verification-matrix']
       .map(name => 'dist/packages/core/' + name + '.mjs')],
   ['formal-workbench', 'dist/index.mjs', 'dist/Guard.lean', 'dist/checker.mjs', 'dist/lean.mjs', 'dist/smt.mjs'],
   ['project', 'dist/inspection-entry.mjs', 'dist/index.mjs', 'dist/inspection-binding.mjs',
