@@ -7,7 +7,9 @@ import { isDeepStrictEqual } from 'node:util'
 // Explicit runtime boundaries: a builder change needs a packaging review.
 const plugins = [
   ['black-box', 'index.mjs', 'history/index.mjs', 'history/providers.mjs', 'history/promotion.mjs', 'history/archive-compare.mjs'],
-  ['proof', 'dist/index.mjs', 'dist/inspection.mjs', 'dist/records.mjs'],
+  ['proof', 'dist/index.mjs', 'dist/inspection.mjs', 'dist/records.mjs', 'OFL.txt',
+    'dist/control-ui/panel.css', 'dist/control-ui/panel.js', 'dist/control-ui/inspection.js',
+    'dist/control-ui/records.js'],
   ['review-board', 'index.mjs', 'OFL.txt', 'dist/control-ui/panel.css', 'dist/control-ui/panel.js',
     'checkride/index.mjs', 'checkride/policy.mjs', 'integration/reviewer.mjs', 'integration/peer-controls.mjs']
 ]
