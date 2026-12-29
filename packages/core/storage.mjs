@@ -452,8 +452,8 @@ export async function postgresStore(pool) {
     async events(projectId) {
       ready()
       if (typeof projectId !== 'string' || !projectId.trim()) throw TypeError('Expected project ID')
-      const { rows } = await pool.query(`SELECT seq::text, body FROM ib_core_project_events
-        WHERE project = $1 ORDER BY seq`, [JSON.stringify(projectId)])
+      const { rows } = await pool.query(`SELECT e.seq::text, e.body FROM ib_core_project_events AS e
+        WHERE e.project = $1 ORDER BY e.seq`, [JSON.stringify(projectId)])
       return rows.map(row => {
         const sequence = Number(row.seq)
         if (!Number.isSafeInteger(sequence) || sequence < 1) throw Error('Invalid project event sequence')

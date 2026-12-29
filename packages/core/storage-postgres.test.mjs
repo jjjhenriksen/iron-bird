@@ -66,6 +66,16 @@ test('PostgreSQL commits exactly one head and ordered event per accepted revisio
     assert.deepEqual(after.slice(0, -1), before)
     assert.ok(after.at(-1).sequence > before.at(-1).sequence)
     assert.deepEqual(after.at(-1).manifest, next)
+    // Cross the single-digit boundary. A text sort would put 10 before 2.
+    const expected = after.map(row => row.manifest)
+    for (let revision = 4; revision <= 12; revision++) {
+      const manifest = { ...next, revision }
+      await reopened.write(manifest, revision - 1)
+      expected.push(manifest)
+    }
+    const history = await reopened.events(first.projectId)
+    assert.deepEqual(history.map(row => row.manifest), expected)
+    assert.ok(history.every((row, i) => i === 0 || row.sequence > history[i - 1].sequence))
     reopened.close()
   } finally {
     try {
