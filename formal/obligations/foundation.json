@@ -68,6 +68,8 @@
     "packages/core/quarantine.md",
     "packages/core/quarantine.mjs",
     "packages/core/quarantine.test.mjs",
+    "packages/core/storage-postgres.test.mjs",
+
     "packages/core/storage.md",
     "packages/core/storage.mjs",
     "packages/core/storage.test.mjs",

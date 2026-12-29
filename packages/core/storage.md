@@ -127,3 +127,32 @@ ordered snapshot events with their plans and pairs. Use a stable local
 filesystem and the same rollback-journal restrictions as the reader.
 This detects file changes between calls, not malicious storage or replacement
 during a call. A mismatch requires a new decision, never an automatic retry.
+
+## Opt in to PostgreSQL for Core heads and events
+
+Pass a caller-owned [node-postgres](https://node-postgres.com/) `Pool` to
+`await postgresStore(pool)` from `storage.mjs`. The host provides the driver,
+connection settings and access controls. Use a dedicated PostgreSQL database
+or a consistent, trusted schema search path on every connection. Opening a
+store initializes the two Core tables and their index; the role needs the
+corresponding schema permissions. The adapter does not own or end the pool.
+
+Await `store.read(projectId, id)`, `store.write(manifest, expected)` and
+`store.events(projectId)`; their manifest, revision and event results match
+SQLite's manifest-only API. `store.close()` stops new operations on that handle;
+the host drains existing work and shuts down its pool. A stale write appends
+nothing. A failed event insert rolls back the head change. Event sequence
+values may have gaps, including after rolled-back inserts.
+
+Writes serialize across the Core tables so history cannot get ahead of a
+committed head or appear out of order, and saves refuse inconsistent history.
+The adapter scans history before writes, as SQLite does; this is intended for
+bounded projects, not a throughput claim. No SQLite migration, plugin routing,
+responsibility plans, Proof pairs or other database engines are included.
+
+To run the opt-in test, make `pg` available to Node and set
+`IRON_BIRD_TEST_POSTGRES_URL` to a disposable test database (the test creates
+and drops its own schema). If the driver is installed separately, set
+`IRON_BIRD_TEST_PG_MODULE` to the absolute path of its CommonJS entry point.
+Run `node --test packages/core/storage-postgres.test.mjs`. Without the URL the
+test is skipped and the default checks need neither a driver nor a server.
