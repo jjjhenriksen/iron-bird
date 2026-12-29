@@ -169,6 +169,17 @@ export function replay(data = scenario()) {
 }
 
 if (import.meta.main) {
+  const usage = 'Usage: node demo/bridge.mjs'
+  if (process.argv.length === 3 && ['--help', '-h'].includes(process.argv[2])) {
+    console.log(usage)
+    console.log('Replay the synthetic CR-003 stick bridge review. Compare the two glues and check which results still apply.')
+    console.log('No physical test or authorization. Run without arguments to begin.')
+    process.exit(0)
+  }
+  if (process.argv.length !== 2) {
+    console.error(usage)
+    process.exit(1)
+  }
   const { board, risk, plan, result, limits, replacement } = replay()
   const { trade, finding, dissent, disposition, direction } = board
   const { decision, chosen, rejected } = trade

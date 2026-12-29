@@ -193,18 +193,31 @@ async function measurement(lines) {
   console.log('Restored the citation, not a new measurement. Compare the three histories.')
 }
 
-const lines = process.argv[2] === '--reopen' ? null : createInterface({ input: process.stdin, output: process.stdout, crlfDelay: Infinity })
-try {
-  if (process.argv[2] === '--measurement' && process.argv.length === 3) await measurement(lines)
-  else if (process.argv[2] === '--record' && process.argv.length === 4 && process.argv[3])
-    await challenge(lines, process.argv[3])
-  else if (process.argv[2] === '--reopen' && process.argv.length === 5)
-    reopenFlight(process.argv[3], process.argv[4])
-  else if (process.argv.length === 2) await challenge(lines)
-  else throw Error('Usage: node demo/challenge.mjs [--measurement | --record NEW_FILE | --reopen FILE SHA256]')
-} catch (error) {
+const args = process.argv.slice(2)
+const [mode, file, pin] = args
+const usage = 'Usage: node demo/challenge.mjs [--measurement | --record NEW_FILE | --reopen FILE SHA256]'
+const pathArgument = file && !file.startsWith('-')
+if (args.length === 1 && ['--help', '-h'].includes(mode)) {
+  console.log(usage)
+  console.log('Synthetic review only. Run without arguments for the flight challenge. Type stop to leave a prompt.')
+  console.log('  --measurement         Dispute a bore measurement and replay its evidence.')
+  console.log('  --record NEW_FILE     Save the flight history after a challenge. Keep the printed SHA256 separately.')
+  console.log('  --reopen FILE SHA256  Check the saved history against that pin without starting a new review.')
+  console.log('For filenames starting with a dash, use a path such as ./-history.json.')
+} else if (mode === '--reopen' && args.length === 3 && pathArgument && pin && !pin.startsWith('-')) {
+  try { reopenFlight(file, pin) }
+  catch (error) { blocked(error) }
+} else if (!args.length || (mode === '--measurement' && args.length === 1) ||
+    (mode === '--record' && args.length === 2 && pathArgument)) {
+  const lines = createInterface({ input: process.stdin, output: process.stdout, crlfDelay: Infinity })
+  try {
+    if (mode === '--measurement') await measurement(lines)
+    else await challenge(lines, file)
+  } catch (error) { blocked(error) }
+  finally { lines.close() }
+} else blocked(Error(usage))
+
+function blocked(error) {
   console.error('Challenge blocked:', error.message)
   process.exitCode = 1
-} finally {
-  lines?.close()
 }
