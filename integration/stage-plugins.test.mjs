@@ -98,7 +98,11 @@ test('full suite is reproducible, matches the registry, and cannot substitute fo
   const inventory = root => JSON.parse(readFileSync(join(root, 'inventory.json')))
   const { profile, sha256 } = inventory(root)
   assert.equal(profile, 'full-suite')
-  assert.equal(Object.keys(sha256).length, 129)
+  assert.equal(Object.keys(sha256).length, 131)
+  for (const path of ['integration/cause-sheet.mjs', 'packages/core/support.mjs']) {
+    assert.equal(sha256['field-investigation/dist/' + path],
+      hash(readFileSync(new URL('../' + path, import.meta.url))))
+  }
   assert.equal(sha256['black-box/history/archive-compare.mjs'],
     hash(readFileSync(new URL('../packages/black-box/archive-compare.mjs', import.meta.url))))
   const registry = JSON.parse(readFileSync(new URL('../plugins/registry.json', import.meta.url)))
