@@ -52,6 +52,41 @@ function checkPair(pair, projectId, revision) {
   return pair
 }
 
+function nextManifest(snapshot, expected) {
+  const json = encodeManifest(snapshot)
+  const { projectId, id, revision } = decodeManifest(json)
+  if (!Number.isSafeInteger(expected) || expected < 0 ||
+      !Number.isSafeInteger(revision) || revision !== expected + 1)
+    throw TypeError('Expected next numeric revision')
+  return { json, projectId, id, revision }
+}
+
+function checkHistory(k, projectId, head, rows) {
+  const project = JSON.stringify(projectId)
+  const [, snapshotId] = JSON.parse(k)
+  const invalid = () => { throw Error('Project history is inconsistent. Restore a verified backup before saving.') }
+  let revision = 0
+  let latest
+  // Sequence numbers span every snapshot. Only this key's revisions must be contiguous.
+  for (const row of rows) {
+    let manifest
+    try {
+      const event = JSON.parse(row.body)
+      if (row.project !== project && event.projectId !== projectId) continue
+      if (event.id !== snapshotId) continue
+      manifest = decodeManifest(row.body)
+    } catch {
+      if (row.project === project) invalid()
+      continue
+    }
+    if (row.project !== project || key(manifest.projectId, manifest.id) !== k ||
+        manifest.revision !== revision + 1) invalid()
+    revision++
+    latest = row.body
+  }
+  if (head ? !revision || revision !== head.rev || latest !== head.body : revision !== 0) invalid()
+}
+
 function adapter(get, commit, dispose, events, current, findPair) {
   let closed = false
   function ready() {
@@ -88,11 +123,7 @@ function adapter(get, commit, dispose, events, current, findPair) {
     },
     write(snapshot, expected, responsibility, pair) {
       ready()
-      const json = encodeManifest(snapshot)
-      const { projectId, id, revision } = decodeManifest(json)
-      if (!Number.isSafeInteger(expected) || expected < 0 ||
-          !Number.isSafeInteger(revision) || revision !== expected + 1)
-        throw TypeError('Expected next numeric revision')
+      const { json, projectId, id, revision } = nextManifest(snapshot, expected)
       let plan
       if (responsibility !== undefined) {
         if (!events) throw TypeError('Responsibility requires SQLite')
@@ -154,36 +185,10 @@ export function sqliteStore(file) {
     const update = db.prepare('UPDATE ib_heads SET rev = ?, body = ? WHERE k = ? AND rev = ?')
     const headAt = db.prepare('SELECT rev, body FROM ib_heads WHERE k = ?')
     const ordered = db.prepare('SELECT project, body FROM ib_project_events ORDER BY seq')
-    function checkHistory(k, projectId) {
-      const head = headAt.get(k)
-      const project = JSON.stringify(projectId)
-      const [, snapshotId] = JSON.parse(k)
-      const invalid = () => { throw Error('Project history is inconsistent. Restore a verified backup before saving.') }
-      let revision = 0
-      let latest
-      // Sequence numbers span every snapshot. Only this key's revisions must be contiguous.
-      for (const row of ordered.iterate()) {
-        let manifest
-        try {
-          const event = JSON.parse(row.body)
-          if (row.project !== project && event.projectId !== projectId) continue
-          if (event.id !== snapshotId) continue
-          manifest = decodeManifest(row.body)
-        } catch {
-          if (row.project === project) invalid()
-          continue
-        }
-        if (row.project !== project || key(manifest.projectId, manifest.id) !== k ||
-            manifest.revision !== revision + 1) invalid()
-        revision++
-        latest = row.body
-      }
-      if (head ? !revision || revision !== head.rev || latest !== head.body : revision !== 0) invalid()
-    }
     function commit(k, expected, revision, json, projectId, plan, payload) {
       db.exec('BEGIN IMMEDIATE')
       try {
-        checkHistory(k, projectId)
+        checkHistory(k, projectId, headAt.get(k), ordered.iterate())
         const result = expected === 0 ? create.run(k, revision, json) : update.run(revision, json, k, expected)
         if (result.changes === 1) {
           const event = append.run(JSON.stringify(projectId), json)
@@ -338,4 +343,85 @@ function checkObservation({ status, contract, observation: reading }) {
       ![reading.id, reading.source, reading.author, reading.recordedAt].every(text) ||
       !Number.isFinite(reading.value) || !Number.isFinite(reading.expandedUncertainty) ||
       reading.expandedUncertainty < 0) throw TypeError('Invalid stored observation')
+}
+
+// A caller-owned node-postgres Pool supplies a dedicated connection per transaction.
+async function postgresTransaction(pool, run) {
+  const client = await pool.connect()
+  let discard
+  try {
+    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED')
+    const value = await run(client)
+    await client.query('COMMIT')
+    return value
+  } catch (error) {
+    try { await client.query('ROLLBACK') } catch (rollbackError) { discard = rollbackError }
+    throw error
+  } finally {
+    client.release(discard)
+  }
+}
+
+export async function postgresStore(pool) {
+  if (typeof pool?.connect !== 'function' || typeof pool.query !== 'function')
+    throw TypeError('Expected a node-postgres Pool')
+  await postgresTransaction(pool, async client => {
+    // IF NOT EXISTS alone does not serialize concurrent first-time catalog inserts.
+    await client.query('SELECT pg_advisory_xact_lock(4942, 1166)')
+    await client.query(`CREATE TABLE IF NOT EXISTS ib_core_heads (
+      k TEXT PRIMARY KEY, rev BIGINT NOT NULL, body TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS ib_core_project_events (
+      seq BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, project TEXT NOT NULL, body TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ib_core_project_order ON ib_core_project_events(project, seq)`)
+  })
+  let closed = false
+  function ready() {
+    if (closed) throw Error('Closed store')
+  }
+  return {
+    async read(projectId, id) {
+      ready()
+      const { rows: [row] } = await pool.query('SELECT body FROM ib_core_heads WHERE k = $1', [key(projectId, id)])
+      return row ? decodeManifest(row.body) : null
+    },
+    async events(projectId) {
+      ready()
+      if (typeof projectId !== 'string' || !projectId.trim()) throw TypeError('Expected project ID')
+      const { rows } = await pool.query(`SELECT seq::text, body FROM ib_core_project_events
+        WHERE project = $1 ORDER BY seq`, [JSON.stringify(projectId)])
+      return rows.map(row => {
+        const sequence = Number(row.seq)
+        if (!Number.isSafeInteger(sequence) || sequence < 1) throw Error('Invalid project event sequence')
+        return { sequence, manifest: decodeManifest(row.body) }
+      })
+    },
+    async write(snapshot, expected, responsibility, pair) {
+      ready()
+      if (responsibility !== undefined || pair !== undefined)
+        throw TypeError('PostgreSQL supports project manifests only')
+      const { json, projectId, id, revision } = nextManifest(snapshot, expected)
+      const k = key(projectId, id)
+      return postgresTransaction(pool, async client => {
+        // Match SQLite's single writer: history validation, sequence assignment
+        // and commit cannot interleave with another store write. Readers remain free.
+        await client.query('LOCK TABLE ib_core_heads IN SHARE ROW EXCLUSIVE MODE')
+        const { rows: [head] } = await client.query('SELECT rev::text, body FROM ib_core_heads WHERE k = $1', [k])
+        const { rows } = await client.query('SELECT project, body FROM ib_core_project_events ORDER BY seq')
+        checkHistory(k, projectId, head && { ...head, rev: Number(head.rev) }, rows)
+        const result = expected === 0
+          ? await client.query('INSERT INTO ib_core_heads(k, rev, body) VALUES ($1, $2, $3) ON CONFLICT (k) DO NOTHING',
+            [k, revision, json])
+          : await client.query('UPDATE ib_core_heads SET rev = $2, body = $3 WHERE k = $1 AND rev = $4',
+            [k, revision, json, expected])
+        if (result.rowCount !== 1) throw Error('Stale revision')
+        const event = await client.query('INSERT INTO ib_core_project_events(project, body) VALUES ($1, $2)',
+          [JSON.stringify(projectId), json])
+        if (event.rowCount !== 1) throw Error('Project event not recorded')
+        return revision
+      })
+    },
+    close() { closed = true }
+  }
 }
