@@ -13,7 +13,7 @@ From the checkout root, run `node plugins/field-investigation/build.mjs NEW_DIRE
 on Node 24. Only the resulting directory and the OpenClaw host SDK are needed
 for registration. Building does not install or enable anything.
 
-All tools require synthetic: true. Supply JSON records on one integer clock.
+All tools require synthetic: true. Use one integer clock for timed records.
 - iron_bird_field_baseline: pass ordered designs (component JSON in text),
   installation history and query {slot, at, serial, approved}. Overlap is ambiguous.
 - iron_bird_field_cohort: pass design, critical requirements, inspection assignments,
