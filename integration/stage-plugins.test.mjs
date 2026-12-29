@@ -32,11 +32,15 @@ test('fresh private builds match byte for byte and never overlay a destination',
   const bytes = readFileSync(join(root, 'inventory.json'))
   assert.equal(hash(bytes), pin)
   const files = JSON.parse(bytes).sha256
-  assert.equal(Object.keys(files).length, 25)
+  assert.equal(Object.keys(files).length, 30)
   assert.equal(files['black-box/history/archive-compare.mjs'],
     hash(readFileSync(new URL('../packages/black-box/archive-compare.mjs', import.meta.url))))
   for (const path of ['OFL.txt', 'dist/control-ui/panel.css', 'dist/control-ui/panel.js']) {
     assert.ok(Object.hasOwn(files, 'review-board/' + path), 'missing Review Board asset: ' + path)
+  }
+  for (const path of ['OFL.txt', 'dist/control-ui/panel.css', 'dist/control-ui/panel.js',
+    'dist/control-ui/inspection.js', 'dist/control-ui/records.js']) {
+    assert.ok(Object.hasOwn(files, 'proof/' + path), 'missing Proof asset: ' + path)
   }
   for (const [path, digest] of Object.entries(files)) {
     assert.equal(hash(readFileSync(join(root, path))), digest)
@@ -98,7 +102,7 @@ test('full suite is reproducible, matches the registry, and cannot substitute fo
   const inventory = root => JSON.parse(readFileSync(join(root, 'inventory.json')))
   const { profile, sha256 } = inventory(root)
   assert.equal(profile, 'full-suite')
-  assert.equal(Object.keys(sha256).length, 131)
+  assert.equal(Object.keys(sha256).length, 136)
   for (const path of ['integration/cause-sheet.mjs', 'packages/core/support.mjs']) {
     assert.equal(sha256['field-investigation/dist/' + path],
       hash(readFileSync(new URL('../' + path, import.meta.url))))
