@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { registerReviewBackend } from './review-backend.mjs'
+import { instanceCustody } from './instance-custody.mjs'
 import { createSeatStore } from './seat-store.mjs'
 
 const worker = 'iron-bird-reviewer'
@@ -22,7 +23,8 @@ async function limited(work, ms, abort) {
   } finally { clearTimeout(timer) }
 }
 
-export function registerReviewHost(api, sdk) {
+export function registerReviewHost(api, sdk, qualification = false) {
+  const custody = qualification ? instanceCustody(api.reviewInstanceOwner) : null
   const policy = structuredClone(api.pluginConfig)
   const host = api.runtime.subagent
   const session = api.runtime.agent.session
@@ -48,16 +50,33 @@ export function registerReviewHost(api, sdk) {
   // A restart loses handle/key ownership. A digest is for reconciliation
   // only, never authority to adopt, retry or delete a runtime by name.
   ensure(readdirSync(directory).length === 0)
-  function recordLease(seat) {
+  function recordLease(seat, ticket) {
     const path = join(directory,seat.runtimeDigest+'.pending')
-    const record = JSON.stringify({runtimeDigest:seat.runtimeDigest,startedAt:new Date().toISOString()})
+    const record = JSON.stringify({runtimeDigest:seat.runtimeDigest,startedAt:new Date().toISOString(),
+      ...(ticket ? {ticketHash:hash(ticket),sessionHash:hash(seat.sessionKey)} : {})})
     writeFileSync(path,record,{flag:'wx',mode:0o600,flush:true})
+    // Never overwrite the original intent, including after a late create.
+    // The host must independently retain its matching create receipt.
+    let created
+    seat.recordInstance = instanceDigest => {
+      ensure(ticket && !created && /^[a-f0-9]{64}$/.test(instanceDigest))
+      created = JSON.stringify({ticketHash:hash(ticket),instanceDigest})
+      writeFileSync(path+'.created',created,{flag:'wx',mode:0o600,flush:true})
+    }
     return () => {
       ensure(lstatSync(path).isFile() && readFileSync(path,'utf8') === record)
+      if (ticket) {
+        ensure(created && lstatSync(path+'.created').isFile() &&
+          readFileSync(path+'.created','utf8') === created)
+        unlinkSync(path+'.created')
+      }
       unlinkSync(path)
     }
   }
   const rides = new Map()
+  // At most 64 launch IDs per registration. Forget sensitive seat state,
+  // not an uncertain outcome, when a ride has finished its cleanup.
+  const settlements = new Map()
   const sessions = new Map()
   const used = new Set()
   const runtimes = new Set()
@@ -72,15 +91,20 @@ export function registerReviewHost(api, sdk) {
     ensure(seat && !seat.claimed)
     current(seat.ride)
     seat.claimed = true
-    return async (handle,release) => {
+    return async (handle,release,scopeKey,facade) => {
       const { ride } = seat
       current(ride)
       ensure(!seat.attaching && text(handle.runtimeId) && !runtimes.has(handle.runtimeId))
       runtimes.add(handle.runtimeId)
       seat.runtimeDigest = hash(JSON.stringify([backend,handle.runtimeId]))
       seat.attaching = (async () => {
-        seat.complete = recordLease(seat)
-        const store = await createSeatStore(handle,ride.signal)
+        const ticket = custody ? randomUUID() : undefined
+        seat.complete = recordLease(seat,ticket)
+        const channel = custody ? await custody.attach(handle,{ticket,sessionKey,scopeKey,facade},
+          seat.recordInstance,ride.signal) : handle
+        if (custody) seat.instanceDigest = channel.instanceDigest
+        current(ride)
+        const store = await createSeatStore(channel,ride.signal)
         seat.store = store
         seat.release = release
         current(ride)
@@ -109,6 +133,7 @@ export function registerReviewHost(api, sdk) {
       ensure(evidence?.sessionKey === seat.sessionKey && evidence.sessionId === ctx.sessionId &&
         evidence.runId === ctx.runId && evidence.runtimeDigest === seat.runtimeDigest &&
         evidence.carrierDigest === carrier)
+      if (custody) ensure(text(seat.instanceDigest) && evidence.instanceDigest === seat.instanceDigest)
       seat.observed = Object.freeze({sessionId:ctx.sessionId,runId:ctx.runId,carrier})
     } catch { ride.abort() }
   }
@@ -138,6 +163,7 @@ export function registerReviewHost(api, sdk) {
   }
 
   function provision({task:input,pin}) {
+    custody?.available()
     const task = Object.freeze(structuredClone(input))
     const id = task.checkrideId
     const taskId = task.sessionId
@@ -180,6 +206,7 @@ export function registerReviewHost(api, sdk) {
       ensure(await entry(sessionKey) === undefined)
       current(ride)
       // Forward only the fixed launch surface. No tool grants or model overrides.
+      custody?.available()
       const ack = await limited(host.run({sessionKey,message,extraSystemPrompt:request.extraSystemPrompt,
         disableTools:true,deliver:false,lightContext:true,promptMode:'minimal',
         idempotencyKey:request.idempotencyKey}),60000,ride.abort)
@@ -257,13 +284,10 @@ export function registerReviewHost(api, sdk) {
   }
 
   async function dispose(id) {
+    if (settlements.has(id)) return settlements.get(id)
     const ride = rides.get(id)
     if (!ride) return
-    if (ride.cleanup) return ride.cleanup
-    ride.abort()
-    clearTimeout(ride.timer)
-    for (const s of ride.seats) if (sessions.get(s.sessionKey) === s) sessions.delete(s.sessionKey)
-    const cleanup = (async () => {
+    const cleanup = Promise.resolve().then(async () => {
       const results = await Promise.allSettled(ride.seats.map(async s => {
         if (s.attaching) await s.attaching.catch(() => {})
         if (!s.store) return ensure(!s.attaching)
@@ -279,13 +303,17 @@ export function registerReviewHost(api, sdk) {
         offline = true
         throw Error('Reviewer workspace cleanup unconfirmed')
       }
-    })()
+    })
     // A timeout is not cancellation. The original work remains responsible
     // for its own record; never run a second removal on a late completion.
-    ride.cleanup = limited(cleanup,25000,() => { offline = true })
-    return ride.cleanup
+    const settlement = limited(cleanup,25000,() => { offline = true })
+    settlements.set(id,settlement)
+    ride.abort()
+    clearTimeout(ride.timer)
+    for (const s of ride.seats) if (sessions.get(s.sessionKey) === s) sessions.delete(s.sessionKey)
+    return settlement
   }
-  const unregister = registerReviewBackend(api,sdk,admit)
+  const unregister = registerReviewBackend(api,sdk,admit,custody)
   let retired
   function retire() {
     if (retired) return retired

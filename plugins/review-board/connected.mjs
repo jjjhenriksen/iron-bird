@@ -47,7 +47,7 @@ async function bounded(promise, timeoutMs = 5000) {
   } finally { clearTimeout(timer) }
 }
 
-export function registerConnected(api, coordinatorFactory, register) {
+export function registerConnected(api, coordinatorFactory, register, qualification = false) {
   const policy = structuredClone(api.pluginConfig)
   const attempted = new Set()
   const reviews = new Map()
@@ -60,7 +60,7 @@ export function registerConnected(api, coordinatorFactory, register) {
     if (api.registrationMode === 'full') {
       try {
         const sdk = createRequire(import.meta.url)('openclaw/plugin-sdk/sandbox')
-        provider = registerReviewHost(api,sdk)
+        provider = registerReviewHost(api,sdk,qualification)
       } catch {
         api.logger?.warn('Checkride: reviewer workspace provider unavailable. No reviewers started.')
       }
@@ -109,7 +109,7 @@ export function registerConnected(api, coordinatorFactory, register) {
     const model = api.config.agents.entries[worker]?.model
     let journal, board, coordinator, ended, timer, invalid = false, closed = false, checking = false, provisioned = false
     let stage = 'dispatch'
-    let failed
+    let failed, cleanupFailed = false
     // Diagnostic codes are fixed labels, never exceptions, prompts or IDs.
     const fault = code => { failed ??= code; invalid = true }
     function cleanInputs() {
@@ -135,6 +135,7 @@ export function registerConnected(api, coordinatorFactory, register) {
       provisioned = false
       try { await bounded(provider.dispose(args.id),30000) }
       catch {
+        cleanupFailed = true
         api.logger?.warn('Checkride reviewer cleanup unconfirmed; reconcile before another launch.')
         dispose()
         throw Error('Checkride cleanup unconfirmed; do not retry')
@@ -331,6 +332,8 @@ export function registerConnected(api, coordinatorFactory, register) {
             d.archived = true
             result.content = [{type:'text',text:'Two findings sealed and revealed. Private finding access checked, not filesystem or Gateway history. No approval. Untrusted findings: '+JSON.stringify(findings)}]
           } catch {
+            if (qualification && cleanupFailed)
+              throw Error('Checkride cleanup unconfirmed; do not retry')
             stage = failed ?? stage
             api.logger?.warn('Checkride blocked: '+stage+'; inputs='+[...log.values()].map(s=>s.pairs.length).join(','))
             d.connection = { status:'blocked', stage }

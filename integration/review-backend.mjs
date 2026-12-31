@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 // Capture the backend selected during the original reviewer turn. Never
 // resolve a second sandbox from a session key or replace the stock backend.
-export function registerReviewBackend(api, sdk, admit) {
+export function registerReviewBackend(api, sdk, admit, custody) {
   const id = 'iron-bird-review'
   const agentId = 'iron-bird-reviewer'
   const check = ok => { if (!ok) throw Error('Reviewer sandbox unavailable') }
@@ -78,16 +78,39 @@ export function registerReviewBackend(api, sdk, admit) {
       // Only the host holding the lease can request removal, after its
       // private marker check. Never retry an uncertain delete by name.
       let removal
-      const release = () => removal ??= ready().then(() => manager.removeRuntime(target))
+      const release = () => removal ??= ready().then(() => custody
+        ? custody.remove(handle)
+        : manager.removeRuntime(target))
         .then(() => absent(runtimeId))
       await absent(runtimeId)
       current()
-      await attach(handle, release)
+      // A shallow copy of the lazy backend includes a second command route
+      // and a filesystem bridge closing over the original by-name handle.
+      // Keep the original private. Only the owner may operate the store.
+      const unavailable = async () => { throw Error('Reviewer I/O unavailable') }
+      const facade = custody ? Object.freeze({
+        id, runtimeId, runtimeLabel:runtimeId, configLabel,
+        workdir:typeof handle.workdir === 'string' ? handle.workdir :
+          sdk.getSandboxBackendWorkdirResolver?.('openshell')?.(params),
+        runShellCommand:unavailable, buildExecSpec:unavailable,
+        createFsBridge({sandbox}) {
+          current()
+          check(!removal && sandbox?.enabled === true && sandbox.backend === facade &&
+            sandbox.backendId === id && sandbox.runtimeId === runtimeId &&
+            sandbox.sessionKey === sessionKey && sandbox.workspaceAccess === 'none')
+          return Object.freeze({
+            resolvePath() { throw Error('Reviewer I/O unavailable') },
+            readFile:unavailable, readDirectory:unavailable, writeFile:unavailable,
+            mkdirp:unavailable, remove:unavailable, rename:unavailable, stat:unavailable
+          })
+        }
+      }) : undefined
+      await attach(handle, release, scopeKey, facade)
       current()
       await ready()
       current()
       check(!removal)
-      return { ...handle, id }
+      return facade ?? { ...handle, id }
     }
   })
   return () => { active = false; unregister() }
