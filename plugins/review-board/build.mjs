@@ -4,7 +4,10 @@ import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } 
 import { join } from 'node:path'
 
 const target = process.argv[2]
-if (!target) throw new Error('Supply a new staging directory')
+if (process.argv.length > 4 || (process.argv.length === 4 && process.argv[3] !== '--qualification'))
+  throw Error('Unknown review board build profile')
+const qualification = process.argv[3] === '--qualification'
+if (!target || target.startsWith('-')) throw new Error('Supply a new staging directory')
 mkdirSync(target)
 mkdirSync(join(target, 'checkride'))
 for (const file of ['package.json', 'openclaw.plugin.json', 'README.md']) {
@@ -51,6 +54,9 @@ const leases = internal('../../integration/finding-leases.mjs', [
 const backend = internal('../../integration/review-backend.mjs', [
   "import { createHash } from 'node:crypto'"
 ])
+const custody = internal('../../integration/instance-custody.mjs', [
+  "import { createHash } from 'node:crypto'"
+])
 const store = internal('../../integration/seat-store.mjs', [
   "import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto'",
   "import { readFileSync } from 'node:fs'"
@@ -61,6 +67,7 @@ const host = internal('../../integration/review-host.mjs', [
   "import { lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'",
   "import { isAbsolute, join } from 'node:path'",
   "import { registerReviewBackend } from './review-backend.mjs'",
+  "import { instanceCustody } from './instance-custody.mjs'",
   "import { createSeatStore } from './seat-store.mjs'"
 ])
 const connected = internal('connected.mjs', [
@@ -73,8 +80,8 @@ const connected = internal('connected.mjs', [
   "import { qualifyFindings } from '../../integration/finding-leases.mjs'"
 ])
 writeFileSync(join(target, 'index.mjs'), [
-  entry, 'const registerConnected = (() => {',
-  'const registerReviewHost = (() => {', backend,
+  'const qualificationBuild = '+qualification, entry, 'const registerConnected = (() => {',
+  'const registerReviewHost = (() => {', backend, custody,
   'const createSeatStore = (() => {', store, 'return createSeatStore })()',
   host, 'return registerReviewHost })()',
   'const openBlackBox = (() => {', providers, box, 'return openBlackBox })()',

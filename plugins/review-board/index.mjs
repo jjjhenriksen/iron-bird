@@ -411,8 +411,14 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
 export default definePluginEntry({
   id: manifest.id, name: manifest.name, description: 'Plan or launch a Checkride, or challenge an active review.',
   register(api) {
+    // The dedicated qualification artifact cannot downgrade to plain dispatch.
+    if (qualificationBuild) {
+      check(api.pluginConfig?.connected === true &&
+        api.config?.agents?.entries?.['iron-bird-reviewer']?.sandbox?.backend === 'iron-bird-review',
+        'Qualification requires connected reviewer workspaces')
+    }
     if (api.pluginConfig?.connected === true) {
-      return registerConnected(api, registerSpecialistCoordinator, register)
+      return registerConnected(api, registerSpecialistCoordinator, register, qualificationBuild)
     }
     register(api)
   }
