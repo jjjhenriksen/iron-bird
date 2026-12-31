@@ -200,11 +200,11 @@ the entire request. Role IDs in packets and receipts remain unchanged.
 
 ## Connected private findings (opt in)
 
-**Requires a trusted reviewer-workspace provider.** Stock OpenClaw does not
-supply this adapter. Without it, connected mode reports reviewer-workspaces
-and stops before any dispatch. Do not enable it in place of ordinary launch
-until the provider is installed. No tool argument or config field can attest
-a reviewer. No general session-history proxy is used.
+**Experimental. Not qualified for live review.** Use a disposable host
+and synthetic input. Ordinary OpenShell is not a reviewer-workspace
+provider. Without a provider, connected mode stops before dispatch. A
+host without the input evidence described below can still start a dedicated
+worker, but cannot qualify it. Leave connected mode off on stock hosts.
 
 For a two-role, shared, tool-free reviewer, set Review Board's protected
 config.connected to true. The coordinator must be a signed-in owner with
@@ -221,6 +221,53 @@ uses the callback's private finding lease to check own, peer, own in both
 directions. Each own read must return the original marker and match the
 candidate. A missing observation never counts as denial. A blocked result
 shows the stage, not the findings. Reconcile starts before any retry.
+
+### Dedicated OpenShell provider
+
+Use the dedicated **iron-bird-review** sandbox backend only on
+**iron-bird-reviewer**. Require session scope, mode all, workspaceAccess
+none, no browser and deny * for both agent and sandbox tools. Register
+the stock OpenShell plugin in remote mode with autoProviders explicitly
+false and no named providers. Use a reviewed private image and policy:
+Python 3 at /usr/bin/python3, OpenSSL 3 at /usr/bin/openssl, a private
+writable /tmp and no shared finding directory. The host runs a fixed
+store program on the original handle. It does not give a model a shell.
+No credentials, receipts or backend names come from tool arguments.
+
+The host must attach freshWorkspaceEvidence to llm_input. It must come
+from prompt preparation, not a plugin copying the observed history.
+Bind runId, sessionId, sessionKey, runtimeDigest (SHA-256 of the JSON
+array of backend ID and runtime ID) and carrierDigest (SHA-256 of the
+independently checked projected runtime message as JSON, or null for
+empty history). Hash well-formed UTF-8. Neither an empty history nor
+a configured sandbox is evidence of the runtime in use. This hook field
+is not supplied by the stock hosts tested. Do not grant extra tools or
+switch to a coordinator transcript read to compensate.
+
+Each workspace creates a private signing key. For each fresh request
+the acting workspace signs its bound identity, target and challenge.
+The target checks the signature and file identity before returning a
+signed own read or an explicit refusal. Only a successful own read can
+return a marker; its signature covers the candidate and marker digests.
+No refusal is inferred from a timeout, absence or command failure.
+
+The host records a private pending digest under iron-bird-review-leases
+in Gateway state before starting the store. It removes that record only
+after key-checked cleanup, runtime removal and a confirmed absence.
+If cleanup is uncertain, withhold both findings. On restart, an unresolved
+record blocks registration. Reconcile it privately against the original
+launch, provider inventory and creation evidence before retiring the
+record. A name, digest or timing match alone never authorizes deletion.
+Do not repeat an uncertain launch.
+
+On Node 24 with Python 3 and OpenSSL 3, run from the repository root:
+
+    node --test integration/review-backend.test.mjs integration/review-host.test.mjs integration/seat-store.test.mjs
+
+These checks use simulated Gateway and sandbox transport with real local
+store operations. They do not qualify a live reviewer. A separate trusted
+host adapter can still supply api.reviewHost under the original contract
+in integration/finding-leases.mjs. Do not use the test fixtures as adapters.
 
 Supply api.reviewHost from trusted host code only. Its provision({task,pin})
 binds a private workspace and returns the original reviewer subagent runtime,

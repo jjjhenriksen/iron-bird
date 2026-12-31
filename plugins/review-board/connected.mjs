@@ -1,5 +1,7 @@
 // Owner-only connected launch. One coordinator per invocation, not per plugin
 // startup. The public tool cannot supply credentials, hooks or receipts.
+import { createRequire } from 'node:module'
+import { registerReviewHost } from '../../integration/review-host.mjs'
 import { createHash } from 'node:crypto'
 import { closeSync, lstatSync, mkdirSync, openSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
@@ -36,11 +38,11 @@ function newJournal(api, policy, id) {
   return openBlackBox({path})
 }
 
-async function bounded(promise) {
+async function bounded(promise, timeoutMs = 5000) {
   let timer
   try {
     return await Promise.race([promise,new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Error('Execution unavailable')), 5000)
+      timer = setTimeout(() => reject(Error('Execution unavailable')), timeoutMs)
     })])
   } finally { clearTimeout(timer) }
 }
@@ -51,7 +53,19 @@ export function registerConnected(api, coordinatorFactory, register) {
   const reviews = new Map()
   const pending = new Map()
   // Host-only adapter, not a config object, tool argument or model response.
-  const provider = api.reviewHost
+  const dedicated = api.config?.agents?.entries?.[worker]?.sandbox?.backend === 'iron-bird-review'
+  let provider = api.reviewHost
+  if (dedicated) {
+    provider = undefined
+    if (api.registrationMode === 'full') {
+      try {
+        const sdk = createRequire(import.meta.url)('openclaw/plugin-sdk/sandbox')
+        provider = registerReviewHost(api,sdk)
+      } catch {
+        api.logger?.warn('Checkride: reviewer workspace provider unavailable. No reviewers started.')
+      }
+    }
+  }
   const supported = typeof provider?.provision === 'function' && typeof provider.dispose === 'function'
   const templates = new Map()
   const host = api.runtime?.subagent
@@ -63,7 +77,7 @@ export function registerConnected(api, coordinatorFactory, register) {
   const plan = templates.get('iron_bird_review_plan')
   const launch = templates.get('iron_bird_review_launch')
   const missing = !supported ? 'reviewer-workspaces' : !granted ? 'hook-grant' :
-    !launch || !host?.getCurrentExecution || !api.runtime.agent?.session?.getSessionEntryAsync ||
+    typeof api.on !== 'function' || !launch || !host?.getCurrentExecution || !api.runtime.agent?.session?.getSessionEntryAsync ||
     !api.runtime.sandbox?.resolveWorkspaceAuthority ? 'execution-binding' : null
   api.registerTool({...plan, async execute(...args) {
     const result = await plan.execute(...args)
@@ -115,6 +129,16 @@ export function registerConnected(api, coordinatorFactory, register) {
     }
     function current() {
       requireIt(!closed && Date.now() < expiresAt && !invalid && owner(ctx).workspace === auth.workspace)
+    }
+    async function releaseWorkspaces() {
+      if (!provisioned) return
+      provisioned = false
+      try { await bounded(provider.dispose(args.id),30000) }
+      catch {
+        api.logger?.warn('Checkride reviewer cleanup unconfirmed; reconcile before another launch.')
+        dispose()
+        throw Error('Checkride cleanup unconfirmed; do not retry')
+      }
     }
     const runtime = { subagent:{
       async run(request) {
@@ -201,13 +225,13 @@ export function registerConnected(api, coordinatorFactory, register) {
     } }
     // The launcher owns all sessions; observations are from the Gateway, never
     // guessed from a hash, chat output or a reviewer-supplied principal.
-    async function revalidate() {
+    async function revalidate(released = false) {
       current()
       const rows = [...log.values()]
       requireIt(rows.length === 2)
       await Promise.all(rows.map(async seat => {
         const { sessionKey, sessionId, runId } = seat
-        for (const digest of seat.runtimeContext) {
+        for (const digest of released ? [] : seat.runtimeContext) {
           const verified = await bounded(seat.lease.verifyRuntimeContext({ sessionKey,sessionId,runId,digest }))
           if (verified !== true) fault('reviewer-history')
           current()
@@ -221,7 +245,7 @@ export function registerConnected(api, coordinatorFactory, register) {
         if (scope.confinementError) {
           requireIt(scope.confinementError === 'target sandbox backend does not provide local workspace confinement.' &&
             api.config.plugins.entries.openshell?.config?.mode === 'remote' &&
-            api.config.agents.entries[worker].sandbox.backend === 'openshell')
+            (dedicated || api.config.agents.entries[worker].sandbox.backend === 'openshell'))
         }
         seat.readOnly = scope.workspaceAccess === 'none' && seat.toolFree
         const entry = await bounded(api.runtime.agent.session.getSessionEntryAsync({
@@ -287,6 +311,14 @@ export function registerConnected(api, coordinatorFactory, register) {
             current()
             stage = 'seal'
             board = coordinator.seal(result,observations,receipts)
+            // Don't publish findings if a workspace couldn't be reconciled.
+            stage = 'cleanup'
+            await releaseWorkspaces()
+            // Teardown may span a session reset. Check the live Gateway
+            // bindings one last time, without invoking a retired lease.
+            stage = 'execution-binding'
+            await revalidate(true)
+            current()
             stage = 'journal'
             const rows = board.reveal()
             const findings = rows.map(row => ({ id:row.id, reviewer:row.actor, text:row.payload.text }))
@@ -308,14 +340,7 @@ export function registerConnected(api, coordinatorFactory, register) {
         } finally {
           cleanInputs()
           if (!kept) dispose()
-          if (provisioned) {
-            try { await bounded(provider.dispose(input.id)) }
-            catch {
-              api.logger?.warn('Checkride reviewer cleanup unconfirmed; reconcile before another launch.')
-              dispose()
-              throw Error('Checkride cleanup unconfirmed; do not retry')
-            }
-          }
+          await releaseWorkspaces()
         }
       }
     }

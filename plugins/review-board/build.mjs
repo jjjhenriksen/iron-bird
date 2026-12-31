@@ -29,7 +29,9 @@ function internal(path, imports) {
 }
 const entry = load('index.mjs').replace("import { registerConnected } from './connected.mjs'", [
   "import { DatabaseSync } from 'node:sqlite'",
-  "import { closeSync, lstatSync, mkdirSync, openSync } from 'node:fs'",
+  "import { createRequire } from 'node:module'",
+  "import { createPublicKey, randomBytes, verify } from 'node:crypto'",
+  "import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'",
   "import { isAbsolute, join } from 'node:path'",
   "import { checkPeerControls } from './integration/peer-controls.mjs'"
 ].join('\n'))
@@ -46,7 +48,24 @@ const leases = internal('../../integration/finding-leases.mjs', [
   "import { createHash, randomUUID } from 'node:crypto'",
   "import { checkPeerControls } from './peer-controls.mjs'"
 ])
+const backend = internal('../../integration/review-backend.mjs', [
+  "import { createHash } from 'node:crypto'"
+])
+const store = internal('../../integration/seat-store.mjs', [
+  "import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto'",
+  "import { readFileSync } from 'node:fs'"
+]).replace("readFileSync(new URL('./seat-store.py', import.meta.url), 'utf8')",
+  () => JSON.stringify(load('../../integration/seat-store.py')))
+const host = internal('../../integration/review-host.mjs', [
+  "import { createHash, randomUUID } from 'node:crypto'",
+  "import { lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'",
+  "import { isAbsolute, join } from 'node:path'",
+  "import { registerReviewBackend } from './review-backend.mjs'",
+  "import { createSeatStore } from './seat-store.mjs'"
+])
 const connected = internal('connected.mjs', [
+  "import { createRequire } from 'node:module'",
+  "import { registerReviewHost } from '../../integration/review-host.mjs'",
   "import { createHash } from 'node:crypto'",
   "import { closeSync, lstatSync, mkdirSync, openSync } from 'node:fs'",
   "import { isAbsolute, join } from 'node:path'",
@@ -55,6 +74,9 @@ const connected = internal('connected.mjs', [
 ])
 writeFileSync(join(target, 'index.mjs'), [
   entry, 'const registerConnected = (() => {',
+  'const registerReviewHost = (() => {', backend,
+  'const createSeatStore = (() => {', store, 'return createSeatStore })()',
+  host, 'return registerReviewHost })()',
   'const openBlackBox = (() => {', providers, box, 'return openBlackBox })()',
   'const { qualifyFindings } = (() => {', leases,
   'return { qualifyFindings } })()', connected, 'return registerConnected })()'
