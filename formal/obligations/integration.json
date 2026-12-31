@@ -113,6 +113,7 @@
     "integration/connected-flight.test.mjs",
     "integration/flight-direction.mjs",
     "integration/flight-direction.test.mjs",
+    "integration/flight-recovery.mjs",
     "integration/flight-review.md",
     "integration/flight-review.mjs",
     "integration/flight-review.test.mjs",

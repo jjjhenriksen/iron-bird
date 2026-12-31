@@ -115,3 +115,32 @@ dispatch callback must return true to acknowledge the single direction.
 An exception or lost acknowledgement cannot be retried. Direction is not
 evidence of implementation, rerun, acceptance or merge. A scripted operator
 in a test is not a live student's decision.
+
+### Recovering the fixed CR-001 rerun (#46)
+
+Use only in a private, owner-controlled directory with the canonical absolute
+path to the original single-board SQLite file (0600, directory 0700). Keep
+that path and the process admission record stable. Never move, copy or
+discard state to retry. This helper is neither a model tool nor an identity
+service. The host must authenticate and independently retain the direction,
+build, runner, and original review; a journal row cannot grant admission.
+
+1. Only after separate direction and build, supply those facts as
+   {report,pins,direction,build,correction} (no final archive hash yet).
+   startDirectedFlight(path,facts,assertCurrent) requires a synchronous
+   positive authority check of the same binding before reservation, before
+   starting a separate Node process and after its exit. Only the reviewed
+   program (77d5a378…26e92) and stripped case inputs are sent, not student
+   code. One exclusive .started file guards this board. An uncertain
+   start or absent externally retained commitment needs reconciliation,
+   never automatic execution or a new journal.
+2. Retain the returned commitment and archiveSha256 outside Black Box in
+   trusted coordinator storage before acknowledging the launch. Do not
+   reconstruct these values from the .result file on restart.
+3. recoverDirectedFlight(path,facts,retained) checks original file identity,
+   both sidecars, the external pins and the entire nine-event prefix. It
+   commits all three records or none, then reopens and verifies the archive.
+   Repeating recovery after a lost acknowledgement appends zero rows. A
+   partial, changed or unrelated journal cannot be filled in. No code is
+   rerun. A verified replay still reports authenticated:false and grants no
+   authority. This covers process interruption, not host or storage loss.
