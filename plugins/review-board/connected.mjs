@@ -47,11 +47,24 @@ async function bounded(promise, timeoutMs = 5000) {
   } finally { clearTimeout(timer) }
 }
 
-export function registerConnected(api, coordinatorFactory, register, qualification = false) {
+export function registerConnected(api, coordinatorFactory, register, qualification = false, flight) {
   const policy = structuredClone(api.pluginConfig)
   const attempted = new Set()
   const reviews = new Map()
   const pending = new Map()
+  let retired = false, ownerSession
+  if (flight) {
+    requireIt(qualification)
+    function revoke() {
+      retired = true
+      for (const review of reviews.values()) review.dispose()
+    }
+    api.lifecycle.registerRuntimeLifecycle({id:'iron-bird-flight-exercise',dispose:revoke,
+      cleanup({sessionKey,runId,reason}) {
+        if ((sessionKey === undefined && runId === undefined) ||
+            (ownerSession && sessionKey === ownerSession && ['reset','delete'].includes(reason))) revoke()
+      }})
+  }
   // Host-only adapter, not a config object, tool argument or model response.
   const dedicated = api.config?.agents?.entries?.[worker]?.sandbox?.backend === 'iron-bird-review'
   let provider = api.reviewHost
@@ -100,6 +113,10 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
   const rideKey = id => hash(JSON.stringify([policy.projectId,policy.revision,policy.pin,id]))
   function start(ctx, args) {
     const auth = owner(ctx)
+    requireIt(!retired && (!flight || args.id === flight.checkrideId))
+    const issuedAt = Date.now()
+    const end = performance.now() + 300000
+    let challengeCommitment
     const key = rideKey(args.id)
     requireIt(policy.sharedReviewer === true && policy.required.length === 2 && !reviews.has(key))
     const expiresAt = Date.now()+300000
@@ -120,15 +137,43 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
     function dispose() {
       if (closed) return
       closed = true
+      if (flight && flight.finish === finish) flight.finish = undefined
       clearTimeout(timer)
-      reviews.delete(key)
+      if (reviews.get(key)?.dispose === dispose) reviews.delete(key)
       cleanInputs()
       coordinator?.dispose()
       journal?.close()
       board = null
     }
     function current() {
-      requireIt(!closed && Date.now() < expiresAt && !invalid && owner(ctx).workspace === auth.workspace)
+      requireIt(!retired && !closed && Date.now() < expiresAt && !invalid && owner(ctx).workspace === auth.workspace)
+    }
+    // The host authenticates the verifier and dissenting reviewer separately.
+    // Do not reuse the launch tool context after it returned, or give out
+    // the board, a journal writer, or a way to direct implementation.
+    function finish(challengeId, respond) {
+      const valid = () => !closed && !retired && performance.now() < end && Date.now() < expiresAt &&
+        reviews.get(key)?.board === board
+      requireIt(valid() && flight.finish === finish && typeof respond === 'function' && challengeCommitment)
+      const events = journal.replay(policy.projectId)
+      const challenge = events[3]
+      requireIt(events.length === 4 && challenge.type === 'challenge' && challenge.id === challengeId &&
+        challenge.actor === auth.actor && challenge.payload.findingId === 'label' &&
+        hash(JSON.stringify(events)) === challengeCommitment)
+      flight.finish = undefined
+      try {
+        board.beginVerification()
+        const call = name => (...args) => { requireIt(valid()); return board[name](...args) }
+        const result = respond(Object.freeze({
+          evidence:call('evidence'), verify:call('verify'), dissent:call('dissent')
+        }))
+        if (result instanceof Promise) result.catch(()=>{})
+        requireIt(result === undefined && valid())
+        const report = board.report()
+        const archive = journal.exportJSON(policy.projectId)
+        requireIt(JSON.stringify(report.events) === archive)
+        return {report,archive,student:auth.actor,issuedAt}
+      } finally { dispose() }
     }
     async function releaseWorkspaces() {
       if (!provisioned) return
@@ -146,7 +191,10 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
         current()
         // The launcher has checked the bytes, roster and budget. Reserve
         // the ride before the first real dispatch, including across reload.
-        if (!journal) journal = newJournal(api,policy,args.id)
+        if (!journal) {
+          journal = newJournal(api,policy,args.id)
+          if (flight) ownerSession = ctx.sessionKey
+        }
         const packet = JSON.parse(request.message.split('\n')[1])
         const id = packet.reviewerId
         const sessionKey = request.sessionKey
@@ -285,8 +333,24 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
       registerTool:tool => calls.set(tool.name,tool),
       on(name, callback) { if (name === 'subagent_ended') ended = callback }
     }
+    // Only writes by this board advance the private commitment. A copied
+    // journal row, even with the right actor and finding, cannot open it.
+    let revealed
     coordinator = coordinatorFactory(adapter, { workspace:auth.workspace, expiresAt, attempted,
-      journal:{ importJSON(json) { requireIt(!closed && journal); return journal.importJSON(json) } } })
+      flightDispute:flight ? {projectId:policy.projectId,checkrideId:flight.checkrideId,pin:policy.pin} : undefined,
+      journal:{ importJSON(json) {
+        requireIt(!retired && !closed && journal)
+        const count = journal.importJSON(json)
+        if (flight) {
+          const rows = JSON.parse(json)
+          if (count === 3 && stage === 'journal') revealed = rows
+          if (count === 1 && rows[0].type === 'challenge' && revealed) {
+            challengeCommitment = hash(JSON.stringify([...revealed,rows[0]]))
+            revealed = undefined
+          }
+        }
+        return count
+      } } })
     timer = setTimeout(dispose,300000).unref()
     return {
       async execute(callId, input) {
@@ -322,15 +386,24 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
             current()
             stage = 'journal'
             const rows = board.reveal()
+            let exercise
+            if (flight) {
+              const label = rows.shift()
+              requireIt(rows.length === 2 && label.id === 'label' && label.actor === 'fixture' &&
+                label.payload.injected === true && rows.every(r=>r.payload.injected === false))
+              exercise = {id:label.id,text:label.payload.text,injected:true}
+              flight.finish = finish
+            }
             const findings = rows.map(row => ({ id:row.id, reviewer:row.actor, text:row.payload.text }))
-            reviews.set(key,{auth, board, expiresAt, dispose})
+            reviews.set(key,{auth, board, expiresAt, dispose, challenged:()=>!!challengeCommitment})
             kept = true
             api.logger?.info('Checkride revealed: 2 findings; reviewer leases 4 own reads, 2 denials')
-            d.connection = { status:'revealed', boundary:'private-findings',
+            d.connection = { status:'revealed', boundary:'private-findings', ...(exercise ? {exercise} : {}),
               sandboxEvidence:[...log.values()].some(s => s.needsReport) ? 'bound-run-report' : 'input-hook', localFilesystem:'not-attested', ...counts, findings }
             d.isolationEvidence = 'host-receipts'
             d.archived = true
             result.content = [{type:'text',text:'Two findings sealed and revealed. Private finding access checked, not filesystem or Gateway history. No approval. Untrusted findings: '+JSON.stringify(findings)}]
+            if (exercise) result.content[0].text += ' Separate synthetic objection (not a reviewer finding): '+JSON.stringify(exercise)
           } catch {
             if (qualification && cleanupFailed)
               throw Error('Checkride cleanup unconfirmed; do not retry')
@@ -364,10 +437,16 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
         resolveChallenge({actor,workspace,checkrideId}) {
           const entry = reviews.get(rideKey(checkrideId))
           if (!entry || entry.auth.actor !== actor || entry.auth.workspace !== workspace) return null
+          if (flight && (retired || entry.challenged())) return null
           if (Date.now() >= entry.expiresAt) { entry.dispose(); return null }
           return entry.board
         }
       } })
-    return tool
+    if (!flight) return tool
+    return {...tool, async execute(callId,args) {
+      const input = structuredClone(args)
+      if (input?.findingId !== 'label') throw Error('Challenge unavailable')
+      return tool.execute(callId,input)
+    }}
   }, {name:challengeName})
 }

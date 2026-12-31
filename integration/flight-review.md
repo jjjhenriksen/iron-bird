@@ -1,0 +1,81 @@
+# CR-001: follow the original dispute through a correction
+
+Run `node --test integration/flight-review.test.mjs` on Node 24. Set
+`IRON_BIRD_SDK` to a trusted absolute OpenClaw package root to exercise its
+entry helper. The test uses synthetic host callbacks and roles, a staged
+Review Board, a separate Node calculation and a private SQLite journal.
+It does not authenticate a person, sandbox, launch or runner.
+
+## Trusted coordinator, not a chat tool
+
+1. Pin the UTF-8 bytes of `JSON.stringify(flightReviewSnapshot(projectId))`
+   with SHA-256. Use revision 1. Pass `flightDispute: { projectId, checkrideId,
+   pin }` only to the private lifecycle of `registerSpecialistCoordinator`,
+   with a fresh journal, authorized workspace and expiry. The seeded
+   objection to +1 day is injected on that board, not sent to either reviewer.
+   The launch tool cannot request the fixture. Do not supply an original
+   measurement packet as well.
+2. Require the real launch and input checks, both private denials between
+   own reads, two seals and confirmed workspace cleanup before reveal.
+   Challenge the injected label on the original board as the authenticated
+   student, citing both full local timestamps. Keep the actual specialist
+   task ID that identified the duration defect. Never rename or infer it.
+3. The independent verifier records the revision-1 Proof result in response
+   to that challenge and overturns the label objection. Retain actual reviewer
+   dissent. Record the same Proof result against the duration finding and
+   uphold it. If the review went differently, preserve it as-is. This narrow
+   replay profile does not decide outcomes or manufacture a missing step.
+4. Retain the original report and its digest separately from Black Box.
+   Pin project, review, roster, student, verifier, challenge, duration ID,
+   snapshot digest and launch start time independently. Check
+   `checkFlightReview(report,pins,archive)` for `awaiting-direction`.
+   A challenge, a reopened report or a model response is not direction.
+5. After actual direction and a separate build, call `flightRerunInputs`
+   with the same three arguments plus the independently authorized correction
+   pins, direction and build. Verify the bytes against the reviewed SHA-256
+   before any runner starts. Only the two test inputs go to the runner.
+   The coordinator authenticates principals and resolves aliases; the
+   comparator can check only exact identities and links.
+6. Retain the expected full archive digest outside the journal. Append the
+   three linked evidence records as one Black Box batch. On recovery,
+   compare the reopened export using `checkFlightReview(report,pins,archive,
+   correction)`. The original failure becomes stale, A changes from 405 to
+   225 minutes and B stays 225. Local day offsets remain 1 and 0. A wrong
+   result fails; missing or inconsistent records block. No replay restores
+   board authority or approves a merge.
+
+See the test for exact receipt shapes and rejection controls. Neither the
+ordinary entry nor the experimental connected launcher opts into this
+host-only exercise by default.
+
+## Packaged connected path
+
+Run `node --test integration/connected-flight.test.mjs` on Node 24 with
+Python 3 and OpenSSL 3. This uses a simulated SDK, Gateway, lifetime owner
+and actors, the actual qualification build, signed store program and SQLite.
+It does not run a model or prove live isolation. See
+[instance custody](instance-custody.md) for prerequisites.
+
+In a trusted, isolated driver, build with `--qualification`. Pin the exact
+562 bytes for `synthetic-flight` above (scope CR-001, revision 1, systems
+and safety, minimum 2). SHA-256:
+`41ef098faf172b04b12c2f42da267fac30bc945a550c4168d1e0498f36094507`.
+Before the default entry registers, call the staged module's
+`const finish = prepareFlightReview(api, checkrideId)` with the same API
+object and a fresh ID. This is a private driver function, not a tool,
+configuration flag or stock host capability. Missing host ownership blocks
+dispatch. Use the normal plan, launch and challenge tools. Only after both
+seals and cleanup does the response show the separate injected exercise.
+This narrow profile accepts one owner challenge to the label, on the
+original session. A changed session, copied journal row or duplicate
+delivery cannot grant verification authority.
+
+Within the original five-minute lifetime, after separately authenticating
+the verifier and any dissenting reviewer, call `finish(challengeId, respond)`.
+The synchronous callback receives only evidence, verify and dissent
+operations. Submit real observations, not prescribed outcomes. Return
+nothing. The handoff closes even on callback failure; no automatic retry.
+Reset, deletion or shutdown revokes access. The returned report, archive,
+student and issuedAt are inputs to the private check in step 4, not a pass
+or a direction. Compare the reopened original Black Box export before
+continuing. Missing or contrary evidence must remain visible as such.
