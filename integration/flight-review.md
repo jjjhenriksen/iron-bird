@@ -79,3 +79,21 @@ Reset, deletion or shutdown revokes access. The returned report, archive,
 student and issuedAt are inputs to the private check in step 4, not a pass
 or a direction. Compare the reopened original Black Box export before
 continuing. Missing or contrary evidence must remain visible as such.
+
+### Isolated request evidence (private qualification experiment, #467)
+
+An in-process driver can select transport `isolated` on the test executor.
+This does not select a new provider. The outer test harness owns the original
+workspace; only the reviewer utility route supplies text. The isolated path
+never calls the fixture sender and never treats a hash of its own SDK arguments
+as proof of what reached the provider. Model, account and agent overrides
+must remain off. No fallback, extra history, tools or unobserved input.
+
+`reviewCompletionObserver` is a proposed host capability, **not** a stock SDK
+field. Missing support must block plan readiness and launch at
+`native-request-receipt`, before creating a store, journal or model call.
+It cannot be supplied by launch data, configuration or the transport. A
+trusted host would have to bind a native receipt to the exact SDK result
+object, return it once and attest the original prepared backend and live run.
+Even a successful synthetic test does not authenticate a student decision,
+qualify a live board or authorize deployment.

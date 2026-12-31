@@ -62,7 +62,17 @@ const store = internal('../../integration/seat-store.mjs', [
   "import { readFileSync } from 'node:fs'"
 ]).replace("readFileSync(new URL('./seat-store.py', import.meta.url), 'utf8')",
   () => JSON.stringify(load('../../integration/seat-store.py')))
+const isolated = internal('../../integration/isolated-review.mjs', [
+  "import { createHash } from 'node:crypto'",
+  "import { isDeepStrictEqual } from 'node:util'"
+])
+const attempts = internal('../../integration/active-flight.mjs', [
+  "import { isolatedReview } from './isolated-review.mjs'",
+  "import { createHash } from 'node:crypto'",
+  "import { isDeepStrictEqual } from 'node:util'"
+])
 const host = internal('../../integration/review-host.mjs', [
+  "import { activeFlight } from './active-flight.mjs'",
   "import { createHash, randomUUID } from 'node:crypto'",
   "import { lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'",
   "import { isAbsolute, join } from 'node:path'",
@@ -83,6 +93,8 @@ writeFileSync(join(target, 'index.mjs'), [
   'const qualificationBuild = '+qualification, entry, 'const registerConnected = (() => {',
   'const registerReviewHost = (() => {', backend, custody,
   'const createSeatStore = (() => {', store, 'return createSeatStore })()',
+  'const activeFlight = (() => {',
+  'const isolatedReview = (() => {', isolated, 'return isolatedReview })()', attempts, 'return activeFlight })()',
   host, 'return registerReviewHost })()',
   'const openBlackBox = (() => {', providers, box, 'return openBlackBox })()',
   'const { qualifyFindings } = (() => {', leases,
