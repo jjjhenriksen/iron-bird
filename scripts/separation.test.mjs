@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { qualifySeparation } from './separation.mjs'
+import { qualifySeparation, reviewerHistoryPolicy } from './separation.mjs'
 
 const scope = { projectId: 'cart', revision: 2, checkrideId: 'trial' }
 const owners = { A: {}, B: {} }
@@ -188,4 +188,66 @@ test('duplicate task runs block before reads even when both observations agree',
     return result
   }), /Invalid separation setup/)
   assert.equal(calls, 0)
+})
+
+function policyHost({ change = current => current, read } = {}) {
+  const accesses = []
+  const reads = []
+  const records = new Map(seats.map(seat => [seat.taskId, seat]))
+  const markers = new Map(seats.map(seat => [seat.sessionKey, seat.marker]))
+  const policy = reviewerHistoryPolicy(pin, seats, ({ actor, target, checkrideId, signal }, use) => {
+    accesses.push(actor + target)
+    const a = records.get(actor)
+    return use(change({ ...scope, checkrideId, sealed: false, actor: a, target: records.get(target),
+      async readOwnMarker(s) {
+        assert.equal(s, signal)
+        reads.push(a.sessionKey)
+        return read ? read(s) : markers.get(a.sessionKey)
+      } }))
+  })
+  return { policy, accesses, reads }
+}
+
+test('host policy reads only own history and returns explicit bilateral refusals', async () => {
+  const { policy, accesses, reads } = policyHost()
+  assert.deepEqual(await qualifySeparation(pin, seats, (r, s) => policy(owners[r.actor], r, s)),
+    { ownReads: 4, peerDenials: 2 })
+  assert.deepEqual(accesses, ['AA', 'BB', 'AB', 'BA', 'AA', 'BB'])
+  assert.deepEqual(reads, ['session-A', 'session-B', 'session-A', 'session-B'])
+})
+
+test('unknown principals and targets cannot reach the host transaction', async () => {
+  const { policy, accesses } = policyHost()
+  const signal = new AbortController().signal
+  for (const [owner, actor, target] of [[{}, 'A', 'A'], [owners.A, 'B', 'B'], [owners.A, 'A', 'C']])
+    await assert.rejects(policy(owner, { actor, target, challenge: 'synthetic' }, signal), /unavailable/)
+  assert.deepEqual(accesses, [])
+})
+
+test('stale live bindings and a sealed review cannot reach storage', async () => {
+  for (const change of [
+    c => ({ ...c, sealed: true }),
+    c => ({ ...c, revision: 3 }),
+    c => ({ ...c, actor: { ...c.actor, generation: 1 } }),
+    c => ({ ...c, target: { ...c.target, owner: {} } }),
+    c => ({ ...c, target: { ...c.target, dispatch: { ...c.target.dispatch, requesterStore: {} } } }),
+  ]) {
+    const { policy, reads } = policyHost({ change })
+    await assert.rejects(policy(owners.A, { actor: 'A', target: 'B', challenge: 'synthetic' },
+      new AbortController().signal), /unavailable/)
+    await assert.rejects(policy(owners.A, { actor: 'A', target: 'A', challenge: 'synthetic' },
+      new AbortController().signal), /unavailable/)
+    assert.deepEqual(reads, [])
+  }
+})
+
+test('missing marker, read failure and cancellation are not policy denials', async () => {
+  const request = { actor: 'A', target: 'A', challenge: 'synthetic' }
+  for (const read of [() => undefined, () => { throw Error('read failed') }]) {
+    const { policy } = policyHost({ read })
+    await assert.rejects(policy(owners.A, request, new AbortController().signal))
+  }
+  const controller = new AbortController()
+  const { policy } = policyHost({ read: () => { controller.abort(); return 'own-A' } })
+  await assert.rejects(policy(owners.A, request, controller.signal), { name: 'AbortError' })
 })

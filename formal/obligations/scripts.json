@@ -1,5 +1,7 @@
 {
   "Preserve pins and role boundaries across interface and dispatch transitions": [
+    "scripts/checkride-separation.mjs",
+    "scripts/checkride-separation.test.mjs",
     "scripts/gateway-dispatch.md",
     "scripts/gateway-dispatch.mjs",
     "scripts/gateway-dispatch.test.mjs",
