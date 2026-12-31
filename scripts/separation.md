@@ -158,3 +158,27 @@ or coordinator lookup may substitute. The runtime owns bounded operations and
 The bundled runtime in the tests is a fixture, not a live provider. No
 Gateway method, persistent agent, or policy change is required by this adapter,
 but a supported host must supply the leases and scoped read to run it live.
+
+## Disposable Podman qualification runner
+
+Run on an authorized test host with rootless Podman and a trusted cached
+image containing a POSIX shell, sleep, id, and GNU sha256sum:
+
+    node scripts/podman-separation.mjs sha256:<local-image-id>
+
+This stages two fresh synthetic findings, pins the common input, and checks
+the same read-only fixture from two distinct, unprivileged container seats
+with no network. The coordinator checks AA BB AB BA AA BB before any
+disclosure. Missing markers, mismatched pins, timeouts, and missing files
+are failures, not denials. Only counts and pins are reported after cleanup.
+Focused fixtures: `node --test scripts/podman-separation.test.mjs`.
+
+The receipt is container filesystem evidence only. No Checkride reviewer
+session, finding store, history surface, or seal is exercised. Do not use
+this receipt to close #467/#33.
+
+The default transport binds seat aliases to the full IDs returned by
+successful starts. It does not retry or remove an unconfirmed start. Use
+an exclusive disposable engine: volume labels are checked, but Podman
+does not provide atomic conditional removal by label. Reconcile ambiguous
+starts and cleanup failures privately before another trial.
