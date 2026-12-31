@@ -66,14 +66,35 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
       }})
   }
   // Host-only adapter, not a config object, tool argument or model response.
+  // Bundled harnesses can load after a plugin registers. Pin the observer
+  // itself now, but query its live producer at each decision boundary.
+  const witnessed = flight?.executor?.transport === 'isolated'
+  const observer = witnessed ? api.reviewCompletionObserver : undefined
+  const missingReceipt = witnessed && (observer?.version !== 1 || !Object.isFrozen(observer) ||
+    typeof observer.take !== 'function' || typeof observer.available !== 'function')
+  function receiptReady() {
+    if (!witnessed) return true
+    try {
+      return !missingReceipt && api.reviewCompletionObserver === observer && observer.available() === true
+    } catch { return false }
+  }
   const dedicated = api.config?.agents?.entries?.[worker]?.sandbox?.backend === 'iron-bird-review'
   let provider = api.reviewHost
   if (dedicated) {
     provider = undefined
-    if (api.registrationMode === 'full') {
+    if (!missingReceipt && api.registrationMode === 'full') {
       try {
         const sdk = createRequire(import.meta.url)('openclaw/plugin-sdk/sandbox')
-        provider = registerReviewHost(api,sdk,qualification)
+        const active = flight?.executor ? {
+          executor:flight.executor,
+          input(event,ctx) { pending.get(ctx.sessionKey).input(event,ctx) },
+          qualify(batch) {
+            const a = pending.get(batch[0].reply.sessionKey)
+            requireIt(a && a.qualify === pending.get(batch[1].reply.sessionKey)?.qualify)
+            return a.qualify(batch)
+          }
+        } : undefined
+        provider = registerReviewHost(api,sdk,qualification,active)
       } catch {
         api.logger?.warn('Checkride: reviewer workspace provider unavailable. No reviewers started.')
       }
@@ -89,26 +110,38 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
   const granted = api.config?.plugins?.entries?.['iron-bird-review-board']?.hooks?.allowConversationAccess === true
   const plan = templates.get('iron_bird_review_plan')
   const launch = templates.get('iron_bird_review_launch')
-  const missing = !supported ? 'reviewer-workspaces' : !granted ? 'hook-grant' :
+  const unavailable = missingReceipt ? 'native-request-receipt' : !supported ? 'reviewer-workspaces' : !granted ? 'hook-grant' :
     typeof api.on !== 'function' || !launch || !host?.getCurrentExecution || !api.runtime.agent?.session?.getSessionEntryAsync ||
     !api.runtime.sandbox?.resolveWorkspaceAuthority ? 'execution-binding' : null
   api.registerTool({...plan, async execute(...args) {
     const result = await plan.execute(...args)
     if (result.details.status === 'planned') {
+      const missing = receiptReady() ? unavailable : 'native-request-receipt'
       result.details.connection = missing ? { status:'blocked', stage:missing } : { status:'available' }
       if (missing) result.content[0].text += ' Connected review unavailable: '+missing+'.'
     }
     return result
   }})
-  if (missing) {
+  function blocked(missing) {
+    return { isError:true, details:{ status:'blocked', archived:false, connection:{status:'blocked',stage:missing} },
+      content:[{type:'text',text:'Connected Checkride unavailable: '+missing+'. No reviewers started.'}] }
+  }
+  if (unavailable) {
     if (launch) api.registerTool({...launch, async execute() {
-      return { isError:true, details:{ status:'blocked', archived:false, connection:{status:'blocked',stage:missing} },
-        content:[{type:'text',text:'Connected Checkride unavailable: '+missing+'. No reviewers started.'}] }
+      return blocked(receiptReady() ? unavailable : 'native-request-receipt')
     }}, { optional:true })
     return
   }
   api.on('llm_input', (event, ctx) => pending.get(ctx.sessionKey)?.input(event,ctx))
-  api.on('subagent_ended', event => pending.get(event.targetSessionKey)?.ended(event))
+  api.on('subagent_ended', event => {
+    const target = pending.get(event.targetSessionKey)
+    target?.ended(event)
+    if (flight?.executor) {
+      for (const seat of pending.values()) {
+        if (seat !== target) seat.other(event.runId)
+      }
+    }
+  })
   api.on('before_tool_call', (_, ctx) => pending.get(ctx.sessionKey)?.reject())
   const rideKey = id => hash(JSON.stringify([policy.projectId,policy.revision,policy.pin,id]))
   function start(ctx, args) {
@@ -222,7 +255,26 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
         seat.runtimeContext = []
         log.set(id, seat)
         pending.set(sessionKey, {
-          ended(event) { ended(event) },
+          qualify:insideAttempts,
+          ended(event) {
+            if (flight?.executor) {
+              if (seat.ended || !text(event.runId) || event.targetKind !== 'subagent' ||
+                event.outcome !== 'ok' || event.error || (seat.ackId && event.runId !== seat.ackId))
+                fault('reviewer-completion')
+              seat.ended = event.runId
+            }
+            ended(event)
+          },
+          other(run) {
+            if (!text(run)) return
+            if (seat.ackId) {
+              if (seat.ackId === run) fault('reviewer-completion')
+            } else {
+              seat.conflicts ??= new Set()
+              if (seat.conflicts.size >= 64) fault('reviewer-completion')
+              else seat.conflicts.add(run)
+            }
+          },
           reject() { fault('reviewer-tool-call') },
           input(event, context) {
             try {
@@ -267,6 +319,11 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
         })
         const ack = await lease.subagent.run(request)
         requireIt(ack?.sessionKey === sessionKey && text(ack.runId) && !leases.has(ack.runId))
+        if (flight?.executor) {
+          seat.ackId = ack.runId
+          if (seat.conflicts?.has(ack.runId) || (seat.ended && seat.ended !== ack.runId))
+            fault('reviewer-completion')
+        }
         leases.set(ack.runId, lease)
         return ack
       },
@@ -328,6 +385,16 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
       }))
       current()
     }
+    // Both attempts must still be live for signed access. The board checks
+    // both collected replies independently before consuming these receipts.
+    async function insideAttempts(batch) {
+      current()
+      requireIt(flight?.executor && !checking && granted && log.size === 2 &&
+        [...log.values()].every(s => s.pairs.length === 1 && !s.needsReport))
+      checking = true
+      await revalidate()
+      return qualifyFindings(batch,log,revalidate,bounded)
+    }
     const adapter = {
       runtime, config:api.config, pluginConfig:policy,
       registerTool:tool => calls.set(tool.name,tool),
@@ -371,11 +438,14 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
               stage = 'execution-binding'
               await revalidate()
               stage = 'finding-access'
+              if (flight?.executor) return provider.consume(batch)
               return qualifyFindings(batch,log,revalidate,bounded)
             })
             current()
-            stage = 'seal'
-            board = coordinator.seal(result,observations,receipts)
+            if (!flight?.executor) {
+              stage = 'seal'
+              board = coordinator.seal(result,observations,receipts)
+            }
             // Don't publish findings if a workspace couldn't be reconciled.
             stage = 'cleanup'
             await releaseWorkspaces()
@@ -384,6 +454,10 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
             stage = 'execution-binding'
             await revalidate(true)
             current()
+            if (flight?.executor) {
+              stage = 'seal'
+              board = coordinator.seal(result,observations,receipts)
+            }
             stage = 'journal'
             const rows = board.reveal()
             let exercise
@@ -399,10 +473,12 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
             kept = true
             api.logger?.info('Checkride revealed: 2 findings; reviewer leases 4 own reads, 2 denials')
             d.connection = { status:'revealed', boundary:'private-findings', ...(exercise ? {exercise} : {}),
-              sandboxEvidence:[...log.values()].some(s => s.needsReport) ? 'bound-run-report' : 'input-hook', localFilesystem:'not-attested', ...counts, findings }
+              ...(flight?.executor ? {liveQualified:false,provider:flight.executor.transport === 'isolated' ? 'openai/gpt-6-luna' : 'ib467/fixture'} : {}),
+              sandboxEvidence:flight?.executor ? 'diagnostic-executor' : [...log.values()].some(s => s.needsReport) ? 'bound-run-report' : 'input-hook', localFilesystem:'not-attested', ...counts, findings }
             d.isolationEvidence = 'host-receipts'
             d.archived = true
             result.content = [{type:'text',text:'Two findings sealed and revealed. Private finding access checked, not filesystem or Gateway history. No approval. Untrusted findings: '+JSON.stringify(findings)}]
+            if (flight?.executor) result.content[0].text = 'Synthetic executor test, not live qualification. '+result.content[0].text
             if (exercise) result.content[0].text += ' Separate synthetic objection (not a reviewer finding): '+JSON.stringify(exercise)
           } catch {
             if (qualification && cleanupFailed)
@@ -424,6 +500,7 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
   api.registerTool(ctx => ({...launch,
     description:'Start Checkride only on explicit direction. Launch two reviewers on the configured pin. Only reveal and journal both after verified private finding checks. Does not verify Gateway history or approve work. In code mode, look for openclaw__iron_bird_review_launch; use the exact listed name and schema.',
     async execute(callId,args) {
+      if (!receiptReady()) return blocked('native-request-receipt')
       const input = structuredClone(args)
       return start(ctx,input).execute(callId,input)
     }

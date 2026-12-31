@@ -422,10 +422,15 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
 // different board. Keep the ordinary plugin and its three tools unchanged.
 const flightRegistrations = new WeakMap()
 const flightPin = '41ef098faf172b04b12c2f42da267fac30bc945a550c4168d1e0498f36094507'
-export function prepareFlightReview(api, checkrideId) {
+export function prepareFlightReview(api, checkrideId, executor) {
   check(qualificationBuild && !flightRegistrations.has(api), 'Flight exercise unavailable')
   nonblank(checkrideId)
-  const flight = {checkrideId}
+  // Only the test registration, never configuration or a tool call, can
+  // install a transport. It cannot change the normal serving profile.
+  if (executor !== undefined) check(executor?.owner && executor.harness === 'ib467' &&
+    api.config?.agents?.entries?.['iron-bird-reviewer']?.model?.primary === 'ib467/fixture',
+    'Unverified flight transport')
+  const flight = {checkrideId,executor:executor && Object.freeze({...executor})}
   flightRegistrations.set(api,flight)
   return (challengeId, respond) => {
     check(typeof flight.finish === 'function', 'Flight exercise unavailable')

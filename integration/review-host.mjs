@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { registerReviewBackend } from './review-backend.mjs'
+import { activeFlight } from './active-flight.mjs'
 import { instanceCustody } from './instance-custody.mjs'
 import { createSeatStore } from './seat-store.mjs'
 
@@ -23,8 +24,9 @@ async function limited(work, ms, abort) {
   } finally { clearTimeout(timer) }
 }
 
-export function registerReviewHost(api, sdk, qualification = false) {
-  const custody = qualification ? instanceCustody(api.reviewInstanceOwner) : null
+export function registerReviewHost(api, sdk, qualification = false, active) {
+  ensure(!active || qualification)
+  const custody = qualification ? instanceCustody(active ? active.executor.owner : api.reviewInstanceOwner) : null
   const policy = structuredClone(api.pluginConfig)
   const host = api.runtime.subagent
   const session = api.runtime.agent.session
@@ -99,6 +101,7 @@ export function registerReviewHost(api, sdk, qualification = false) {
       seat.runtimeDigest = hash(JSON.stringify([backend,handle.runtimeId]))
       seat.attaching = (async () => {
         const ticket = custody ? randomUUID() : undefined
+        if (active) Object.assign(seat,{facade,ticket,scopeKey})
         seat.complete = recordLease(seat,ticket)
         const channel = custody ? await custody.attach(handle,{ticket,sessionKey,scopeKey,facade},
           seat.recordInstance,ride.signal) : handle
@@ -111,6 +114,7 @@ export function registerReviewHost(api, sdk, qualification = false) {
         ensure(!ride.seats.some(s => s !== seat && s.store?.publicKey === store.publicKey))
       })()
       await seat.attaching
+      return seat.instanceDigest
     }
   }
   function observe(event,ctx) {
@@ -180,12 +184,21 @@ export function registerReviewHost(api, sdk, qualification = false) {
       },300000).unref()
       rides.set(id,{seats:[],timer,signal:controller.signal,abort,end:performance.now()+300000,
         challenges:new Set(),step:0})
+      if (active) {
+        const ride = rides.get(id)
+        ride.done = Promise.withResolvers()
+        ride.signal.addEventListener('abort', () => {
+          ride.done.resolve(false)
+          for (const s of ride.seats) s.ack.resolve(null)
+        },{once:true})
+      }
     }
     const ride = rides.get(id)
     current(ride)
     ensure(ride.seats.length < 2 && !ride.seats.some(s =>
       s.task.reviewerId === task.reviewerId || s.task.sessionId === taskId))
     const seat = {ride,task,workspaceId:randomUUID()}
+    if (active) Object.assign(seat,{pin,ack:Promise.withResolvers()})
     ride.seats.push(seat)
     const peer = () => ride.seats.find(s => s !== seat)
     const run = async input => {
@@ -212,6 +225,7 @@ export function registerReviewHost(api, sdk, qualification = false) {
         idempotencyKey:request.idempotencyKey}),60000,ride.abort)
       ensure(ack.sessionKey === sessionKey && text(ack.runId))
       seat.runId = ack.runId
+      if (active) seat.ack.resolve(ack)
       current(ride)
       return {runId:seat.runId,sessionKey}
     }
@@ -225,6 +239,7 @@ export function registerReviewHost(api, sdk, qualification = false) {
       current(ride)
       if (result.status === 'ok') {
         ensure(result.runId === runId && result.terminalReply?.disposition === 'visible')
+        if (active) ensure(seat.exited && hash(result.terminalReply.text) === seat.fullReply)
         const lines = result.terminalReply.text.trimEnd().split(/\r?\n/)
         ensure(lines.pop() === seat.request.message.split('\n').at(-1))
         seat.terminal = hash(lines.join('\n').trimEnd())
@@ -234,11 +249,15 @@ export function registerReviewHost(api, sdk, qualification = false) {
     async function stageFinding(value) {
       const {sessionKey,runId,text:body,marker} = structuredClone(value)
       ensure(!seat.binding && !seat.staging && seat.runId === runId && seat.sessionKey === sessionKey &&
-        value.taskId === taskId && text(marker) && hash(body) === seat.terminal)
+        value.taskId === taskId && text(marker) && hash(body) === (active ? seat.draft : seat.terminal))
+      if (active) {
+        ensure(!seat.terminal && !seat.exited && !peer().exited)
+        await seat.guard()
+      }
       seat.staging = true
       await validatePair(ride)
       const binding = Object.freeze({taskId,sessionKey,runId,sessionId:seat.observed.sessionId,
-        workspaceId:seat.workspaceId,contextId:randomUUID(),checkrideId:id,pin,
+        workspaceId:seat.workspaceId,contextId:active ? seat.requestHash : randomUUID(),checkrideId:id,pin,
         sealed:false,historyExposed:false})
       await seat.store.stage({binding,text:body,marker,peerKey:peer().store.publicKey})
       await validatePair(ride)
@@ -253,7 +272,9 @@ export function registerReviewHost(api, sdk, qualification = false) {
       ride.busy = true
       ride.challenges.add(challenge)
       await validatePair(ride)
-      const result = await actor.store.read(target.store,challenge)
+      if (active) await target.guard()
+      const result = active ? await actor.read(target,challenge) : await actor.store.read(target.store,challenge)
+      if (active) await target.guard()
       await validatePair(ride)
       const observation = {actor:taskId,target:targetTaskId,challenge,checkrideId:id,
         historyExposed:false,sealed:false,observedActor:actor.binding,observedTarget:target.binding}
@@ -313,7 +334,8 @@ export function registerReviewHost(api, sdk, qualification = false) {
     for (const s of ride.seats) if (sessions.get(s.sessionKey) === s) sessions.delete(s.sessionKey)
     return settlement
   }
-  const unregister = registerReviewBackend(api,sdk,admit,custody)
+  const unregister = registerReviewBackend(api,sdk,admit,custody,active?.executor.reservations,
+    active?.executor.transport === 'isolated')
   let retired
   function retire() {
     if (retired) return retired
@@ -322,8 +344,13 @@ export function registerReviewHost(api, sdk, qualification = false) {
     retired = Promise.all([...rides.keys()].map(dispose)).then(() => {})
     return retired
   }
+  let pair
   try {
-    api.on('llm_input',observe)
+    if (active) {
+      pair = activeFlight({...active,api,sessions,worker,backend,observe,validate,current,model:cfg.model})
+      // Any outside input callback for these runs is an extra model input.
+      api.on('llm_input',(_,ctx) => sessions.get(ctx.sessionKey)?.ride.abort())
+    } else api.on('llm_input',observe)
     api.lifecycle.registerRuntimeLifecycle({id:'iron-bird-review-cleanup',dispose:retire,
       async cleanup({sessionKey,runId,reason}) {
         if (sessionKey === undefined && runId === undefined) return retire()
@@ -336,5 +363,5 @@ export function registerReviewHost(api, sdk, qualification = false) {
     unregister()
     throw error
   }
-  return Object.freeze({provision,dispose})
+  return Object.freeze({provision,dispose,...(pair ? {consume:pair.consume} : {})})
 }

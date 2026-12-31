@@ -8,7 +8,7 @@ const agent='iron-bird-reviewer', id='iron-bird-review'
 const key='agent:'+agent+':subagent:synthetic'
 const scope=key+':workspace:'+createHash('sha256').update('/lab').digest('hex').slice(0,32)
 
-async function setup() {
+async function setup(witnessed=false,commitment) {
   let factory, seen, release, active=false, loose=0, removals=0
   function unbound(){ loose++; return {} }
   const raw={id:'openshell',runtimeId:'synthetic-seat',runtimeLabel:'test',configLabel:'openclaw',
@@ -36,8 +36,10 @@ async function setup() {
       seen=facade
       release=done
       active=true
+      if(witnessed)assert.throws(()=>facade.isolatedCompletionInstanceDigest)
+      return commitment
     }
-  },owner)
+  },owner,undefined,witnessed)
   const handle=await factory({sessionKey:key,scopeKey:scope,agentWorkspaceDir:'/lab',cfg,
     assertRuntimeCurrent(){assert.equal(loose,0)}})
   assert.notEqual(handle,raw)
@@ -75,5 +77,21 @@ test('qualification binds the filesystem callback to the original object without
   await release()
   unregister()
   assert.throws(()=>handle.createFsBridge({sandbox}))
+  assert.deepEqual(counts(),[0,1])
+})
+
+test('only an active witnessed lease exposes its original instance commitment',async()=>{
+  const digest=createHash('sha256').update('original').digest('hex')
+  for(const invalid of [undefined,'','name',digest+'0'])await assert.rejects(setup(true,invalid))
+  const normal=await setup(false,digest)
+  assert.equal(normal.handle.isolatedCompletionInstanceDigest,undefined)
+  await normal.release()
+  normal.unregister()
+  const {handle,release,counts,unregister}=await setup(true,digest)
+  assert.equal(handle.isolatedCompletionInstanceDigest,digest)
+  assert.ok(Object.isFrozen(handle))
+  await release()
+  assert.throws(()=>handle.isolatedCompletionInstanceDigest)
+  unregister()
   assert.deepEqual(counts(),[0,1])
 })
