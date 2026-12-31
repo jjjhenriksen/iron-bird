@@ -7,6 +7,34 @@ optional, and an acknowledgment cannot prove isolation.
 
 Synthetic example · `iron_bird_review_plan`, `iron_bird_review_challenge`, `iron_bird_review_launch`
 
+## Find Checkride in chat
+
+For a coordinator workspace, use this note under **Tools** in `AGENTS.md`:
+
+> For Checkride, inspect the tools available in this session. In OpenClaw
+> code mode, look for `openclaw__iron_bird_review_plan` to plan and
+> `openclaw__iron_bird_review_launch` to start. Use the exact listed name
+> and schema. Planning never authorizes launch. Start only on explicit
+> direction. If a tool is missing or ambiguous, stop. Do not change
+> permissions, substitute another tool or retry an uncertain call.
+
+Some hosts expose bare keys or dotted names instead. For example, to
+**locate** the launcher in code mode without calling it:
+
+```js
+const names = new Set([
+  'openclaw__iron_bird_review_launch',
+  'openclaw.iron_bird_review_launch',
+  'iron_bird_review_launch'
+])
+const matches = ALL_TOOLS.filter(tool => names.has(tool.name))
+if (matches.length !== 1) throw Error('Checkride launch unavailable or ambiguous')
+const launcher = matches[0].name
+```
+
+A catalog match is not a launch receipt. Keep the bare keys in plugin
+configuration. These spellings do not add aliases or grant access.
+
 ## Use and limits
 
 From the repository root on Node 24, run:

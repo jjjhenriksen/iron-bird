@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { Script } from 'node:vm'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -100,6 +101,63 @@ test('packaged digest detects a change inside the Control UI directory', async t
   assert.notEqual(digest(), before)
   writeFileSync(path, original)
   assert.equal(digest(), before)
+})
+
+test('packaged Checkride hints identify the callable tool without implying a launch', async t => {
+  const { entry, root } = await stage(t)
+  const guide = readFileSync(join(root, 'README.md'), 'utf8')
+  const snapshot = '{"synthetic":true}'
+  const required = ['time', 'dates']
+  const project = { projectId:'flight', revision:1, scope:'synthetic',
+    pin:createHash('sha256').update(snapshot).digest('hex') }
+  const request = { ...project, id:'discovery', schemaVersion:1,
+    reviewers:required.map(id => ({ id, kind:'agent' })) }
+  const code = guide.match(/```js\n(const names = new Set[\s\S]*?)\n```/)[1]
+  const example = new Script(code + '\nlauncher')
+  for (const prefix of ['openclaw__', 'openclaw.', '']) {
+    const calls = []
+    const catalog = new Map()
+    const api = {
+      pluginConfig:{ ...project, required, minimum:2, allowPlanning:true },
+      runtime:{ subagent:{ run({sessionKey}) {
+        calls.push(sessionKey)
+        return { sessionKey, runId:'synthetic-' + calls.length }
+      } } },
+      registerTool(tool) { catalog.set(prefix + tool.name, tool) }
+    }
+    const lookup = (...extra) => example.runInNewContext({
+      ALL_TOOLS:[...catalog.keys(), ...extra].map(name => ({ name }))
+    }, { timeout:1000 })
+    entry.register(api)
+    assert.throws(() => lookup(), /unavailable or ambiguous/)
+    assert.throws(() => lookup('other__iron_bird_review_launch'), /unavailable or ambiguous/)
+    const planner = catalog.get(prefix + 'iron_bird_review_plan')
+    assert.match(planner.description, /openclaw__iron_bird_review_plan\b/)
+    assert.ok(guide.includes('openclaw__iron_bird_review_plan'))
+    assert.equal((await planner.execute('plan', request)).details.status, 'planned')
+    assert.equal(calls.length, 0)
+
+    catalog.clear()
+    api.pluginConfig.allowLaunch = true
+    entry.register(api)
+    if (prefix === 'openclaw__') {
+      assert.ok(!catalog.has('iron_bird_review_launch') && !catalog.has('openclaw.iron_bird_review_launch'))
+    }
+    assert.throws(() => lookup(prefix ? 'iron_bird_review_launch' : 'openclaw__iron_bird_review_launch'),
+      /unavailable or ambiguous/)
+    const launch = catalog.get(lookup())
+    assert.match(launch.description, /openclaw__iron_bird_review_launch\b/)
+    assert.equal(calls.length, 0)
+    assert.equal((await launch.execute('start', { ...request, snapshot })).details.status, 'dispatched')
+    assert.equal(calls.length, 2)
+
+    catalog.clear()
+    api.pluginConfig.connected = true
+    entry.register(api)
+    const blocked = await catalog.get(lookup()).execute('blocked', { ...request, snapshot })
+    assert.equal(blocked.details.connection.stage, 'reviewer-workspaces')
+    assert.equal(calls.length, 2)
+  }
 })
 
 test('standalone Review Board discovers one planner and enforces the host snapshot', async t => {
