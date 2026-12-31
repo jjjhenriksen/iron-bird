@@ -33,14 +33,23 @@ export function validateReceipt(input, task, pin, issuedAt, sealedAt, seals) {
 // Scope the synchronous seal calls by native session ID, not wrapper identity.
 // No attempt state survives the call or travels in an exported receipt.
 const activePairs = new Map()
-export function sealPair(board, pending) {
+export function sealPair(board, pending, { exactReplies = false } = {}) {
   const ids = pending.map(entry => entry.sessionId)
   check(ids.length === 2 && ids[0] !== ids[1] && !ids.some(id => activePairs.has(id)),
     'expected two available sessions')
-  const attempt = {}
+  const attempt = exactReplies ? {
+    staged:new Map(), expected:new Map(pending.map(({ sessionId, rows }) => {
+      check(rows.length === 1, 'expected one terminal reply')
+      return [sessionId, Buffer.from(nonblank(rows[0].text), 'utf8')]
+    }))
+  } : {}
   for (const id of ids) activePairs.set(id, attempt)
   try {
     for (const { sessionId, rows, receipt } of pending) board.seal(sessionId, rows, receipt)
+    if (exactReplies) {
+      check(typeof attempt.commit === 'function', 'board did not verify paired intake')
+      attempt.commit()
+    }
   } finally {
     for (const id of ids) activePairs.delete(id)
     attempt.abortPartial?.()
@@ -93,7 +102,7 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
     return { ...base, id:key, type, actor:nonblank(actor), source:'checkride:' + id,
       timestamp:new Date().toISOString(), payload }
   }
-  function collect(rows, actor, sessionId) {
+  function collect(rows, actor, sessionId, destination = findings) {
     check(Array.isArray(rows), 'expected findings')
     const pending = Array.from(rows, ({ id, text, triage }) => {
       const payload = { text:nonblank(text), injected:!sessionId, sessionId }
@@ -106,12 +115,12 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
       }
       return event('finding', actor, payload, nonblank(id))
     })
-    const keys = new Set(findings.keys())
+    const keys = new Set(destination.keys())
     for (const row of pending) {
       check(!keys.has(row.id), 'duplicate finding')
       keys.add(row.id)
     }
-    for (const row of pending) findings.set(row.id, row)
+    for (const row of pending) destination.set(row.id, row)
     return pending.map(row => row.id)
   }
   collect(injected, 'fixture', null)
@@ -154,6 +163,29 @@ export function createCheckride({ schemaVersion, id, projectId, revision, scope,
         check(!seals.size || attempt.board === seals, 'paired collection requires a fresh board')
       }
       const now = Date.now()
+      if (attempt?.expected) {
+        check(pin && !seals.size && !attempt.staged.has(sessionId), 'expected fresh pinned intake')
+        if (!attempt.board) {
+          attempt.board = seals
+          attempt.findings = new Map(findings)
+        }
+        check(attempt.board === seals, 'paired intake must use one board')
+        const receipt = validateReceipt(reference, task, pin, issuedAt, now, attempt.staged)
+        const findingIds = collect(rows, task.reviewerId, sessionId, attempt.findings)
+        const stored = attempt.findings.get(findingIds[0])
+        check(findingIds.length === 1 && stored?.payload.sessionId === sessionId &&
+          Buffer.from(stored.payload.text, 'utf8').equals(attempt.expected.get(sessionId)),
+          'board intake differs from terminal reply')
+        attempt.staged.set(sessionId, { ...task, runId:receipt.runHash, receipt, findingIds,
+          sealedAt:new Date(now).toISOString() })
+        if (attempt.staged.size === sessions.length) attempt.commit = () => {
+          expect('sealed collection')
+          check(!seals.size, 'paired intake requires a fresh board')
+          for (const [key, row] of attempt.findings) findings.set(key, row)
+          for (const [key, seal] of attempt.staged) seals.set(key, seal)
+        }
+        return
+      }
       const receipt = pin ? validateReceipt(reference, task, pin, issuedAt, now, seals) : null
       const runId = receipt ? receipt.runHash : reference
       if (!receipt && runId !== null) {

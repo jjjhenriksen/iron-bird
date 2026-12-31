@@ -382,3 +382,116 @@ test('incomplete second receipt leaves both seats unsealed', async () => {
   }, 'sample', rehearsal([], 'incomplete')), /Unverified host receipt/)
   assert.deepEqual(calls, [])
 })
+
+test('combined acceptance seals exact terminal bytes only after bilateral controls', async () => {
+  const { collectPairedTerminal } = await import('./bridge.mjs')
+  for (const fault of [null, 'reverse', 'digest', 'wrong scope', 'intake bytes']) {
+    const events = [], b = pinned()
+    const text = ({ runId }) => '  exact ' + runId + '\n'
+    const receipt = binding => ({ runId:binding.runId, sessionId:binding.sessionKey,
+      turnId:'turn-' + binding.runId, terminalDisposition:'visible', rerouted:false,
+      successfulToolNames:[] })
+    const host = rehearsal(events, fault)
+    const result = collectPairedTerminal({ sessions:b.sessions,
+      seal(id, rows, receipt) {
+        events.push('seal')
+        if (fault === 'intake bytes' && receipt.reviewerId === 'dates')
+          rows = rows.map(row => ({ ...row, text:row.text.trimEnd() }))
+        return b.seal(id, rows, receipt)
+      },
+      reveal: () => b.reveal()
+    }, 'sample', {
+      ...host,
+      async read({ actor, target, challenge, agentSessionKey, targetSessionKey }) {
+        const observation = await host.read({ actor, target, challenge })
+        return { ...observation, route:'reviewer-history', targetSessionKey,
+          actorSessionKey:fault === 'wrong scope' ? 'coordinator' : agentSessionKey }
+      },
+      wait: binding => ({ runId:binding.runId, status:'ok', stopReason:'stop',
+        terminalReceipt:receipt(binding), terminalReply:{ disposition:'visible', text:text(binding) } }),
+      observe: binding => ({ ...binding, stream:'lifecycle', data:{ phase:'end',
+        executionSettled:true, stopReason:'stop', terminalReceipt:receipt(binding),
+        terminalReply:{ disposition:'visible',
+          text:fault === 'digest' && binding.runId === 'run-dates' ? 'other' : text(binding) } } })
+    })
+    if (fault) {
+      await assert.rejects(result, fault === 'intake bytes' ? /board intake differs/ : undefined)
+      if (fault === 'intake bytes') {
+        assert.equal(events.filter(e => e === 'seal').length, 2)
+        assert.throws(() => b.reveal(), /missing seals/)
+        const retry = rehearsal([])
+        const recovered = await collectPaired(b, 'sample', retry)
+        assert.equal(recovered.receipts.length, 2)
+      } else assert.ok(!events.includes('seal'))
+    } else {
+      const { reveal } = await result
+      assert.deepEqual(reveal.filter(e => e.type === 'finding').map(e => e.payload.text),
+        ['  exact run-time\n', '  exact run-dates\n'])
+    }
+  }
+})
+
+test('single Gateway gate feeds native history and terminal adapters into the real board', async () => {
+  const { collectGatewayCheckride } = await import('./bridge.mjs')
+  for (const transport of ['factory', 'stock'])
+  for (const fault of [null, 'peer', 'bytes', 'readonly', 'generation', ...(transport === 'stock' ? ['profile', 'profile drift'] : [])]) {
+    const b = pinned(), bindings = new Map(), reads = [], seals = []
+    const reply = (h, change = false) => ({ disposition:'visible',
+      text: change ? 'changed' : '  native ' + h.runId + '\n' })
+    const receipt = h => ({ runId:h.runId, sessionId:'gen-' + h.runId, turnId:'turn-' + h.runId,
+      terminalDisposition:'visible', rerouted:false, successfulToolNames:[] })
+    const result = collectGatewayCheckride({
+      sessions:b.sessions, seal(...args) { seals.push(reads.length); b.seal(...args) },
+      reveal:() => b.reveal()
+    }, 'sample', {
+      prepare(task) {
+        const runId = 'run-' + task.reviewerId
+        const sessionKey = 'agent:' + task.reviewerId + ':fresh'
+        const marker = 'marker-' + task.reviewerId
+        bindings.set(task.taskId, { runId, sessionKey, marker, sessionId:(fault === 'generation' ? 'foreign-' : 'gen-') + runId,
+          profileId:fault === 'profile' ? 'shared' : task.reviewerId, readOnly:fault !== 'readonly' })
+        return { ...task, runId, externalSessionId:sessionKey, marker }
+      },
+      resolveBinding: id => bindings.get(id),
+      ...(transport === 'stock' ? { requestAsReviewer(profileId, method, params) {
+        if (method === 'users.self') return { ok:true, payload:{ profile:{ id:profileId } } }
+        assert.equal(method, 'iron-bird.checkride.history')
+        const actor = [...bindings.values()].find(s => s.profileId === profileId)
+        const target = [...bindings.values()].find(s => s.sessionKey === params.sessionKey)
+        assert.equal(target.sessionId, params.sessionId)
+        reads.push([actor.sessionKey, target.sessionKey])
+        if (actor === target || fault === 'peer')
+          return { ok:true, payload:{ ...params, markerSha256:hash(target.marker) } }
+        return { ok:false, error:{ code:'FORBIDDEN', details:{ code:'SESSION_ACCESS_CHANGED' },
+          message:'Session access changed; reopen the session before continuing.' } }
+      } } : { createHistoryTool({ agentSessionKey, sessionReadScopeKey }) {
+        assert.equal(agentSessionKey, sessionReadScopeKey)
+        return { execute(_challenge, { sessionKey }) {
+          reads.push([agentSessionKey, sessionKey])
+          const match = [...bindings.values()].find(s => s.sessionKey === sessionKey)
+          return { details:agentSessionKey === sessionKey
+            ? { messages:[{ role:'user', content:match.marker }] }
+            : { status:fault === 'peer' ? 'not_found' : 'forbidden', error:'native denial' } }
+        } }
+      } }),
+      wait(h) {
+        if (fault === 'profile drift' && h.runId === 'run-dates')
+          [...bindings.values()].find(b => b.runId === 'run-time').profileId = 'replacement'
+        return { runId:h.runId, status:'ok', stopReason:'stop',
+          terminalReceipt:receipt(h), terminalReply:reply(h) }
+      },
+      observe: h => ({ ...h, stream:'lifecycle', data:{ phase:'end', executionSettled:true,
+        stopReason:'stop', terminalReceipt:receipt(h), terminalReply:reply(h, fault === 'bytes') } })
+    })
+    if (fault) {
+      await assert.rejects(result, fault === 'profile drift' ? /Reviewer profile changed/ : undefined)
+      assert.deepEqual(seals, [])
+    } else {
+      const { reveal } = await result
+      assert.deepEqual(seals, [6, 6])
+      assert.equal(reads.filter(([actor, target]) => actor !== target).length, 2)
+      assert.deepEqual(reveal.filter(e => e.type === 'finding').map(e => e.payload.text),
+        ['  native run-time\n', '  native run-dates\n'])
+    }
+  }
+})

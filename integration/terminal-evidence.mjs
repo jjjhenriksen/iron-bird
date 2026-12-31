@@ -100,3 +100,39 @@ function compareImport(launch, prior, receipts) {
     reply: { ...delivered, terminalReply:{ text } }, event: { ...audit, textSha256 }
   }) === 'matched' ? 'consistent' : 'digest-mismatch'
 }
+
+// Normalize the two native Gateway surfaces together: agent.wait has no
+// session key, so only the independently scoped event may establish it.
+export function adaptGatewayTerminal(handle, wait, event) {
+  // Check the original records before spreading or cloning. Hidden flags
+  // and accessors cannot become a successful terminal observation.
+  if (!wait || !event?.data || hasNegativeFlag(wait) || hasNegativeFlag(event.data) ||
+      wait.error || event.data.error || !id(handle?.sessionKey) || !id(handle?.runId) ||
+      Object.hasOwn(wait.terminalReply ?? {}, 'modelRouteChange') ||
+      Object.hasOwn(event.data.terminalReply ?? {}, 'modelRouteChange'))
+    throw Error('Native Gateway terminal binding not established')
+  const a = wait?.terminalReceipt
+  const b = event?.data?.terminalReceipt
+  const terminalReply = event?.data?.terminalReply
+  if (event?.stream !== 'lifecycle' || event.data?.phase !== 'end' ||
+      event.data.executionSettled !== true || event.data.aborted === true ||
+      event.data.stopReason !== 'stop' || terminalReply?.disposition !== 'visible' ||
+      typeof terminalReply.text !== 'string' || !terminalReply.text.isWellFormed() ||
+      event.runId !== handle.runId || event.sessionKey !== handle.sessionKey ||
+      wait?.runId !== handle.runId ||
+      (wait.sessionKey !== undefined && wait.sessionKey !== event.sessionKey) ||
+      ![a, b].every(r => r?.runId === handle.runId && id(r.sessionId) && id(r.turnId) &&
+        r.terminalDisposition === 'visible' && r.rerouted === false &&
+        Array.isArray(r.successfulToolNames) && r.successfulToolNames.length === 0) ||
+      a.sessionId !== b.sessionId || a.turnId !== b.turnId ||
+      a.assistantTranscriptIdempotencyKey !== b.assistantTranscriptIdempotencyKey) {
+    throw Error('Native Gateway terminal binding not established')
+  }
+  const completionId = hash(JSON.stringify([a.runId, a.sessionId, a.turnId,
+    a.assistantTranscriptIdempotencyKey ?? null]))
+  return {
+    reply: { ...wait, sessionKey:event.sessionKey, completionId },
+    event: { runId:event.runId, sessionKey:event.sessionKey, completionId,
+      textSha256:hash(terminalReply.text) }
+  }
+}

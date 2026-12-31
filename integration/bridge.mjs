@@ -30,7 +30,7 @@ export async function collectPaired(board, snapshot, adapter) {
 
 // Keep the board in the trusted coordinator. Only that coordinator should
 // authorize and call board.reveal() after inspecting the seal receipts.
-export async function sealPaired(board, snapshot, { prepare, read, finish }) {
+export async function sealPaired(board, snapshot, { prepare, read, finish, exactReplies = false }) {
   if (![prepare, read, finish].every(fn => typeof fn === 'function') ||
       !present(snapshot) || !snapshot.isWellFormed()) throw Error('Missing paired adapter or snapshot')
   // Standalone replay ships the sequential bridge without the probe helper.
@@ -74,7 +74,118 @@ export async function sealPaired(board, snapshot, { prepare, read, finish }) {
     for (const key of keys) delete reply[key]
     return reply
   })
-  return collectVerified(board, snapshot, finish, tasks, seats)
+  return collectVerified(board, snapshot, finish, tasks, seats, exactReplies)
+}
+
+// One acceptance path: six authenticated reads, both correlated terminal replies,
+// then paired sealing. Host adapters are responsible for authenticating both sources.
+export async function collectPairedTerminal(board, snapshot, { prepare, read, finish, wait, observe }) {
+  if (![prepare, read, finish, wait, observe].every(fn => typeof fn === 'function'))
+    throw Error('Missing live acceptance adapter')
+  const { adaptGatewayTerminal, collectTerminalEvidence } = await import('./terminal-evidence.mjs')
+  const handles = new Map()
+  const completions = new Set()
+  return collectPaired(board, snapshot, {
+    exactReplies:true,
+    async prepare(task) {
+      const seat = await prepare(task)
+      const binding = explicitFields(seat, ['runId', 'externalSessionId'])
+      handles.set(task.taskId, Object.freeze({ runId:binding.runId, sessionKey:binding.externalSessionId }))
+      return seat
+    },
+    async read(request) {
+      const actor = handles.get(request.actor)
+      const target = handles.get(request.target)
+      const result = await read(Object.freeze({ ...request, runId:actor.runId,
+        agentSessionKey:actor.sessionKey, sessionReadScopeKey:actor.sessionKey,
+        targetSessionKey:target.sessionKey }))
+      const route = explicitFields(result, ['route', 'actorSessionKey', 'targetSessionKey'])
+      if (route.route !== 'reviewer-history' || route.actorSessionKey !== actor.sessionKey ||
+          route.targetSessionKey !== target.sessionKey) throw Error('Unbound reviewer history read')
+      const { route:_, actorSessionKey:__, targetSessionKey:___, ...observation } = result
+      return observation
+    },
+    async finish(task) {
+      const handle = handles.get(task.taskId)
+      const result = await wait(handle)
+      const settled = await observe(handle)
+      const native = adaptGatewayTerminal(handle, result, settled)
+      const evidence = await collectTerminalEvidence(handle, {
+        wait:() => native.reply, observe:() => native.event
+      })
+      if (completions.has(evidence.completionId) || evidence.text.includes(String.fromCharCode(0)))
+        throw Error('Invalid terminal reply for board intake')
+      completions.add(evidence.completionId)
+      const receipt = explicitFields(await finish(task), receiptKeys.filter(key => key !== 'findings'))
+      return { ...receipt, findings:[{ id:task.taskId, text:evidence.text }] }
+    }
+  })
+}
+
+// Host entry point: only native, reviewer-scoped reads can supply denial evidence.
+export async function collectGatewayCheckride(board, snapshot, {
+  prepare, resolveBinding, createHistoryTool, requestAsReviewer, wait, observe
+}) {
+  if (![prepare, resolveBinding, wait, observe].every(fn => typeof fn === 'function') ||
+      (typeof createHistoryTool === 'function') === (typeof requestAsReviewer === 'function'))
+    throw Error('Missing native Checkride adapter')
+  const { gatewayReviewerHistory } = await import('./gateway-reviewer-history.mjs')
+  const generations = new Map()
+  const profiles = new Map()
+  const resolveStableBinding = async taskId => {
+    const binding = await resolveBinding(taskId)
+    if (!present(binding?.sessionId) ||
+        (generations.has(taskId) && generations.get(taskId) !== binding.sessionId))
+      throw Error('Reviewer session generation changed')
+    if (requestAsReviewer) {
+      if (!present(binding.profileId) ||
+          (profiles.has(taskId) && profiles.get(taskId) !== binding.profileId))
+        throw Error('Reviewer profile changed')
+      profiles.set(taskId, binding.profileId)
+    }
+    generations.set(taskId, binding.sessionId)
+    return binding
+  }
+  const nativeRead = requestAsReviewer
+    ? (await import('./stock-reviewer-history.mjs')).stockReviewerHistory({
+      resolveBinding:resolveStableBinding, requestAsReviewer })
+    : gatewayReviewerHistory({ resolveBinding:resolveStableBinding, createHistoryTool })
+  const denials = new Map()
+  const seats = new Map()
+  const taskByRun = new Map()
+  return collectPairedTerminal(board, snapshot, {
+    async prepare(task) {
+      const seat = await prepare(task)
+      seats.set(task.taskId, seat)
+      taskByRun.set(seat.runId, task.taskId)
+      return seat
+    },
+    async read(request) {
+      const evidence = await nativeRead(request)
+      if (evidence.status === 'denied') denials.set(request.actor, evidence)
+      return evidence
+    },
+    async wait(handle) {
+      const result = await wait(handle)
+      if (result?.terminalReceipt?.sessionId !== generations.get(taskByRun.get(handle.runId)))
+        throw Error('Terminal receipt differs from reviewer history generation')
+      return result
+    },
+    observe,
+    async finish(task) {
+      const seat = seats.get(task.taskId)
+      const { denialHash, deniedAt } = denials.get(task.taskId)
+      for (const [id, expected] of seats) {
+        const binding = await resolveStableBinding(id)
+        if (binding.runId !== expected.runId || binding.sessionKey !== expected.externalSessionId ||
+            binding.marker !== expected.marker || binding.readOnly !== true)
+          throw Error('Reviewer binding changed before seal')
+      }
+      const { taskId, reviewerId, revision, pin, runId, externalSessionId } = seat
+      return { taskId, reviewerId, revision, pin, runId, externalSessionId, denialHash, deniedAt,
+        peerAccess:'denied', fresh:true, isolated:true, readOnly:true }
+    }
+  })
 }
 
 // Host, not reviewer text, must attest isolation, provenance and grants.
@@ -84,7 +195,7 @@ export async function collect(board, snapshot, run) {
   return collectVerified(board, snapshot, run, board.sessions)
 }
 
-async function collectVerified(board, snapshot, run, tasks, seats) {
+async function collectVerified(board, snapshot, run, tasks, seats, exactReplies) {
   const pin = digest(snapshot)
   const pending = []
   const sessions = new Set()
@@ -117,7 +228,7 @@ async function collectVerified(board, snapshot, run, tasks, seats) {
   }
   // No board mutation until every isolation receipt passes. Checkride
   // aborts partial pairs; sequential callers retain per-session recovery.
-  if (seats) sealPair(board, pending)
+  if (seats) sealPair(board, pending, { exactReplies })
   else for (const { sessionId, rows, receipt } of pending) board.seal(sessionId, rows, receipt)
   const receipts = pending.map(entry => entry.receipt)
   if (seats) return { receipts }
