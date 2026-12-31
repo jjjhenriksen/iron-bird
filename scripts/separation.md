@@ -102,3 +102,59 @@ ordinary attempt. Counts are per receiving seat, not per occurrence. Blocked
 means no usable denominator. Observed means no literal peer marker in those
 attempts only, not semantic isolation. The caller must establish completeness,
 authenticity, independent controls and marker secrecy; the reducer cannot.
+
+## In-process reviewer-history policy
+
+`reviewerHistoryPolicy(pin, seats, access)` is a host-side policy primitive,
+not a Gateway adapter or API. The authenticated owner argument must come
+from the host's existing reviewer context, never from request fields or
+coordinator impersonation. An unrecognized owner or a stale dispatch does
+not produce a denial receipt. A valid peer request receives an explicit
+policy denial without opening peer storage. An own request returns only
+the marker through the host's reviewer-scoped read.
+
+The host must hold a consistent live snapshot of both dispatches and the
+pre-seal ride through the callback and marker read, enforce the caller's
+ordinary access restrictions, and honor cancellation. Do not wrap a
+coordinator history API or backfill current fields from the pin. The
+functional tests use in-process synthetic records and storage; live
+Gateway wiring and separate runtime qualification remain required.
+
+## Disposable Checkride orchestration
+
+`runDisposableCheckride(host)` in `scripts/checkride-separation.mjs` creates
+a real Checkride board and launches its two tasks on one pinned synthetic
+input. It does not seal or reveal. Mount this only in a trusted disposable
+host with independently observed task, run, session, context and private
+workspace identities. `host.launch` must use actual reviewer launches, stage
+the synthetic finding privately and verify that history is not exposed.
+`host.readFinding` must execute the ordinary scoped operation as the bound
+reviewer, report the currently observed identities, both seats’ input pins, and pre-seal state for
+that operation, and distinguish explicit denial from all other failures.
+Never substitute coordinator reads, reconstruct observations from launch
+arguments or hand an adapter general history authority. The host is
+responsible for deadlines and reconciliation/cleanup of unconfirmed starts.
+`host.dispose` must run even on partial launch and be idempotent.
+
+Run `node --test scripts/checkride-separation.test.mjs` for local synthetic
+fixtures. These exercise the real board's task creation, not actual
+reviewer sessions. The file runner above is not an adapter for this path.
+
+`createDisposableReviewerHost(runtime)` wires this protocol to the stock
+`reviewerLauncher` and `reviewerCandidate`. The operator supplies an existing
+disposable runtime: `provision({ task, pin })` returns a unique private workspace
+lease with its observed workspace ID, reviewer agent ID, and supported subagent
+`run` / `waitForRun` binding. The adapter sends both reviewers the same pinned
+input with tools and delivery disabled, requires matching terminal run/session
+identities, and calls the lease’s `stageFinding` with the unsealed candidate and
+synthetic marker. Staging must attest the actual workspace, task, pin, ride,
+session and run; acknowledgments alone are not evidence.
+
+Each probe calls the originating lease’s `readFinding({ targetTaskId, challenge })`
+and passes through its actual policy result. It must report both bindings and
+current input pins, including on an explicit denial; no generic history reader
+or coordinator lookup may substitute. The runtime owns bounded operations and
+`dispose(checkrideId)` reconciles all allocations and starts, even partial ones.
+The bundled runtime in the tests is a fixture, not a live provider. No
+Gateway method, persistent agent, or policy change is required by this adapter,
+but a supported host must supply the leases and scoped read to run it live.
