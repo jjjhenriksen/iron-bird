@@ -202,3 +202,93 @@ test('even new commitments cannot repair missing or crossed links',async t=>{
     assert.equal(check(report,pins,JSON.stringify(rows),correction).status,'blocked',String(edit))
   }
 })
+
+// #46. The host authority below is simulated; the runner and journal are real.
+import { chmodSync, existsSync, readFileSync, realpathSync, appendFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { startDirectedFlight, recoverDirectedFlight } from './flight-recovery.mjs'
+
+async function directed(t) {
+  const {report,pins,archive,correction} = await exercise(t)
+  const dir = realpathSync(mkdtempSync(join(tmpdir(),'ib-rerun-')))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const path = join(dir,'review.sqlite')
+  const box = openBlackBox({path})
+  box.importJSON(JSON.stringify(report.events))
+  box.close()
+  chmodSync(path,0o600)
+  const [direction,build] = JSON.parse(archive).slice(9,11).map(e=>e.payload.record)
+  delete correction.archiveSha256
+  correction.sha256 = build.implementation.sha256 =
+    '77d5a37805d8c87dbdeb1f77a63d6b040263a356d92030b7250c798f4ed26e92'
+  const facts = {report,pins,correction,direction,build}
+  return {path,facts,read(){
+    const db = openBlackBox({path})
+    try { return db.replay(pins.projectId) } finally { db.close() }
+  }}
+}
+
+test('No new execution after interrupted CR-001 dispatch or lost commit acknowledgement',async t=>{
+  const {path,facts,read} = await directed(t)
+  const crash = stage => {
+    const child = spawnSync(process.execPath,['--input-type=module','-e',`
+      import { readFileSync, writeSync } from 'node:fs'
+      import { startDirectedFlight, recoverDirectedFlight } from './flight-recovery.mjs'
+      const {path,facts,retained} = JSON.parse(readFileSync(0))
+      const value = retained ? recoverDirectedFlight(path,facts,retained).appended
+        : startDirectedFlight(path,facts,()=>true)
+      writeSync(1, JSON.stringify(value))
+      process.kill(process.pid,'SIGKILL')
+    `],{env:{},cwd:import.meta.dirname,input:JSON.stringify({path,facts,retained:stage}),timeout:8000})
+    assert.equal(child.signal,'SIGKILL',child.stderr.toString())
+    return JSON.parse(child.stdout)
+  }
+  const retained = crash()
+  assert.equal(read().length,9)
+  assert.throws(()=>startDirectedFlight(path,facts,()=>true),/EEXIST/)
+  assert.throws(()=>recoverDirectedFlight(path,facts,{...retained,commitment:digest('other')}))
+  assert.throws(()=>recoverDirectedFlight(path,facts,{...retained,archiveSha256:digest('other')}))
+  assert.equal(read().length,9)
+  assert.equal(crash(retained),3)
+  assert.equal(hash(read()),retained.archiveSha256)
+  const {replay,appended} = recoverDirectedFlight(path,facts,retained)
+  assert.equal(appended,0)
+  assert.equal(replay.authenticated,false)
+  assert.equal(replay.status,'passed')
+  assert.deepEqual(replay.after.cases.map(c=>c.actual),[{minutes:225,days:1},{minutes:225,days:0}])
+  assert.equal(read().length,12)
+  assert.throws(()=>startDirectedFlight(path,facts,()=>true))
+})
+
+test('Bad directions, unauthorized runner or wrong bytes create no reservation; uncertain start stays spent',async t=>{
+  const {path,facts,read} = await directed(t)
+  const {direction,correction} = facts
+  for (const change of [{direction:null},{direction:{...direction,student:'other'}},
+    {correction:{...correction,authorized:false}},{correction:{...correction,runner:correction.implementer}},
+    {correction:{...correction,sha256:digest('different')}}])
+    assert.throws(()=>startDirectedFlight(path,{...facts,...change},()=>true))
+  assert.throws(()=>startDirectedFlight(path,facts,()=>false))
+  assert.equal(existsSync(path+'.started'),false)
+  let n=0
+  assert.throws(()=>startDirectedFlight(path,facts,()=>++n<2))
+  assert.equal(existsSync(path+'.started'),true)
+  assert.equal(existsSync(path+'.result'),false)
+  assert.throws(()=>startDirectedFlight(path,facts,()=>true),/EEXIST/)
+  assert.throws(()=>recoverDirectedFlight(path,facts,{}))
+  assert.equal(read().length,9)
+})
+
+test('A partial journal or a changed checkpoint cannot be completed by replay',async t=>{
+  for (const target of ['partial','result','claim']) {
+    const {path,facts,read}=await directed(t)
+    const retained=startDirectedFlight(path,facts,()=>true)
+    if (target==='partial') {
+      const box=openBlackBox({path})
+      box.append(JSON.parse(readFileSync(path+'.result')).tail[0])
+      box.close()
+    } else appendFileSync(path+(target==='claim'?'.started':'.result'),' ')
+    const prior=read()
+    assert.throws(()=>recoverDirectedFlight(path,facts,retained))
+    assert.deepEqual(read(),prior)
+  }
+})
