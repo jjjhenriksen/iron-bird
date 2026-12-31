@@ -102,6 +102,10 @@
     "integration/seat-store.mjs",
     "integration/seat-store.py",
     "integration/seat-store.test.mjs",
+    "integration/gateway-reviewer-history.mjs",
+    "integration/gateway-reviewer-history.test.mjs",
+    "integration/stock-reviewer-history.mjs",
+    "integration/stock-reviewer-history.test.mjs",
     "integration/peer-controls.md",
     "integration/peer-controls.mjs",
     "integration/peer-controls.test.mjs"

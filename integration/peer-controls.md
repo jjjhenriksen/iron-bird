@@ -98,3 +98,50 @@ Host text may surround it. Extra delimiters and complete catalog briefs
 outside the block are rejected. Only counts come back; do not log inputs.
 This cannot detect paraphrases, authenticate events, prove a complete stream,
 establish history isolation, or say what the model followed.
+
+## Stock OpenClaw acceptance
+
+Run the combined acceptance check on an unmodified OpenClaw release. A
+disposable core patch, private bundle export, or coordinator transcript read
+does not qualify. Use a documented Gateway or Plugin SDK surface with live,
+host-authenticated reviewer authority. Do not use an empty `sessions.get`
+response as a denial: stock returns the same success envelope for a hidden
+session and a missing one. Passing a reviewer key on a coordinator connection
+does not authenticate that reviewer.
+
+For a standalone qualification plugin, declare manifest activation.onStartup
+so a Gateway-only RPC is registered before its first call.
+
+A stock candidate is a plugin Gateway method registered with documented
+`sessionAccess`. The Gateway must admit the actual reviewer connection and
+reject the peer request at the native authorization boundary. On success the
+handler must revalidate its request-scoped authority before and after reading
+the exact session incarnation. Only a native access refusal qualifies, not
+a denial synthesized by the plugin. This route is not yet qualified live.
+
+Keep both history probes and exact reply intake tied to the same fresh pinned
+pair and session incarnations. If the stock route cannot establish those
+bindings, fail without sealing; do not substitute evidence from a patched
+build or from a different pair.
+
+### Disposable live-run evidence handoff
+
+The terminal-only probe and the empty-session authorization probe are
+diagnostics, not inputs to a seal. The live harness must join the following
+on the same fresh pair:
+
+1. Open one fixed, credential-authenticated connection per reviewer. Use
+   the scopes from Gateway admission and confirm distinct profiles with
+   `users.self`. Keep the sockets open through the final history probe.
+2. Bind each board task to the session key and incarnation returned by its
+   reviewer connection, and its fresh admitted run ID. Subscribe to settled
+   lifecycle events before dispatch. Observe the pinned snapshot at model
+   input for both runs; a hash computed only from the submitted request is
+   not evidence of what the model received.
+3. Provide the board adapter the native wait response and the independently
+   captured settled event, not the older digest-only diagnostic rows. Preserve
+   exact reply text and reject conflicting identities. Run the four own-marker
+   reads and two native denials with the same sessions and credentials.
+4. Verify exact bytes at private board intake before committing either seal.
+   On any missing observation, mismatch, or disconnect, leave the board
+   unsealed. A fresh attempt must not reuse receipts from this pair.

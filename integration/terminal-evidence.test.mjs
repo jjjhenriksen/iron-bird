@@ -170,3 +170,42 @@ test('hidden terminal flags cannot disappear during cloning', async () => {
   }
   assert.equal(observations, 0)
 })
+
+test('native Gateway binding uses independent session and receipt identities', async () => {
+  const { adaptGatewayTerminal, collectTerminalEvidence } = await import('./terminal-evidence.mjs')
+  const launch = { runId:'fresh', sessionKey:'reviewer-session' }
+  const terminalReceipt = { runId:'fresh', sessionId:'generation', turnId:'turn',
+    terminalDisposition:'visible', rerouted:false, successfulToolNames:[] }
+  const terminalReply = { disposition:'visible', text:' exact bytes\n' }
+  const wait = { status:'ok', stopReason:'stop', runId:'fresh', terminalReceipt, terminalReply }
+  const event = { ...launch, stream:'lifecycle', data:{ phase:'end', executionSettled:true,
+    stopReason:'stop', terminalReply, terminalReceipt } }
+  const collect = async (w, e) => {
+    const native = adaptGatewayTerminal(launch, w, e)
+    return collectTerminalEvidence(launch, { wait:() => native.reply, observe:() => native.event })
+  }
+  assert.equal((await collect(wait, event)).text, terminalReply.text)
+  await assert.rejects(collect(wait, { ...event, sessionKey:'peer' }))
+  assert.equal((await collect({ ...wait, sessionKey:launch.sessionKey }, event)).text, terminalReply.text)
+  await assert.rejects(collect({ ...wait, sessionKey:'peer' }, event))
+  await assert.rejects(collect(wait, { ...event, data:{ ...event.data,
+    terminalReceipt:{ ...terminalReceipt, turnId:'prior' } } }))
+  await assert.rejects(collect({ ...wait, terminalReply:{ ...terminalReply, text:'changed' } }, event))
+})
+
+test('native wait and lifecycle flags are checked before copying the reply', async () => {
+  const { adaptGatewayTerminal } = await import('./terminal-evidence.mjs')
+  const binding = {runId:'run', sessionKey:'reviewer'}
+  const terminalReceipt = {runId:'run',sessionId:'generation',turnId:'turn',
+    terminalDisposition:'visible',rerouted:false,successfulToolNames:[]}
+  const terminalReply = {disposition:'visible',text:'answer'}
+  const wait = {runId:'run',terminalReceipt,terminalReply,stopReason:'stop',status:'ok'}
+  const data = {phase:'end',executionSettled:true,terminalReceipt,terminalReply,stopReason:'stop'}
+  const event = {...binding,stream:'lifecycle',data}
+  assert.doesNotThrow(() => adaptGatewayTerminal(binding,wait,event))
+  for (const descriptor of [{value:true},{value:'false'},{get(){throw Error('unexpected getter')}}]) {
+    const hidden = record => Object.defineProperty({...record},'aborted',descriptor)
+    assert.throws(() => adaptGatewayTerminal(binding,hidden(wait),event), /terminal binding/)
+    assert.throws(() => adaptGatewayTerminal(binding,wait,{...event,data:hidden(data)}), /terminal binding/)
+  }
+})
