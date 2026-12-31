@@ -80,7 +80,12 @@ const host = internal('../../integration/review-host.mjs', [
   "import { instanceCustody } from './instance-custody.mjs'",
   "import { createSeatStore } from './seat-store.mjs'"
 ])
+const direction = internal('../../integration/flight-direction.mjs', [
+  "import { randomUUID } from 'node:crypto'",
+  "import { isDeepStrictEqual } from 'node:util'"
+])
 const connected = internal('connected.mjs', [
+  "import { registerFlightDirection, armFlightDirection } from '../../integration/flight-direction.mjs'",
   "import { createRequire } from 'node:module'",
   "import { registerReviewHost } from '../../integration/review-host.mjs'",
   "import { createHash } from 'node:crypto'",
@@ -96,6 +101,8 @@ writeFileSync(join(target, 'index.mjs'), [
   'const activeFlight = (() => {',
   'const isolatedReview = (() => {', isolated, 'return isolatedReview })()', attempts, 'return activeFlight })()',
   host, 'return registerReviewHost })()',
+  'const {registerFlightDirection,armFlightDirection} = (() => {', direction,
+  'return {registerFlightDirection,armFlightDirection} })()',
   'const openBlackBox = (() => {', providers, box, 'return openBlackBox })()',
   'const { qualifyFindings } = (() => {', leases,
   'return { qualifyFindings } })()', connected, 'return registerConnected })()'

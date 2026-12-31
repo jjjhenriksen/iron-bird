@@ -111,6 +111,8 @@
   ],
   "Reject stale or out-of-scope evidence and unsupported acceptance": [
     "integration/connected-flight.test.mjs",
+    "integration/flight-direction.mjs",
+    "integration/flight-direction.test.mjs",
     "integration/flight-review.md",
     "integration/flight-review.mjs",
     "integration/flight-review.test.mjs",
