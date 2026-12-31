@@ -121,7 +121,7 @@ function registerLaunch(api, retain, journal, original, attempted = new Set()) {
   }
   api.registerTool({
     name: 'iron_bird_review_launch', label: 'Launch Checkride reviewers',
-    description: 'Dispatch the configured reviewers against the pinned snapshot. Collects bound reply candidates when supported; never seals findings.',
+    description: 'Start Checkride only on explicit direction, using the configured reviewers and pinned snapshot. Collects bound reply candidates when supported; never seals findings. In code mode, look for openclaw__iron_bird_review_launch; use the exact listed name and schema.',
     parameters: launchFields,
     async execute(_callId, args) {
       const policy = structuredClone(api.pluginConfig)
@@ -421,7 +421,7 @@ export default definePluginEntry({
 function register(api, retain, journal, original, attempted) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
-      description: 'Check an agent roster against protected policy and return assignments only.',
+      description: 'Plan Checkride assignments only. Never starts reviewers. In code mode, look for openclaw__iron_bird_review_plan; use the exact listed name and schema.',
       parameters,
       async execute(_callId, args) {
         let details

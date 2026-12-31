@@ -346,7 +346,7 @@ export function registerConnected(api, coordinatorFactory, register) {
     }
   }
   api.registerTool(ctx => ({...launch,
-    description:'Launch two reviewers on the configured pin. Only reveal and journal both after verified private finding checks. Does not verify Gateway history or approve work.',
+    description:'Start Checkride only on explicit direction. Launch two reviewers on the configured pin. Only reveal and journal both after verified private finding checks. Does not verify Gateway history or approve work. In code mode, look for openclaw__iron_bird_review_launch; use the exact listed name and schema.',
     async execute(callId,args) {
       const input = structuredClone(args)
       return start(ctx,input).execute(callId,input)
