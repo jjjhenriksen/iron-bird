@@ -78,7 +78,7 @@ function workerId(config,connected) {
   return id
 }
 
-function registerLaunch(api, retain, journal, original, attempted = new Set()) {
+function registerLaunch(api, retain, journal, original, attempted = new Set(), flightDispute) {
   const host = api.runtime?.subagent
   if (api.pluginConfig?.allowLaunch !== true || typeof host?.run !== 'function') return
   // Only observe active seats. Never infer a missing session from a launch alone.
@@ -174,7 +174,16 @@ function registerLaunch(api, retain, journal, original, attempted = new Set()) {
                 isDeepStrictEqual(proof.observation, pinned.observation)), 'original evidence mismatch')
         }
       }
-      const board = retain ? createCheckride(input, policy, journal, original) : undefined
+      // CR-001 is a host-selected exercise, never a launch argument. Keep the
+      // seeded objection out of both specialist requests and the public plan.
+      let spec = input
+      if (flightDispute !== undefined) {
+        check(retain && original === undefined && input.revision === 1 &&
+          isDeepStrictEqual(flightDispute, { projectId:input.projectId, checkrideId:input.id,
+            pin:planned.pin }), 'wrong flight exercise')
+        spec = { ...input, injected:[{ id:'label', text:'Remove +1 day' }] }
+      }
+      const board = retain ? createCheckride(spec, policy, journal, original) : undefined
       const dispatchedAt = Date.now()
       const tasks = new Map(board?.sessions.map(s => [s.reviewerId, s.sessionId]))
       attempted.add(key)
@@ -332,7 +341,7 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
   const timer = setTimeout(dispose, 300_000).unref()
   register(api, (result, handles, replies, board, dispatchedAt, pin) => {
     if (valid()) batches.set(result, { handles, replies, board, dispatchedAt, pin, binding:structuredClone(result.details) })
-  }, journal, original, lifecycle?.attempted)
+  }, journal, original, lifecycle?.attempted, structuredClone(lifecycle?.flightDispute))
   function verify(result, observations, project) {
     try {
       if (!valid()) throw Error()
@@ -408,23 +417,48 @@ export function registerSpecialistCoordinator(api, lifecycle = null) {
   })
 }
 
+// Only the in-process qualification driver gets a continuation. Neither
+// plugin settings nor launch arguments can seed an objection or select a
+// different board. Keep the ordinary plugin and its three tools unchanged.
+const flightRegistrations = new WeakMap()
+const flightPin = '41ef098faf172b04b12c2f42da267fac30bc945a550c4168d1e0498f36094507'
+export function prepareFlightReview(api, checkrideId) {
+  check(qualificationBuild && !flightRegistrations.has(api), 'Flight exercise unavailable')
+  nonblank(checkrideId)
+  const flight = {checkrideId}
+  flightRegistrations.set(api,flight)
+  return (challengeId, respond) => {
+    check(typeof flight.finish === 'function', 'Flight exercise unavailable')
+    return flight.finish(challengeId,respond)
+  }
+}
+
 export default definePluginEntry({
   id: manifest.id, name: manifest.name, description: 'Plan or launch a Checkride, or challenge an active review.',
   register(api) {
+    const flight = flightRegistrations.get(api)
     // The dedicated qualification artifact cannot downgrade to plain dispatch.
     if (qualificationBuild) {
+      check(flight !== null, 'Already registered')
+      const policy = api.pluginConfig
+      if (flight || policy?.pin === flightPin) {
+        flightRegistrations.set(api,null)
+        check(flight && policy?.pin === flightPin && policy.projectId === 'synthetic-flight' &&
+          policy.revision === 1 && policy.scope === 'CR-001' && policy.minimum === 2 &&
+          isDeepStrictEqual(policy.required,['systems','safety']), 'Wrong flight qualification')
+      }
       check(api.pluginConfig?.connected === true &&
         api.config?.agents?.entries?.['iron-bird-reviewer']?.sandbox?.backend === 'iron-bird-review',
         'Qualification requires connected reviewer workspaces')
     }
     if (api.pluginConfig?.connected === true) {
-      return registerConnected(api, registerSpecialistCoordinator, register, qualificationBuild)
+      return registerConnected(api, registerSpecialistCoordinator, register, qualificationBuild, flight)
     }
     register(api)
   }
 })
 
-function register(api, retain, journal, original, attempted) {
+function register(api, retain, journal, original, attempted, flightDispute) {
     api.registerTool({
       name: 'iron_bird_review_plan', label: 'Plan Checkride',
       description: 'Plan Checkride assignments only. Never starts reviewers. In code mode, look for openclaw__iron_bird_review_plan; use the exact listed name and schema.',
@@ -442,7 +476,7 @@ function register(api, retain, journal, original, attempted) {
         return { content: [{ type: 'text', text }], details }
       }
     })
-    registerLaunch(api, retain, journal, original, attempted)
+    registerLaunch(api, retain, journal, original, attempted, flightDispute)
     if (typeof api.reviewHost?.authenticate !== 'function' ||
         typeof api.reviewHost.resolveChallenge !== 'function') return
     api.registerTool({
