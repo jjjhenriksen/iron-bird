@@ -97,3 +97,21 @@ trusted host would have to bind a native receipt to the exact SDK result
 object, return it once and attest the original prepared backend and live run.
 Even a successful synthetic test does not authenticate a student decision,
 qualify a live board or authorize deployment.
+
+### Explicit direction in the disposable qualification driver (#46)
+
+Only the synthetic CR-001 driver may opt in by calling
+prepareFlightDirection(api, dispatch) after prepareFlightReview and before
+registration. The ordinary build cannot opt in. The host verifies the
+original report with checkFlightReview and pins the implementation and
+independent runner separately. A challenge, even a valid one, starts no work.
+
+The original owner calls iron_bird_review_direct with projectId, checkrideId,
+challengeId, upheld findingId, dispositionId, original pin, revision 2 and
+action correct-duration. The original board must still be present, within
+its five minutes, with an unchanged journal. The tool derives the student
+from the same owner and workspace, never from arguments. The synchronous
+dispatch callback must return true to acknowledge the single direction.
+An exception or lost acknowledgement cannot be retried. Direction is not
+evidence of implementation, rerun, acceptance or merge. A scripted operator
+in a test is not a live student's decision.

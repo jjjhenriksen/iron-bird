@@ -304,6 +304,52 @@ export function registerReviewHost(api, sdk, qualification = false, active) {
       }})
   }
 
+  // Private qualification only: an original reviewer may answer one
+  // post-reveal challenge. Never reopen a store or reuse launch authority.
+  let answering = false
+  const released = new Map()
+  async function response(challengeId, run) {
+    ensure(!answering && !offline && qualification && active && custody && text(challengeId))
+    const challenge = active.challenge(challengeId)
+    const prior = released.get('safety')
+    ensure(prior && released.size === 2 && challenge.checkrideId === prior.task.checkrideId &&
+      challenge.findingId === 'label' && challenge.pin === policy.pin && typeof run === 'function')
+    answering = true
+    const {sessionKey,sessionId,revision,runId,task} = prior
+    const controller = new AbortController()
+    const id = randomUUID()
+    const abort = () => controller.abort()
+    const ride = {seats:[],signal:controller.signal,abort,end:performance.now()+115000}
+    const seat = {ride,sessionKey,task:{...task,checkrideId:id},workspaceId:randomUUID()}
+    const check = async () => {
+      current(ride)
+      ensure(active.challenge(challengeId).commitment === challenge.commitment)
+      const e = await entry(sessionKey)
+      ensure(e?.sessionId === sessionId && (e.lifecycleRevision ?? null) === revision &&
+        e.pluginOwnerId === 'iron-bird-review-board' && e.archivedAt == null)
+      current(ride)
+    }
+    await check()
+    ensure(!sessions.has(sessionKey) && !rides.has(id) && !used.has(id))
+    used.add(id)
+    ride.seats.push(seat)
+    rides.set(id,ride)
+    sessions.set(sessionKey,seat)
+    ride.timer = setTimeout(abort,115000).unref()
+    try {
+      const result = await limited(run(Object.freeze({sessionKey,sessionId,runId,check,
+        signal:ride.signal,originalHash:prior.originalHash,taskId:task.sessionId,
+        assertHandle(facade) { current(ride); ensure(seat.store && seat.facade === facade) }
+      })),110000,abort)
+      await check()
+      ensure(seat.store && seat.claimed && seat.facade && text(result))
+      return result
+    } finally {
+      await dispose(id)
+      released.clear()
+    }
+  }
+
   async function dispose(id) {
     if (settlements.has(id)) return settlements.get(id)
     const ride = rides.get(id)
@@ -316,6 +362,12 @@ export function registerReviewHost(api, sdk, qualification = false, active) {
         await s.store.dispose()
         await s.release()
         s.complete()
+        if (active?.executor.installResponse && !answering && s.issued && s.exited && s.terminal === s.draft) {
+          const e = await entry(s.sessionKey)
+          ensure(e?.sessionId === s.observed.sessionId && e.pluginOwnerId === 'iron-bird-review-board')
+          released.set(s.task.reviewerId,{sessionKey:s.sessionKey,sessionId:e.sessionId,
+            revision:e.lifecycleRevision ?? null,runId:s.runId,task:s.task,originalHash:s.terminal})
+        }
       }))
       // Never retry a failed deletion on shutdown. Retire this provider
       // until the operator has reconciled the uncertain runtime.
@@ -347,6 +399,7 @@ export function registerReviewHost(api, sdk, qualification = false, active) {
   let pair
   try {
     if (active) {
+      active.executor.installResponse?.(response)
       pair = activeFlight({...active,api,sessions,worker,backend,observe,validate,current,model:cfg.model})
       // Any outside input callback for these runs is an extra model input.
       api.on('llm_input',(_,ctx) => sessions.get(ctx.sessionKey)?.ride.abort())

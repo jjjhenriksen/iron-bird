@@ -1,5 +1,6 @@
 // Owner-only connected launch. One coordinator per invocation, not per plugin
 // startup. The public tool cannot supply credentials, hooks or receipts.
+import { registerFlightDirection, armFlightDirection } from '../../integration/flight-direction.mjs'
 import { createRequire } from 'node:module'
 import { registerReviewHost } from '../../integration/review-host.mjs'
 import { createHash } from 'node:crypto'
@@ -87,6 +88,11 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
         const sdk = createRequire(import.meta.url)('openclaw/plugin-sdk/sandbox')
         const active = flight?.executor ? {
           executor:flight.executor,
+          challenge(id) {
+            const review = reviews.get(rideKey(flight.checkrideId))
+            requireIt(!retired && review && review.challenged() && flight.finish && Date.now() < review.expiresAt)
+            return review.challenge(id)
+          },
           input(event,ctx) { pending.get(ctx.sessionKey).input(event,ctx) },
           qualify(batch) {
             const a = pending.get(batch[0].reply.sessionKey)
@@ -143,6 +149,7 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
     }
   })
   api.on('before_tool_call', (_, ctx) => pending.get(ctx.sessionKey)?.reject())
+  if (flight?.dispatch) registerFlightDirection(api,flight,owner)
   const rideKey = id => hash(JSON.stringify([policy.projectId,policy.revision,policy.pin,id]))
   function start(ctx, args) {
     const auth = owner(ctx)
@@ -171,6 +178,7 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
       if (closed) return
       closed = true
       if (flight && flight.finish === finish) flight.finish = undefined
+      if (flight && reviews.get(key)?.dispose === dispose) flight.submit = undefined
       clearTimeout(timer)
       if (reviews.get(key)?.dispose === dispose) reviews.delete(key)
       cleanInputs()
@@ -194,6 +202,7 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
         challenge.actor === auth.actor && challenge.payload.findingId === 'label' &&
         hash(JSON.stringify(events)) === challengeCommitment)
       flight.finish = undefined
+      let awaiting = false
       try {
         board.beginVerification()
         const call = name => (...args) => { requireIt(valid()); return board[name](...args) }
@@ -205,8 +214,13 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
         const report = board.report()
         const archive = journal.exportJSON(policy.projectId)
         requireIt(JSON.stringify(report.events) === archive)
+        if (flight.dispatch) {
+          armFlightDirection({flight,auth,valid,archive,read:()=>journal.exportJSON(policy.projectId),
+            report,challengeId,pin:policy.pin,dispose})
+          awaiting = true
+        }
         return {report,archive,student:auth.actor,issuedAt}
-      } finally { dispose() }
+      } finally { if (!awaiting) dispose() }
     }
     async function releaseWorkspaces() {
       if (!provisioned) return
@@ -469,7 +483,15 @@ export function registerConnected(api, coordinatorFactory, register, qualificati
               flight.finish = finish
             }
             const findings = rows.map(row => ({ id:row.id, reviewer:row.actor, text:row.payload.text }))
-            reviews.set(key,{auth, board, expiresAt, dispose, challenged:()=>!!challengeCommitment})
+            reviews.set(key,{auth, board, expiresAt, dispose, challenged:()=>!!challengeCommitment,
+              challenge(id) {
+                const rows = journal.replay(policy.projectId)
+                const c = rows[3]
+                requireIt(rows.length === 4 && c.type === 'challenge' && c.actor === auth.actor &&
+                  c.id === id && c.payload.findingId === 'label' && hash(JSON.stringify(rows)) === challengeCommitment)
+                return {checkrideId:flight.checkrideId, pin:policy.pin, findingId:c.payload.findingId,
+                  commitment:challengeCommitment}
+              }})
             kept = true
             api.logger?.info('Checkride revealed: 2 findings; reviewer leases 4 own reads, 2 denials')
             d.connection = { status:'revealed', boundary:'private-findings', ...(exercise ? {exercise} : {}),

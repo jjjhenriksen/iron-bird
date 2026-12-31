@@ -438,6 +438,15 @@ export function prepareFlightReview(api, checkrideId, executor) {
   }
 }
 
+// This synthetic-only registration must be opted into by the private
+// qualification driver, before tool registration. No config flag enables it.
+export function prepareFlightDirection(api, dispatch) {
+  const flight = flightRegistrations.get(api)
+  check(qualificationBuild && flight && !flight.dispatch && typeof dispatch === 'function',
+    'Direction unavailable')
+  flight.dispatch = dispatch
+}
+
 export default definePluginEntry({
   id: manifest.id, name: manifest.name, description: 'Plan or launch a Checkride, or challenge an active review.',
   register(api) {
